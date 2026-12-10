@@ -72,6 +72,8 @@
   box-sizing: border-box;
 }
 
+/* The closed sheet itself too: its own display would beat the browser's rule for [hidden], and a closed sheet would cover the game. */
+.n133-signin[hidden],
 .n133-signin [hidden] {
   display: none !important;
 }

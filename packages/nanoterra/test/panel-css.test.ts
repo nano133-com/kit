@@ -210,3 +210,13 @@ test("the sign-in sheet's QR code: a size of its own (--n133-qr-size, the weight
   const snap = rules.find((r) => r.at === "@supports (width: round(down, 10px, 1px))" && r.selector === ".n133-signin :where(.n133s-qr svg.n133s-qr-code)");
   assert.match(prop(snap, "width") ?? "", /^calc\(var\(--n133-qr-modules\) \* min\(round\(nearest, var\(--n133-qr-size, 336px\) \/ var\(--n133-qr-modules\), 1px\), round\(down, 100% \/ var\(--n133-qr-modules\), 1px\)\)\)$/);
 });
+
+// 0.20.1: the closed sign-in sheet covered a game that has no [hidden] rule of its own. mount.ts hides the sheet's own box (wrap.hidden), and the
+// sheet's rule gives that box a display, which beats the browser's rule for [hidden].
+test("the sign-in sheet: closed, its own box does not show, and neither does a hidden part in it", () => {
+  const rules = cssRules(readFileSync(new URL("../src/player-signin/panel/style.css", import.meta.url), "utf8"));
+  assert.equal(prop(rules.find((r) => r.at === "" && r.selector === ".n133-signin.n133s-sheet"), "display"), "flex", "the open sheet");
+  const off = rules.find((r) => r.at === "" && r.selector.split(/,\s*/).includes(".n133-signin[hidden]"));
+  assert.equal(prop(off, "display"), "none !important", "the closed sheet's own box");
+  assert.ok(off!.selector.split(/,\s*/).includes(".n133-signin [hidden]"), "a part in it");
+});

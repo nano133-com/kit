@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1 (2026-12-10)
+
+- **Fixed: the closed sign-in sheet (`/player-signin/panel`) covered the game** in a game with no `[hidden]` rule of its own: the dark
+  scrim and the sheet showed from the start, and Close did not take them away. A game with a rule such as `[hidden] { display: none !important }` never
+  had it, and needs no change.
+
 ## 0.20.0 (2026-12-10)
 
 - **Nanoterra has its own site, [nanoterra.party](https://nanoterra.party).** It was on nano133.com. The sign-in from Nanoterra (`/connect`), the press of
