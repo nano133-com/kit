@@ -77,7 +77,7 @@ export const ADMIN_LOGINS_SHOWN = 10;
 
 /**
  * The settings an admin store keeps, by name, and the key of each in the game's meta table (D1) or meta collection (Firestore). The Game card's five,
- * the Legal card's five and the Maintenance card's three (the switch, the time of its last press and the time that nano133.com last accepted). A value
+ * the Legal card's five and the Maintenance card's three (the switch, the time of its last press and the time that nanoterra.party last accepted). A value
  * is kept as text: "14" for the refund days, the time in ms for the owner's confirmation (`confirmLaws` in a patch) and for the two maintenance times.
  */
 export const SETTING_KEYS = {

@@ -144,6 +144,7 @@ import "@nano133/nanoterra/friends/style.css";
   `@nano133/nanoterra/friends/d1.sql` to the migrations) or `createFirestoreFriends(db)`. `player(req)` reads the game's own PLAYER sign-in, never the admin's.
   `directory.byName` and `directory.names` read the game's own player names. Call `store.forget(player)` from the game's "Delete my data".
 - A store of the game's own (another database) passes `friendsStoreConformance` from `@nano133/nanoterra/friends/conformance` before it is used.
+- `"nanoterra"` with a Content-Security-Policy: add `https://nanoterra.party` to `frame-src` (that one origin; it was `https://nano133.com` before 0.20.0). Set no `origin`.
 
 **Check:** with `"nanoterra"`, the key shows and the window loads at once (the network tab shows `/embed/friends` before the key is pressed). With `"own"`, two players
 in two browsers: one adds the other by name, the other accepts, both show online with their place, an invite shows, a block hides the blocker from the other. With
@@ -356,12 +357,12 @@ the same ref twice answers `again: true` and a new ref answers 402. A paid round
 
 ## 16. Nanoterra connect: sign in from Nanoterra (a game with a server; since 0.17.0)
 
-A player signed in at nano133.com presses Play and arrives at the game signed in. Use the package's part; never write a state, a state cookie,
+A player signed in at nanoterra.party presses Play and arrives at the game signed in. Use the package's part; never write a state, a state cookie,
 a token call, a compare or a confirm screen of your own, and never copy the starter's old `src/worker/nanoterra.ts`.
 
 1. **Ask the owner** for the client id (a setting) and the secret, which Nanoterra shows once after Send. The secret goes in the game's secret
    store (`npx wrangler secret put NANOTERRA_SECRET`, or the host's secret manager). Never print, log, commit or send it. The part refuses a
-   secret that is not of nano133.com's shape (`ns_` and 43 characters): never put a placeholder there. Tests use `connectTestSecret()`.
+   secret that is not of Nanoterra's shape (`ns_` and 43 characters): never put a placeholder there. Tests use `connectTestSecret()`.
 2. **The routes.** A Worker: `createWorkerConnect(env, { signIn, session, keep, enabled })` from `@nano133/nanoterra/connect/worker` ("works once" is
    D1's `hits`: a new game adds `/shop/d1.sql`). Node: `createNodeConnect({ clientId, secret, origins, once, limit, signIn, session })` from
    `@nano133/nanoterra/connect/node`, with `createFirestoreOnce` or its own `once`. Answer `connect.handle(request)` for every path under
@@ -377,10 +378,12 @@ a token call, a compare or a confirm screen of your own, and never copy the star
    `screen.html.cancel`.
 7. **The listing file** says `"signin": "exchange"`.
 8. **The game's play address is the root of its origin** (the four routes answer there only).
+9. **Nanoterra's site** is nanoterra.party (since 0.20.0): set no `site` and no `NANOTERRA_ORIGIN`. Never put another site there; only the owner sets the site
+   before, `https://nano133.com`, to go back to it (README, "The site").
 
 **Check:** run `connectConformance` from `@nano133/nanoterra/connect/conformance` on the game's mounted routes (test values for the client id and
 secret; the token route goes to the suite's stand-in): every case passes. `GET /nanoterra/start` answers a 302 to
-`https://nano133.com/api/nanoterra/authorize` with a `__Host-nanoterra-state` cookie. Never sign in to a live site to test it: the owner does the real run.
+`https://nanoterra.party/api/nanoterra/authorize` with a `__Host-nanoterra-state` cookie. Never sign in to a live site to test it: the owner does the real run.
 
 ## 17. Maintenance (a game with /admin and a server; since 0.19.0)
 
@@ -396,7 +399,7 @@ The owner's Maintenance card in /admin puts the game under maintenance: players 
 4. Never change the gate's open paths for the admin, its 503 or its no-store.
 
 **Check:** with maintenance on, a page load of `/` answers 503 with "Back soon"; `/admin` opens; a POST to the API works. The card says
-"Nanoterra is told." after a press on a listed game (the owner does the real run; a test uses a stand-in for nano133.com on 127.0.0.1).
+"Nanoterra is told." after a press on a listed game (the owner does the real run; a test uses a stand-in for Nanoterra on 127.0.0.1).
 
 ## 18. Do not
 

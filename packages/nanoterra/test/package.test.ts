@@ -89,8 +89,9 @@ test("the paths that must not load Three.js import no package at all (the record
   assert.ok(!graph("src/looks/index.ts").files.some((f) => f.startsWith("character/")));
   // The model check is pure: it reads bytes, with no Three.js and no other part of the package.
   assert.ok(graph("src/model/index.ts").files.every((f) => f.startsWith("model/")));
-  // The maintenance part imports nothing at all (the admin's server part names its types).
-  assert.deepEqual(graph("src/maintenance/index.ts").files, ["maintenance/index.ts"]);
+  // The maintenance part imports only the list of Nanoterra's sites, which imports nothing (the admin's server part names the maintenance's types).
+  assert.deepEqual(graph("src/maintenance/index.ts").files, ["maintenance/index.ts", "sites.ts"]);
+  assert.deepEqual(graph("src/sites.ts").files, ["sites.ts"]);
   // The admin has no Three.js, no character and no looks code in its server part.
   assert.ok(!graph("src/admin/index.ts").files.some((f) => f.startsWith("character/")));
   // The server part never reaches the panel (which uses the DOM), and the panel imports no package and no drawing code.
@@ -223,7 +224,7 @@ test("the paths that must not load Three.js import no package at all (the record
 test("package.json: no runtime dependency, three and @nano133/signin are optional peers, version 0.19.0, MIT", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "@nano133/nanoterra");
-  assert.equal(pkg.version, "0.19.0");
+  assert.equal(pkg.version, "0.20.0");
   assert.equal(pkg.dependencies, undefined, "packages have no runtime dependencies");
   assert.deepEqual(pkg.peerDependencies, { three: ">=0.174.0", "@nano133/signin": "^0.5.0" });
   assert.deepEqual(pkg.peerDependenciesMeta, { three: { optional: true }, "@nano133/signin": { optional: true } }, "a game that reads tickets alone needs no Three.js, and one with no player sign-in needs no @nano133/signin");
@@ -234,7 +235,22 @@ test("package.json: no runtime dependency, three and @nano133/signin are optiona
   // examples (0.18.0): whole files the README names, type-checked by test/examples.test.ts
   assert.deepEqual(pkg.files.slice().sort(), ["CHANGELOG.md", "LICENSE", "README.md", "ai", "dist", "examples", "src"], "files holds no test, no script and no secret");
   assert.match(read("README.md"), /^# @nano133\/nanoterra\n\nStage: Pre-alpha\. What this means: https:\/\/nano133\.com\/stages\n/);
-  assert.match(read("CHANGELOG.md"), /^# Changelog\n\n(## Unreleased\n[\s\S]*?\n)?## 0\.19\.0 \(2026-11-17\)\n[\s\S]*?\n## 0\.18\.0 \(2026-11-16\)\n[\s\S]*?\n## 0\.17\.1 \(2026-11-15\)\n[\s\S]*?\n## 0\.17\.0 \(2026-11-15\)\n[\s\S]*?\n## 0\.16\.0 \(2026-11-14\)\n[\s\S]*?\n## 0\.15\.1 \(2026-11-04\)\n[\s\S]*?\n## 0\.15\.0 \(2026-11-04\)\n[\s\S]*?\n## 0\.14\.1 \(2026-11-03\)\n[\s\S]*?\n## 0\.14\.0 \(2026-11-02\)\n[\s\S]*?\n## 0\.13\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.12\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.11\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.10\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.10\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.3 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.2 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.8\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.8\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.7\.1 \(2026-10-31\)\n[\s\S]*?\n## 0\.7\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.6\.1 \(2026-10-30\)\n[\s\S]*?\n## 0\.6\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.5\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.4\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.3\.2 \(2026-10-29\)\n[\s\S]*?\n## 0\.3\.1 \(2026-10-29\)\n[\s\S]*?\n## 0\.3\.0 \(2026-10-28\)\n[\s\S]*?\n## 0\.2\.0 \(2026-10-27\)\n[\s\S]*?\n## 0\.1\.0\n/);
+  assert.match(read("CHANGELOG.md"), /^# Changelog\n\n(## Unreleased\n[\s\S]*?\n)?## 0\.20\.0 \(2026-12-09\)\n[\s\S]*?\n## 0\.19\.0 \(2026-11-17\)\n[\s\S]*?\n## 0\.18\.0 \(2026-11-16\)\n[\s\S]*?\n## 0\.17\.1 \(2026-11-15\)\n[\s\S]*?\n## 0\.17\.0 \(2026-11-15\)\n[\s\S]*?\n## 0\.16\.0 \(2026-11-14\)\n[\s\S]*?\n## 0\.15\.1 \(2026-11-04\)\n[\s\S]*?\n## 0\.15\.0 \(2026-11-04\)\n[\s\S]*?\n## 0\.14\.1 \(2026-11-03\)\n[\s\S]*?\n## 0\.14\.0 \(2026-11-02\)\n[\s\S]*?\n## 0\.13\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.12\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.11\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.10\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.10\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.3 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.2 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.9\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.8\.1 \(2026-11-01\)\n[\s\S]*?\n## 0\.8\.0 \(2026-11-01\)\n[\s\S]*?\n## 0\.7\.1 \(2026-10-31\)\n[\s\S]*?\n## 0\.7\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.6\.1 \(2026-10-30\)\n[\s\S]*?\n## 0\.6\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.5\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.4\.0 \(2026-10-30\)\n[\s\S]*?\n## 0\.3\.2 \(2026-10-29\)\n[\s\S]*?\n## 0\.3\.1 \(2026-10-29\)\n[\s\S]*?\n## 0\.3\.0 \(2026-10-28\)\n[\s\S]*?\n## 0\.2\.0 \(2026-10-27\)\n[\s\S]*?\n## 0\.1\.0\n/);
+});
+
+test("Nanoterra's sites are named in one file (src/sites.ts): no other code of the package holds an origin of them, but the suite's own copy and the launch page's link", () => {
+  const named: string[] = [];
+  for (const file of sources) {
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    for (const m of code.matchAll(/https?:\/\/(?:[\w-]+\.)*(?:nano133\.com|nanoterra\.party)[^"'`\s)]*/g)) named.push(`${relative(join(root, "src"), file)} ${m[0]}`);
+  }
+  assert.deepEqual(named.sort(), [
+    "admin/switches.ts https://nanoterra.party/launch",
+    "connect/conformance.ts https://nano133.com",
+    "connect/conformance.ts https://nanoterra.party",
+    "sites.ts https://nano133.com",
+    "sites.ts https://nanoterra.party",
+  ]);
 });
 
 test("the exports map: the small part, the character, its record, the ticket, the looks, the model check, the admin, the friends, the emotes, the player sign-in and the shop, each with types", () => {
@@ -312,7 +328,7 @@ test("the built paths load, and the ones that must not load Three.js do not (a l
     ["shop/adapters/firestore.js", "if (typeof m.createFirestoreShop !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["shop/worker.js", "if (typeof m.createShop !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     // The panel loads in Node with no DOM (it builds its elements only when mounted); the QR code's matrix needs none.
-    ["connect/index.js", "if (typeof m.createConnect !== 'function' || typeof m.createMemoryOnce !== 'function' || m.CONNECT_PATHS.callback !== '/nanoterra/callback' || m.NANOTERRA_SITE !== 'https://nano133.com') throw new Error('missing'); process.stdout.write('ok')"],
+    ["connect/index.js", "if (typeof m.createConnect !== 'function' || typeof m.createMemoryOnce !== 'function' || m.CONNECT_PATHS.callback !== '/nanoterra/callback' || m.NANOTERRA_SITE !== 'https://nanoterra.party') throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/worker.js", "if (typeof m.createWorkerConnect !== 'function' || m.setting('none') !== undefined) throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/node.js", "if (typeof m.createNodeConnect !== 'function' || typeof m.connectMiddleware !== 'function' || typeof m.webRequest !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/adapters/d1.js", "if (typeof m.createD1Once !== 'function') throw new Error('missing'); process.stdout.write('ok')"],

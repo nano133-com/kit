@@ -6,7 +6,8 @@
 //
 // It prints one line a broken copy: its id, the rule, and the cases that failed. It exits 1 when a broken copy fails no case, except the ones in
 // EXPECTED_LIVE (a change that makes no difference: the sign-in stays safe, and no test can see it). M01 to M48 are the builder's; A01 to A21 the
-// security review's own (2026-11-15); N01 to N12 the review's fixes undone, one part each.
+// security review's own (2026-11-15); N01 to N14 the review's fixes undone, one part each;
+// N15 to N18 Nanoterra's two sites (0.20.0).
 
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -92,7 +93,7 @@ const MUTANTS = [
   ["A09", "F2/N1 the Origin compared by prefix (https://game.test.evil.test passes)", "core.ts", "  return origins && origins.length ? origins.includes(origin) : origin === new URL(req.url).origin;", "  return origins && origins.length ? origins.some((x) => origin.startsWith(x)) : origin.startsWith(new URL(req.url).origin);"],
   ["A10", "C6 the token call has no timeout (the kit's test)", "core.ts", "      signal: AbortSignal.timeout(5000),\n", ""],
   ["A11", "S1/S5 the secret in the authorize redirect", "core.ts", "    to.searchParams.set(\"state\", state);", "    to.searchParams.set(\"state\", state);\n    to.searchParams.set(\"client_secret\", setup.secret);"],
-  ["A12", "any https site as the stand-in for nano133.com (the kit's test)", "core.ts", "    return (u.protocol === \"http:\" || u.protocol === \"https:\") && local && u.origin", "    return (u.protocol === \"http:\" || u.protocol === \"https:\") && u.origin"],
+  ["A12", "any https site as the stand-in for Nanoterra (the kit's test)", "../sites.ts", "    return (u.protocol === \"http:\" || u.protocol === \"https:\") && local && u.origin", "    return (u.protocol === \"http:\" || u.protocol === \"https:\") && u.origin"],
   ["A13", "C6 the address checksum not checked", "core.ts", "!address.startsWith(\"nano_\") || !validAddress(address) || playerId", "!address.startsWith(\"nano_\") || address.length !== 65 || playerId"],
   ["A14", "P5 the current name on the Switch screen not escaped (the kit's test)", "screens.ts", "  const values = { name: escapeHtml(username), current: escapeHtml(current) };", "  const values = { name: escapeHtml(username), current };"],
   ["A15", "the pages' policy allows inline script (the kit's test)", "screens.ts", "export const CONNECT_CSP = \"default-src 'none'; style-src 'self';", "export const CONNECT_CSP = \"default-src 'none'; script-src 'unsafe-inline'; style-src 'self';"],
@@ -106,7 +107,7 @@ const MUTANTS = [
   ["N01", "F1 no floor for the secret or the key (the code before the review)", "core.ts", "  const problem = connectSetupProblem(o);", "  const problem = null as string | null;"],
   ["N02", "F1 a weak secret does not throw (only the request-time guard is left)", "core.ts", "  if (problem && !o.localDevSecret) throw new ConnectSetupError(problem);\n", ""],
   ["N03", "F1 localDevSecret honoured away from a local dev server", "core.ts", "  const refusedHere = (req: Request) => problem !== null && !localDev(req, origins);", "  const refusedHere = (req: Request) => false && problem !== null;"],
-  ["N04", "F1 localDevSecret with nano133.com itself (no stand-in needed)", "core.ts", "  if (problem && (siteOf(o.site) === null || siteOf(o.site) === NANOTERRA_SITE)) throw", "  if (false) throw"],
+  ["N04", "F1 localDevSecret with Nanoterra itself (no stand-in needed)", "core.ts", "  if (problem && (siteOf(o.site) === null || liveSite(siteOf(o.site)))) throw", "  if (false) throw"],
   ["N05", "F1 localDevSecret with origins that name another site", "core.ts", "  if (problem && o.origins?.length && !o.origins.every(localOrigin)) throw", "  if (false) throw"],
   ["N06", "F1 the secret's placeholder check (any 43 characters pass)", "core.ts", "  return SECRET_SHAPE.test(s) && kinds(s.slice(3)) >= SECRET_KINDS;", "  return SECRET_SHAPE.test(s);"],
   ["N07", "F1 the signing key's length", "core.ts", "key.length >= SIGNING_KEY_MIN && kinds(key) >= SIGNING_KEY_KINDS", "key.length > 0"],
@@ -117,9 +118,14 @@ const MUTANTS = [
   ["N12", "F12 Node: no time bound on the body", "node.ts", "    const step = await Promise.race([it.next(), late]).finally(() => clearTimeout(timer));", "    const step = await it.next().finally(() => clearTimeout(timer));"],
   ["N13", "R2 localDevSecret signs the pending cookie with the weak secret (the code before the re-check)", "core.ts", "  const keyNow = () => (problem ? (localDevKey ??= randomHex(32)) : key);", "  const keyNow = () => key;"],
   ["N14", "R1 the first listed origin alone decides the cookies' names (the code before the re-check)", "core.ts", "  return origins && origins.length ? origins.every((x) => localUrl(new URL(x))) : localUrl(new URL(req.url));", "  return localUrl(new URL(origins && origins.length ? origins[0] : req.url));"],
+  // Nanoterra's two sites (0.20.0): nanoterra.party, and nano133.com by the setting.
+  ["N15", "localDevSecret with Nanoterra's site before (only the new site refused)", "core.ts", "|| liveSite(siteOf(o.site)))) throw", "|| siteOf(o.site) === \"https://nanoterra.party\")) throw"],
+  ["N16", "any site whose name starts like Nanoterra's (https://nanoterra.party.evil.test)", "../sites.ts", "site === NANOTERRA_SITE || site === NANOTERRA_OLD_SITE;", "!!site && (site.startsWith(NANOTERRA_SITE) || site.startsWith(NANOTERRA_OLD_SITE));"],
+  ["N17", "the site before as the default", "../sites.ts", "  if (site === undefined) return NANOTERRA_SITE;", "  if (site === undefined) return NANOTERRA_OLD_SITE;"],
+  ["N18", "the setting of the site before ignored (no way back)", "../sites.ts", "  if (liveSite(site)) return site;", "  if (liveSite(site)) return NANOTERRA_SITE;"],
 ];
 
-const files = ["core.ts", "screens.ts", "node.ts", "worker.ts"];
+const files = ["core.ts", "screens.ts", "node.ts", "worker.ts", "../sites.ts"];
 /** M15: after the compare, the link's state and the cookie's are the same text, so sending either is the same request. */
 const EXPECTED_LIVE = new Set(["M15"]);
 const rows = [];

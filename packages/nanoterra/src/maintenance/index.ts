@@ -1,16 +1,16 @@
 // "@nano133/nanoterra/maintenance": a game under maintenance. The owner turns it on or off on /admin (the Maintenance card, ../admin/panel); the game's
-// site then shows players a short "Back soon" page, and the game's server tells nano133.com at once, so Nanoterra shows "Under maintenance" and turns
+// site then shows players a short "Back soon" page, and the game's server tells nanoterra.party at once, so Nanoterra shows "Under maintenance" and turns
 // every Play key of the game off.
 //
 //   maintenanceGate        the game's router asks it first: a page load of a player gets the "Back soon" page (503), everything else goes on
 //   backSoonPage           the "Back soon" page itself (the game gives its name and its own stylesheets: its look)
-//   nanoterraTeller        tells nano133.com the new state, in a request signed with the game's Nanoterra secret (the admin handler's `maintenance.tell`)
-//   maintenanceSignature   the signature itself (nano133.com checks it the same way)
+//   nanoterraTeller        tells nanoterra.party the new state, in a request signed with the game's Nanoterra secret (the admin handler's `maintenance.tell`)
+//   maintenanceSignature   the signature itself (nanoterra.party checks it the same way)
 //
-// THE SIGNATURE. The game proves who it is with the client secret it already has for Nanoterra connect (NANOTERRA_SECRET): no second key. nano133.com
+// THE SIGNATURE. The game proves who it is with the client secret it already has for Nanoterra connect (NANOTERRA_SECRET): no second key. nanoterra.party
 // keeps only the SHA-256 of that secret (its app/nanoterra/signin/secret.server.ts), so the key of the HMAC is that hash, as lowercase hex text: the
-// game makes it from the secret, nano133.com reads it from its record. The secret itself never leaves the game's server. The signed text names what it
-// is for (MAINTENANCE_LABEL), the game's client id, the state and the time of the press in ms. nano133.com refuses a time more than five minutes away
+// game makes it from the secret, nanoterra.party reads it from its record. The secret itself never leaves the game's server. The signed text names what it
+// is for (MAINTENANCE_LABEL), the game's client id, the state and the time of the press in ms. nanoterra.party refuses a time more than five minutes away
 // from its own clock, and a time that is not later than the last one it kept for the game: an old request sent again changes nothing, and two presses
 // that arrive out of order keep the newer one.
 //
@@ -19,18 +19,17 @@
 // paid play is never lost. The admin page and its sign-in always go on (MAINTENANCE_OPEN). A game that has more pages of its own for the owner adds
 // them with `open`.
 
-// This file imports nothing: the admin's server part names its types, and the admin never reaches the character's code (test/package.test.ts).
+// This file imports only the list of Nanoterra's sites (which imports nothing): the admin's server part names its types, and the admin never reaches the
+// character's code (test/package.test.ts).
+import { siteOf } from "../sites.js";
 
-/** nano133.com: the only site a live game tells. */
-const NANOTERRA_SITE = "https://nano133.com";
-
-/** The route of nano133.com that hears a game's maintenance state. */
+/** The route of nanoterra.party that hears a game's maintenance state. */
 export const MAINTENANCE_PATH = "/api/nanoterra/maintenance";
 /** Put in front of what is signed, so a signature made here is good for nothing else. */
 export const MAINTENANCE_LABEL = "@nano133/nanoterra maintenance, v1";
-/** How far the time of a press may be from nano133.com's clock (either way). */
+/** How far the time of a press may be from nanoterra.party's clock (either way). */
 export const MAINTENANCE_WINDOW_MS = 5 * 60_000;
-/** How long the game's server waits for nano133.com before it says "Nanoterra not told yet". */
+/** How long the game's server waits for nanoterra.party before it says "Nanoterra not told yet". */
 export const TELL_TIMEOUT_MS = 5000;
 /** What a player's browser is asked to wait before it tries again (seconds; the Retry-After of the "Back soon" page). */
 export const RETRY_AFTER_S = 300;
@@ -45,28 +44,17 @@ export const MAINTENANCE_WORDS = {
 /** The paths that a game under maintenance still serves to everyone: the admin page and the admin's calls and sign-in (the guard of each still holds). */
 export const MAINTENANCE_OPEN = ["/admin", "/admin.html", "/api/admin", "/api/admin-signin"] as const;
 
-/** A client id as nano133.com makes it: "ng_" and 20 hex digits. */
+/** A client id as nanoterra.party makes it: "ng_" and 20 hex digits. */
 const CLIENT_ID = /^ng_[0-9a-f]{20}$/;
-/** The secret as nano133.com makes it, with 16 or more different characters after "ns_": the rule of Nanoterra connect's `strongSecret`, kept the same. */
+/** The secret as nanoterra.party makes it, with 16 or more different characters after "ns_": the rule of Nanoterra connect's `strongSecret`, kept the same. */
 const strongSecret = (s: string) => /^ns_[A-Za-z0-9_-]{43,97}$/.test(s) && new Set(s.slice(3)).size >= 16;
-/** nano133.com, or a stand-in on this machine for a test (Nanoterra connect's `siteOf`, kept the same). Null for anything else. */
-function siteOf(site: string): string | null {
-  if (site === NANOTERRA_SITE) return site;
-  try {
-    const u = new URL(site);
-    const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
-    return (u.protocol === "http:" || u.protocol === "https:") && local && u.origin === site.replace(/\/+$/, "") ? u.origin : null;
-  } catch {
-    return null;
-  }
-}
 const text = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 /** The text that is signed. */
 export const maintenanceMessage = (clientId: string, on: boolean, at: number): string => `${MAINTENANCE_LABEL}\n${clientId}\n${on ? "on" : "off"}\n${at}`;
 
-/** The SHA-256 of the secret as lowercase hex: what nano133.com keeps of it, and the key of the signature. */
+/** The SHA-256 of the secret as lowercase hex: what nanoterra.party keeps of it, and the key of the signature. */
 export async function secretHash(secret: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", text.encode(secret.trim())));
 }
@@ -82,7 +70,7 @@ export async function maintenanceSignature(secret: string, clientId: string, on:
   return signWithHash(await secretHash(secret), clientId, on, at);
 }
 
-/** What the admin handler's `tell` answers: nano133.com kept the state, or did not (with the reason in words, never a secret). */
+/** What the admin handler's `tell` answers: nanoterra.party kept the state, or did not (with the reason in words, never a secret). */
 export type TellResult = { ok: true } | { ok: false; error: string };
 export type Tell = (state: { on: boolean; at: number }) => Promise<TellResult>;
 
@@ -91,12 +79,12 @@ export type TellerOptions = {
   clientId: string | undefined;
   /** NANOTERRA_SECRET: a secret. Never print, log or commit it. */
   secret: string | undefined;
-  /** nano133.com, or a local stand-in on 127.0.0.1 or localhost for a test (`siteOf` of Nanoterra connect). */
+  /** Nanoterra's site, the same as the connect's: nanoterra.party when left out, "https://nano133.com" (the site before), or a local stand-in on 127.0.0.1 or localhost for a test. */
   site?: string;
   fetch?: typeof fetch;
 };
 
-/** Words for the owner, by what nano133.com answered. */
+/** Words for the owner, by what nanoterra.party answered. */
 const REFUSED: Record<number, string> = {
   400: "Nanoterra could not read the request. Update @nano133/nanoterra.",
   401: "Nanoterra did not accept this game's signature. Check NANOTERRA_CLIENT_ID and NANOTERRA_SECRET, and that the game is listed.",
@@ -106,13 +94,13 @@ const REFUSED: Record<number, string> = {
 };
 
 /**
- * The `tell` of the admin handler: one POST to nano133.com with the client id, the state, the time and the signature. Null while the game has no
- * client id or no secret of the shape nano133.com makes (the switch still works on the game's own site; the card says Nanoterra is not told).
+ * The `tell` of the admin handler: one POST to nanoterra.party with the client id, the state, the time and the signature. Null while the game has no
+ * client id or no secret of the shape nanoterra.party makes (the switch still works on the game's own site; the card says Nanoterra is not told).
  */
 export function nanoterraTeller(options: TellerOptions): Tell | null {
   const clientId = (options.clientId ?? "").trim();
   const secret = (options.secret ?? "").trim();
-  const site = siteOf(options.site ?? NANOTERRA_SITE);
+  const site = siteOf(options.site);
   if (!CLIENT_ID.test(clientId) || !strongSecret(secret) || !site) return null;
   const send = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   return async ({ on, at }) => {

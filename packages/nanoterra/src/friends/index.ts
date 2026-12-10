@@ -5,7 +5,7 @@
 //   createMemoryFriends    a store in memory, for tests
 //   (the adapters are "/friends/d1" and "/friends/firestore", the conformance suite "/friends/conformance", the browser panel "/friends/panel")
 //
-// Nanoterra's own friends list (the setting "Nanoterra") is not here: the panel holds the nano133 window for it, and the friends stay on nano133.
+// Nanoterra's own friends list (the setting "Nanoterra") is not here: the panel holds the Nanoterra window for it, and the friends stay on Nanoterra.
 
 export { FRIEND_INVITE_MS, FRIEND_LIMIT, FRIEND_LIVE_MS, FRIEND_REQUEST_MS, FRIEND_WHERE_MAX, FriendsError } from "./types.js";
 export type { FriendRow, FriendState, FriendView, FriendsStore, PlayerDirectory } from "./types.js";

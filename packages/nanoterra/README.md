@@ -2,26 +2,26 @@
 
 Stage: Pre-alpha. What this means: https://nano133.com/stages
 
-Nanoterra for your game, in **one package**. [Nanoterra](https://nano133.com/build/nanoterra) is
-nano133.com's island. A player who is signed in there presses Play, and arrives at your game as
+Nanoterra for your game, in **one package**. [Nanoterra](https://nanoterra.party) is
+an island of games. A player who is signed in there presses Play, and arrives at your game as
 themselves. This package gives your game these things:
 
 - **The sign-in ticket** (`/ticket`): the player's name, Nano address and character, read in the browser. No server, no secret.
 - **The player's character** (`/character`): the same toon body that the player has on the island, drawn with Three.js. Six bases, faces, hair, clothes, sizes and colours.
 - **The looks ladder** (`/looks`): the rules of `looks.json`, the price steps, and what a change does to the players who own a look.
 - **Held input that does not stick** (`/input`, since 0.3.1): lets go of the keys and the stick when the player leaves the page, so the character never walks on by itself, and pauses a free round.
-- **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a nano133 window), or a full friends list of the game's own players on the game's own database, as the admin's Game card chooses.
+- **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a Nanoterra window), or a full friends list of the game's own players on the game's own database, as the admin's Game card chooses.
 - **An options menu** (`/options`, since 0.8.0): the game's settings as data, with defaults for each device, kept in the player's browser, and a ready Options key and panel (one page: the Advanced rows behind one row that opens them); common settings to opt into, and a section another module adds.
 - **The player's sign-in** (`/player-signin`, since 0.9.0): a passkey (Face ID, Touch ID or the device PIN) or a wallet app (Berry Wallet, NanChat, Nautilus), the sessions and a ready sign-in sheet, for a game with a server. It needs `@nano133/signin` (an optional peer).
 - **Emotes** (`/emotes`, since 0.8.0): Nano Island's eleven emotes on the player's character (the Wave, Cheer, Clap, Dance and seven more, made in Blender), and the emote wheel of eight that the player picks, which also plays a game's own animations.
-- **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nano133.com arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
+- **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
 - **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's Legal card in /admin.
 
 It replaces `@nano133/character` 0.1.0, `@nano133/ticket` 0.1.0 and `@nano133/looks` 0.1.0
 (see "Moving from the three old packages"). The signature checks, checkout and late returns stay in their own packages
 ([`@nano133/signin`](../signin), [`@nano133/checkout`](../checkout), [`@nano133/late-returns`](../late-returns)).
 
-nano133.com's island and its 3D room draw the player with **this same code**: the geometry, the skeleton, the colours and the record
+Nanoterra's island draws the player with **this same code**: the geometry, the skeleton, the colours and the record
 are one source. A game made with this package shows the character exactly as the island does.
 
 Pre-alpha means: the shape of the API may still change, and the character has not been run on a real phone yet.
@@ -195,7 +195,7 @@ The model is built in metres, at the size of the island's avatar.
 | Its left | +X (the character's own left hand is at +X). |
 
 The body is **display only**. A game decides its own collider, jump and reach: use the same numbers for every base and size, so that
-a player's choice of body never changes a rule. nano133.com's island and room do the same. A size changes a scale of the drawing (`height`) and nothing else.
+a player's choice of body never changes a rule. Nanoterra does the same. A size changes a scale of the drawing (`height`) and nothing else.
 
 ### Draws, quality, speed and size
 
@@ -210,14 +210,14 @@ a player's choice of body never changes a rule. nano133.com's island and room do
 - Each character builds its own geometry. A scene with many characters of the same look should share it; this package does not yet.
 - The meshes are not frustum-culled by their bones (they move every frame): the package gives each a fixed bound. Set `c.object.visible = false` for a character that is far from the camera or off screen.
 - The ink line is a second draw of the same skinned mesh, with its back faces, pushed out along its normal in screen space, so it keeps one width in pixels (2.6). Use `WebGLRenderer`: the ink is a GLSL `ShaderMaterial`.
-- Frame rate has not been measured on a real phone by this package. nano133.com's island draws a room of twelve of these characters at 60 frames a second on a throttled phone profile.
+- Frame rate has not been measured on a real phone by this package. Nanoterra's island draws a room of twelve of these characters at 60 frames a second on a throttled phone profile.
 
 ## Worn things and sockets
 
 A worn thing reaches the builder through **one small interface**, `WornAdapter`. It has two ways, and a thing may use both:
 
 - **Merged shapes** (`add(ctx)`, and what it does to the hair `fit`, `hidesBadge`, `hideTail`, `hideWings`): the thing's shapes go into the body's own buffers, so it
-  **adds no draw**. nano133.com fits the island's 14 shop items (hats, scarves, packs, tops, a buddy, a blade) to every base this way, with its own code.
+  **adds no draw**. Nanoterra fits the island's 14 shop items (hats, scarves, packs, tops, a buddy, a blade) to every base this way, with its own code.
 - **A model on a socket** (`socket` and `object`, since 0.3.0): your own `THREE.Object3D` (a `.glb` you loaded, say) hangs on one of the character's three
   attach points and follows its bone. It costs **its own draws** (1 or 2 for each thing). The character never frees it: you load it and you free it.
 
@@ -267,13 +267,13 @@ tall, its origin the socket's point (a hand item's `grip_R` marker when it has o
 | `ISLAND_MODEL` | a disc of 9 m radius (18 m across), 18 m high, from the ground | 50,000 | 8 of 1,024 px | no limit | 5 MB |
 
 Every preset refuses skins, animations, morph targets, lights, external files and compressed meshes (Draco, meshopt): a worn thing is rigid on its socket.
-`COSMETIC_LIMITS` gives the preset of each socket by its name. The island preset is nano133.com's (its "Launch my game" check uses this same code).
+`COSMETIC_LIMITS` gives the preset of each socket by its name. The island preset is Nanoterra's (its "Launch my game" check uses this same code).
 
 ## Leaving the page (`@nano133/nanoterra/input`; since 0.3.1)
 
 The browser sends a key's "up" only to the window that has the focus. A key that is down when the player leaves the page (another tab, another window, a pop-up,
 Cmd+Tab, another app on a phone) never sends it to your game. A game that keeps a "held keys" set keeps the key, and the character **walks on by itself** when the
-player comes back. nano133.com's island had this, and so did the starter. One call fixes it, and one more pauses a free round:
+player comes back. Nanoterra's island had this, and so did the starter. One call fixes it, and one more pauses a free round:
 
 ```ts
 import { pauseWhenLeft, releaseWhenLost, swallowsKeyup } from "@nano133/nanoterra/input";
@@ -295,13 +295,13 @@ pauseWhenLeft(() => { game.paused = true; resumeCard.hidden = false; });        
   inside your page into a dialog). It can call `pause` twice for one leave, so make it safe to call twice. Show a Resume key and start nothing until it is tapped.
 - **A round that costs money must not pause**: its deadline must not move (nano133.com's arcade has the same rule). Keep `releaseWhenLost` (the character always stops)
   and leave `pauseWhenLeft` out.
-- It returns the function that takes its listeners away. It names no package and reads only plain browser events. The same code runs in nano133.com's island and rooms,
+- It returns the function that takes its listeners away. It names no package and reads only plain browser events. The same code runs on Nanoterra's island,
   and in the [game starter](https://github.com/nano133-com/nano-game-starter).
 
 ## The camera's distance (`@nano133/nanoterra/input`; since 0.13.0)
 
 One number, the camera's distance from the eyes, moved by the mouse wheel, a trackpad's two-finger scroll or pinch, a two-finger pinch on a touch screen
-and the + and − keys, along ONE curve: nano133.com's island feel. Each notch moves `0.35 + 0.14 × distance` metres, so a notch feels the same near and
+and the + and − keys, along ONE curve: Nanoterra's island feel. Each notch moves `0.35 + 0.14 × distance` metres, so a notch feels the same near and
 far, and every bit of a scroll counts (Echo Island's wheel had a dead zone and a speed limit, dropped most of a quick spin and needed about five times the
 spins). The last notch in goes to the eyes and the first notch out goes past the switch, so the camera never rests half inside the head.
 
@@ -326,7 +326,7 @@ const firstPerson = zoom.eyes();
 ## The sign-in ticket
 
 `@nano133/nanoterra/ticket` reads and checks a sign-in ticket in the player's browser. It is for a game on a **static site**: no server, no secret.
-A player who is signed in at nano133.com presses Play in Nanoterra, agrees once on a card, and arrives at your game with a signed ticket after
+A player who is signed in at nanoterra.party presses Play in Nanoterra, agrees once on a card, and arrives at your game with a signed ticket after
 the `#` of its address. This package checks the ticket and gives you the player's **username**, **Nano address** and **character** (the five colours,
 the whole record, and the cosmetics the player owns).
 
@@ -337,7 +337,7 @@ holds a secret can know who is at the other end. A ticket cannot.
 
 1. Finds `#nanoterra=<ticket>` in the page's address. With none, it answers `{ ok: false, reason: "none" }` and does nothing else (no network call).
 2. **Takes the ticket out of the address bar** (`history.replaceState`), so a reload, a copied link, a screenshot or a bookmark never carries it.
-3. Reads the public keys from `https://nano133.com/api/nanoterra/keys` (once for the session, and again if a ticket names a key it does not know; it waits 5 seconds at most, then the player is a guest).
+3. Reads the public keys from `https://nanoterra.party/api/nanoterra/keys` (once for the session, and again if a ticket names a key it does not know; it waits 5 seconds at most, then the player is a guest).
 4. Checks the signature, the kind, that the ticket is **for this origin** and that it has not run out. It never throws.
 
 Call it once, when the page loads.
@@ -361,7 +361,7 @@ type Ticket = {
   look: { skin: string; hair: string; shirt: string; pants: string; shoes: string }; // "#rrggbb": every ticket has these
   record?: LookRecord; // the whole character, when the ticket carries one (see below); a ticket from before it has no `record` at all
   items: string[]; // the Nanoterra cosmetics the player owns, in the character's slots
-  game: string; // your game's id at nano133.com
+  game: string; // your game's id on Nanoterra
   audience: string; // the origin the ticket is for
   issuedAt: number; // ms since 1970
   expiresAt: number;
@@ -380,9 +380,9 @@ A ticket without a record, or with one that is not whole, is still a good ticket
 | `none` | no ticket in the address: a plain visit |
 | `unsupported` | this browser has no Ed25519 in Web Crypto (Chrome 137, Safari 17, Firefox 129 and later have it) |
 | `malformed` | not a ticket |
-| `keys` | the public keys could not be read (offline, or nano133.com did not answer) |
-| `unknown-key`, `signature` | signed with a key that is not nano133.com's, or the signature does not hold |
-| `wrong-kind` | signed right, but not a version 1 ticket from nano133.com |
+| `keys` | the public keys could not be read (offline, or nanoterra.party did not answer) |
+| `unknown-key`, `signature` | signed with a key that is not Nanoterra's, or the signature does not hold |
+| `wrong-kind` | signed right, but not a version 1 ticket from nanoterra.party (or from the one site that `site` names) |
 | `audience` | a ticket for another origin |
 | `expired`, `early`, `life` | the time does not hold. A player's clock may be a minute off, either way |
 
@@ -391,8 +391,9 @@ A ticket without a record, or with one that is not whole, is still a good ticket
 ```ts
 readTicket({
   keys, // pin the public keys: no fetch at all
+  site, // Nanoterra's site: leave it out (nanoterra.party); "https://nano133.com" is the site before 0.20.0, and then only its tickets pass
   keysUrl, // another place for the keys (tests)
-  keysTimeoutMs, // how long to wait for the keys; default 5,000 (a slow nano133.com never holds your first screen)
+  keysTimeoutMs, // how long to wait for the keys; default 5,000 (a slow Nanoterra never holds your first screen)
   audience, // the origin to expect; default: this page's own
 });
 ```
@@ -404,14 +405,14 @@ readTicket({
 For any language. A ticket is `base64url(JSON claims) "." base64url(signature)`: an Ed25519 signature over the ASCII of the first part, made with the key whose `kid` the claims name.
 
 ```json
-{ "v": 1, "typ": "ticket", "iss": "nano133.com", "kid": "fe812c12f3ab4ce6", "aud": "https://game.example",
+{ "v": 1, "typ": "ticket", "iss": "nanoterra.party", "kid": "fe812c12f3ab4ce6", "aud": "https://game.example",
   "game": "gem-island", "sub": "nano_3i7m…", "name": "Ann",
   "look": { "skin": "#f2c29b", "hair": "#3a2a1e", "shirt": "#2a9df4", "pants": "#1e2a4a", "shoes": "#ffffff" },
   "record": { "v": 2, "k": [2359336, 1642] },
   "items": ["hub.sun-hat"], "iat": 1800000000, "exp": 1800000120, "jti": "AAAAAAAAAAAAAAAA" }
 ```
 
-`record` is optional: `k` is the two numbers of `packRecord`. `GET https://nano133.com/api/nanoterra/keys` answers
+`record` is optional: `k` is the two numbers of `packRecord`. `GET https://nanoterra.party/api/nanoterra/keys` answers
 `{ "keys": [{ "kid", "kty": "OKP", "crv": "Ed25519", "x", "alg": "EdDSA", "use": "sig" }] }` and may be read from any page.
 A ticket lives two minutes (`exp - iat` is 120; a longer life is refused).
 
@@ -424,7 +425,7 @@ A player who has not agreed, or who plays as a guest, arrives with no ticket.
 
 `@nano133/nanoterra/looks` is the code behind the **Shelf** screen in the game starter's `/admin`. Use it in any game that sells looks for Nano (XNO).
 It has no dependencies, runs in a Worker, a browser and Node, and never makes a network call. **It never takes part in a sale:** nothing here sends a price, a sale or a
-player to nano133.com. Your game is the seller.
+player to Nanoterra. Your game is the seller.
 
 ```ts
 import { checkLooks, removalProblems, looksJson, PRICE_LADDER } from "@nano133/nanoterra/looks";
@@ -951,7 +952,7 @@ A Friends key for the game, and a list behind it. The admin's **Game** card choo
 
 | Choice | The word | What the player gets |
 |---|---|---|
-| Nanoterra | `"nanoterra"` | their **Nanoterra friends**, in a small nano133 window in the game. Friends on Nano Island see "Playing <game>" with Join. The friends stay on nano133: the game gets none of them. |
+| Nanoterra | `"nanoterra"` | their **Nanoterra friends**, in a small Nanoterra window in the game. Friends on Nanoterra see "Playing <game>" with Join. The friends stay on Nanoterra: the game gets none of them. |
 | The game's own | `"own"` | a friends list of **the game's own players**, on the game's own database (this package's handler and stores). Nanoterra friends do not show. |
 | Off | `"off"` | nothing. |
 
@@ -974,20 +975,23 @@ The key is 44 px, with a badge (the requests, or else the friends online). The p
 over a scrim (since 0.15.0); Escape, its close key and a press on the scrim close it. Theme it with the same `--n133-*` properties as the admin panel, and `--n133-friends-z` for its z-index (default 1000).
 `--n133-scrim` (a colour, since 0.15.1; default `rgb(16 24 40 / 0.4)`) is the dim over the game; the options panel reads it too, so one value sets both.
 
-### The nano133 window (contract v1 with the site)
+### The Nanoterra window (contract v1 with the site)
 
-In `"nanoterra"` mode the panel holds an `<iframe>` of `https://nano133.com/embed/friends?game=<gameId>&v=1` (`origin` changes the host, for a test). The site lets
+In `"nanoterra"` mode the panel holds an `<iframe>` of `https://nanoterra.party/embed/friends?game=<gameId>&v=1`. The site lets
 only a **listed** game's own address frame it. This is the contract between the kit and the site, version 1 (accepted by the site on 2026-10-30):
 
 - **Loaded at once, kept while closed.** The window is made when `mountFriends` runs (no lazy loading) and stays while the panel is closed: it holds the player's
-  live connection to nano133's room server, which shows "Playing <game>" to their friends and keeps the badge true. Closed, it is hidden (`visibility: hidden`, moved
+  live connection to Nanoterra's room server, which shows "Playing <game>" to their friends and keeps the badge true. Closed, it is hidden (`visibility: hidden`, moved
   off the screen, `aria-hidden="true"` and `tabindex="-1"`), never `display: none` and never removed. `open` and `closed` change only the window's own view.
   `destroy()` removes it.
 - **The frame:** `title="Friends"`, `referrerpolicy="origin"`, `allow="storage-access"`, and
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation"`: no top navigation,
   so the window can never move the game's page.
+- **The game's policy:** a game with a Content-Security-Policy allows the frame with `frame-src https://nanoterra.party`, that one origin (before 0.20.0 it was
+  `https://nano133.com`). `origin` (an option of `mountFriends`) is for a game that names Nanoterra's site before, `"https://nano133.com"`, and for a test's stand-in on
+  this computer; any other address draws nothing (since 0.20.0). The policy names the same site as `origin`, never both.
 - **Messages** are objects `{ source: "nanoterra-friends", v: 1, type, ... }`, both ways. The window sends with `parent.postMessage(msg, <the game's origin>)`; the kit
-  sends with `iframe.contentWindow.postMessage(msg, <nano133's origin>)`. Both sides check `event.origin` and `event.source`. A message with another `source`, another
+  sends with `iframe.contentWindow.postMessage(msg, <Nanoterra's origin>)`. Both sides check `event.origin` and `event.source`. A message with another `source`, another
   `v`, another type or a bad field is ignored. **No message carries an address, a pass or a player id.**
 
 | Direction | `type` | Fields | What the other side does |
@@ -1002,7 +1006,7 @@ only a **listed** game's own address frame it. This is the contract between the 
 
 - **`where` is plain text, and friends see it.** The kit removes control characters, trims it and cuts it to 64 characters before it sends it; it may send null (no
   place). The site does the same again and shows it as text only.
-- **Join:** `url` is **https only** (no user name or password in it): an island friend gives `https://nano133.com/nanoterra?room=<code>`, a friend in a game gives that
+- **Join:** `url` is **https only** (no user name or password in it): an island friend gives `https://nanoterra.party/?room=<code>`, a friend in a game gives that
   game's listed address.
 - **Safari, and any browser that blocks third-party cookies:** the window needs one "Show my friends" tap (the Storage Access API) on each page load of the game
   before the player shows online there (the window says `signin` when it shows that tap). Chrome with third-party cookies on needs none.
@@ -1230,7 +1234,7 @@ pre-bundled: the same) and in plain ESM with an import map. A bundler that does 
 | `stopEmote(character)` | Stops any character's clip, with its fade. |
 | `loadEmotes()`, `emotesLoaded()` | Loads the clips (once; a failed load may be tried again), and says whether they are here. |
 
-**The wheel** (`/emotes/wheel`) is nano133's island wheel in plain DOM. `mountEmotes(element, options)` puts an **Emotes** key (44 px) in `element`; a press opens the
+**The wheel** (`/emotes/wheel`) is Nanoterra's island wheel in plain DOM. `mountEmotes(element, options)` puts an **Emotes** key (44 px) in `element`; a press opens the
 wheel in the middle of the screen over a dim page: eight round places (76 px or more), slot 1 at the top and on clockwise, each the emote's picture and name, and a
 middle disc with the name of the place under the finger and **Edit**. The places (and Edit's tiles, 78 px or more) grow to the longest name in your font, so a game
 that sets the names to 16 px still shows "Facepalm" whole: the wheel measures them when it opens, up to 96 px a place (and only as far as the wheel still fits the
@@ -1277,7 +1281,7 @@ or `store.add(EMOTE_OPTIONS)`; `EMOTE_OPTION_DEFS` holds the two toggles with sh
 `EMOTE_KEY_OPTION` the key. Pass the store as `options` to `mountEmotes` (the key hides, live; B, or the player's own key, still opens the wheel) and to `playRemote`
 (the others' emotes do not play). With no store, both toggles are on and the key is B. `/emotes` imports only the options module's types, none of its code.
 
-**The message on the wire** is yours to carry: one small object, `{ emote: id }`. nano133.com's island is one example, not a rule: its room server takes
+**The message on the wire** is yours to carry: one small object, `{ emote: id }`. Nanoterra's island is one example, not a rule: its room server takes
 `{ t: "react", k: "dance" }` from a player, checks the id against its own list and sends the others `{ t: "react", id: <player>, k: "dance" }`; an old server that
 does not know an id drops it, and nothing breaks.
 
@@ -1919,7 +1923,7 @@ const plays = checkPlays(rawPlaysJson, looks);
 const listing = { nanoGame: 1, /* name, line, play, art, creator, ... */ signin: settings.signin, freePlay: freePlayOn(settings), paidRounds: paidRoundsOn(plays) };
 ```
 
-A listing file without `paidRounds` says that the game sells no paid rounds. Nanoterra's listing reads the word: that part is nano133.com's, not the
+A listing file without `paidRounds` says that the game sells no paid rounds. Nanoterra's listing reads the word: that part is Nanoterra's, not the
 kit's. Like the other words, a change of a listed game's file waits for Nanoterra's review.
 
 #### The server: plays.json, the Legal card and the admin
@@ -2150,13 +2154,13 @@ the key for.
 
 ## Nanoterra connect (`/connect`; since 0.17.0)
 
-**Sign in from Nanoterra** for a game with a server: a player who is signed in at nano133.com presses Play and arrives at the game signed in.
-It is nano133.com's code exchange (its `docs/agents/launch.md`, "Signed-in Play" and "The arrival field"), as the game starter's
+**Sign in from Nanoterra** for a game with a server: a player who is signed in at nanoterra.party presses Play and arrives at the game signed in.
+It is Nanoterra's code exchange (its `docs/agents/launch.md`, "Signed-in Play" and "The arrival field"), as the game starter's
 `src/worker/nanoterra.ts` did it, moved into the package with every check. Four routes, next to the game's play address:
 
 | Route | What it does |
 |---|---|
-| `GET /nanoterra/start` | makes a new state (24 random bytes), keeps it in a `__Host-nanoterra-state` cookie (Secure, HttpOnly, Path=/, SameSite=Lax, no Domain, 10 minutes) and sends the browser to `https://nano133.com/api/nanoterra/authorize?client_id=…&state=…` |
+| `GET /nanoterra/start` | makes a new state (24 random bytes), keeps it in a `__Host-nanoterra-state` cookie (Secure, HttpOnly, Path=/, SameSite=Lax, no Domain, 10 minutes) and sends the browser to `https://nanoterra.party/api/nanoterra/authorize?client_id=…&state=…` |
 | `GET /nanoterra/callback` | accepts the link's state ONLY when it equals this browser's cookie; trades the code from the server with the client id, the secret and the cookie's state; drops the state cookie; shows "Sign in as <name>?" (Continue / Not me), or, for a press (`arrival: "press"`), signs in at once, or asks "Switch to <name>?" when another account is signed in here |
 | `POST /nanoterra/confirm` | Continue or Switch: from the game's own page only (Origin), with the signed pending cookie (5 minutes) and the screen's `bind`; works once; makes the game's session |
 | `POST /nanoterra/cancel` | Not me or Stay: uses the pending cookie up, makes no session |
@@ -2247,7 +2251,7 @@ screen), its "works once" store (D1 and Firestore are in the package), and, if i
 
 | Option | Default | What it is |
 |---|---|---|
-| `clientId`, `secret` | (none: "not set up", 503) | `ng_` and 20 hex digits; the secret as nano133.com makes it (see "The secret and the key" below). The Worker reads `NANOTERRA_CLIENT_ID` and `NANOTERRA_SECRET` ("none", "skip", "off", "-" are not set) |
+| `clientId`, `secret` | (none: "not set up", 503) | `ng_` and 20 hex digits; the secret as Nanoterra makes it (see "The secret and the key" below). The Worker reads `NANOTERRA_CLIENT_ID` and `NANOTERRA_SECRET` ("none", "skip", "off", "-" are not set) |
 | `once(id, until, use)` | D1 `hits` on a Worker | true the first time only. `createD1Once`, `createFirestoreOnce`, `createMemoryOnce` (tests) |
 | `signIn(req, player, how)` | (required) | the game's session: one or more Set-Cookie values, or a `Response` that is sent instead (this flow's cookies are dropped on it). `how.via` is `"press"` or `"confirm"`, `how.id` a new 24-hex id. `player.items` (the owned cosmetics) is there on a press only; after a screen it is `undefined` (the pending cookie does not hold them): keep what you need of them in `keep` |
 | `session(req)` | none: a press never skips the screen | `{ address, name? }` of the session here, or null; a throw shows the old screen |
@@ -2263,7 +2267,18 @@ screen), its "works once" store (D1 and Firestore are in the package), and, if i
 | `localDevSecret` | false | a local dev server only: accept a weak secret or key (see below) |
 | `screens` | the starter's | `words`, `errors`, `stylesheets` (default `["/nanoterra.css"]`), `head`, `logoLabel`, `render`, `csp` |
 | `log(message, detail)` | `console.warn("Nanoterra sign-in: …")` | fixed messages, with at most a status or an error's name |
-| `site` | `https://nano133.com` | tests and a local dev server only: a stand-in on localhost, 127.0.0.1 or [::1]; anything else is "not set up" |
+| `site` | `https://nanoterra.party` | Nanoterra's site (see "The site" below; `NANOTERRA_ORIGIN` on a Worker): leave it out. `https://nano133.com` is the site before 0.20.0; tests and a local dev server only: a stand-in on localhost, 127.0.0.1 or [::1]; anything else is "not set up" |
+
+### The site (since 0.20.0)
+
+Nanoterra is on `https://nanoterra.party` (`NANOTERRA_SITE`). Before 0.20.0 it was on `https://nano133.com` (`NANOTERRA_OLD_SITE`), and a game can go
+back to that one with no new version of the package: `NANOTERRA_ORIGIN=https://nano133.com` on a Worker, or `site` of `createConnect` and
+`createNodeConnect`. Set the same one in the other parts the game uses: `site` of `nanoterraTeller`, `origin` of `mountFriends` (and the game's
+`frame-src`), `site` of `readTicket`. Take the setting away to come forward again.
+
+- **One site at a time.** The browser goes to the site's authorize route, and the code and the secret go to the same site's token route, never to the other.
+- **No other site.** The two are compared letter for letter (no `http:`, no `www.`, no path): whoever answers there can say who a player is. Anything else,
+  but a stand-in on this computer, is "not set up" (503), and nothing is sent.
 
 ### The secret and the key
 
@@ -2271,8 +2286,8 @@ The pending cookie is signed with the client secret itself (with a fixed label i
 who knows or guesses that key can sign a pending cookie for ANY address and sign in as that player. So the part refuses a weak one, and fails
 closed:
 
-- **The secret** must have the shape nano133.com makes: `ns_` and 32 random bytes in base64url (43 letters, digits, `-` or `_`; at most 100
-  characters in all), with 16 or more different characters after `ns_`. Every secret nano133.com made passes (43 random characters have fewer than
+- **The secret** must have the shape Nanoterra makes: `ns_` and 32 random bytes in base64url (43 letters, digits, `-` or `_`; at most 100
+  characters in all), with 16 or more different characters after `ns_`. Every secret Nanoterra made passes (43 random characters have fewer than
   16 different ones in about 1 of 10^13 secrets). `dev`, `changeme`, `ns_test`, `ns_` and 43 x's, and anything short fail. `strongSecret(secret)`
   tells a game in advance.
 - **A `signingKey`** of the game's own must be at least 32 characters, with 8 or more different ones (`strongSigningKey`).
@@ -2281,7 +2296,7 @@ closed:
   sign-in is set up wrong ... You can play as a guest"), logs one fixed line, and `ready` is false; the rest of the game goes on. A missing secret
   is still "not set up" (503).
 - **A local dev server** with a made-up secret sets `localDevSecret: true`. It also needs `site` (on a Worker, `NANOTERRA_ORIGIN`): a stand-in for
-  nano133.com on this computer, because a weak secret can never trade with nano133.com. With `origins` that name another site it throws. Every
+  Nanoterra on this computer, because a weak secret can never trade with Nanoterra. With `origins` that name another site it throws. Every
   request that is not plain http on localhost, 127.0.0.1 or [::1] then gets the 500 page, so the setting cannot open a deployed game, and the pending cookie is signed with a random key of the process, never the weak secret. A test needs
   no opt-in: use `connectTestSecret()` from `/connect/conformance` (a new random secret of the right shape).
 
@@ -2317,15 +2332,15 @@ against a stranger's link), `form > button.primary` (Continue, Switch), `form > 
 
 ### The rules, and the suite that holds them
 
-`connectConformance(make)` from `@nano133/nanoterra/connect/conformance` runs each rule against a game's MOUNTED routes, with nano133.com's token
+`connectConformance(make)` from `@nano133/nanoterra/connect/conformance` runs each rule against a game's MOUNTED routes, with Nanoterra's token
 route replaced by the suite's stand-in (no request leaves the computer). The package runs it on its Worker adapter (D1 on SQLite) and on its Node
 adapter (a real `node:http` server through `connectMiddleware`), and `scripts/connect-mutants.mjs` proves each rule: it makes a broken copy for each
-(81 copies: 48 for the rules, the 21 of the security review of 2026-11-15, and 12 that each undo a part of its fixes), and every copy but one fails a
+(87 copies: 48 for the rules, the 21 of the security review of 2026-11-15, 14 that each undo a part of its fixes, and 4 for Nanoterra's site), and every copy but one fails a
 case (the one that lives sends the link's state instead of the cookie's, which are the same text after the compare).
 
 | Rule | Source | What the suite checks |
 |---|---|---|
-| S1 | checker "callback" (2) | start redirects (302, 303 or 307) to nano133.com's authorize route with exactly `client_id` and `state` |
+| S1 | checker "callback" (2) | start redirects (302, 303 or 307) to Nanoterra's authorize route with exactly `client_id` and `state` |
 | S2 | arrival field rule 3; `pressProblem` | the state is 16 to 128 of `A-Z a-z 0-9 - _`, at least 22 characters (32 when hex only) |
 | S3 | rule 3; `pressProblem` (`again`) | a new state at each start |
 | S4 | rule 2; `pressProblem` | the state cookie: `__Host-`, Secure, HttpOnly, Path=/, SameSite=Lax, no Domain, at most 600 s; it holds the state |
@@ -2383,9 +2398,9 @@ for (const c of connectConformance(async (token) => ({
 | The cookies' names without `__Host-`: on plain http to localhost, or whenever NODE_ENV is not "production" | starter copies: localhost; Arcade: NODE_ENV | localhost only |
 | The pages' policy | starter copies: the game's own (from `secure()`); Arcade: its own, with inline styles | `CONNECT_CSP` on every page (no inline style; a game may set its own) |
 | Not set up | starter copies: a 503 page; Arcade: to the Arcade as a guest | a 503 page (`connect.ready` tells a game, so it can send players on first) |
-| The client id's shape and the secret's length | starter copies: any; Arcade: `ng_` + 20 hex, at most 100 | the Arcade's id; the secret of nano133.com's shape (`ns_` and 43 characters), else a setup error |
+| The client id's shape and the secret's length | starter copies: any; Arcade: `ng_` + 20 hex, at most 100 | the Arcade's id; the secret of Nanoterra's shape (`ns_` and 43 characters), else a setup error |
 | The pending cookie's key | starter copies: the secret, any length; Arcade: its `SIGNING_SEED` (its development text locally) | the secret, or `signingKey` of 32 characters or more |
-| The stand-in for nano133.com (`NANOTERRA_ORIGIN`) | starter copies: any address; Arcade: any, but not in production | localhost, 127.0.0.1 or [::1] only |
+| The stand-in for Nanoterra (`NANOTERRA_ORIGIN`) | starter copies: any address; Arcade: any, but not in production | localhost, 127.0.0.1 or [::1] only |
 | The frame of the screens | starter: `.nt` frame; Echo: the same with a font preload and a logo label; Sunk Cost: no frame; Arcade: its own page | the starter's frame; `head`, `logoLabel` and `render` for the rest |
 | The game's own rules (the Arcade's key on another device, its limit for each account, the deletion lock, the same account by its root) | Arcade only | hooks: `arrived`, `same`, `signIn` may answer a page |
 
@@ -2402,9 +2417,9 @@ The starter's `src/worker/nanoterra.ts` (375 lines) becomes about 60 lines: the 
 4. Keep `public/nanoterra.css`: the markup and the class names are the same. (Or serve the package's `style.css` and set the `--n133-*` tokens.)
 5. The game's tests: `exchangeCode(setup, code, state, fetch)` and `pendingToken(key, player, now)` have new arguments; a state is 32 base64url
    characters now (was 32 hex digits); the pending cookie is under 600 characters (was under 400); Not me needs the game's own Origin; a test
-   secret must have nano133.com's shape (`connectTestSecret()`; `"ns_test"` is refused).
+   secret must have Nanoterra's shape (`connectTestSecret()`; `"ns_test"` is refused).
 6. Run `connectConformance` on the game's mounted Worker (the example above), then the game's whole check.
-7. Check that the live secret is the one nano133.com showed (`ns_` and 43 characters). A made-up one now gives the 500 page.
+7. Check that the live secret is the one Nanoterra showed (`ns_` and 43 characters). A made-up one now gives the 500 page.
 
 **A gap the move closes.** In the game's own copy, another site's page can POST to `/nanoterra/cancel`: Chrome does not send the pending cookie
 (SameSite=Lax), so nothing is used up, but it keeps the answer's Set-Cookie, so the page drops the player's open screen (the player presses Play
@@ -2415,18 +2430,18 @@ The proof (2026-11-15, the starter at 5409723 in a scratch copy, the package pac
 of 45 lines (the suite). The whole check passed: the types, 381 tests (356 and the suite's 25), the build. The page's build did not change (the
 same files, names and sizes): the connect is server code. Again after the security review's fixes (the same scratch copy, the package packed
 again): the three test files that named a made-up secret (`"ns_test"` and two more) now use `connectTestSecret()` (3 files, 4 lines out, 10 in);
-the whole check passed (the types, 381 tests, the build), and nano133.com's own `pressProblem` on the start route gives no problem.
+the whole check passed (the types, 381 tests, the build), and Nanoterra's own `pressProblem` on the start route gives no problem.
 
 ### Known limits
 
 - **The play address is the root of the game's origin.** `handle` answers `/nanoterra/start`, `/callback`, `/confirm` and `/cancel` at the root only.
-  nano133.com builds the start and callback addresses next to the play address (`new URL("nanoterra/start", play)`), so a game played at
+  Nanoterra builds the start and callback addresses next to the play address (`new URL("nanoterra/start", play)`), so a game played at
   `https://host/game/` gets `/game/nanoterra/start`, which the part does not answer: Launch's "callback" check fails, and nobody is signed in (it
   fails closed). Put the game at the root of its origin.
-- **The answer's `character.v` must be 1**, with `look` and `items` present (nano133.com sends all three today). An answer with `v: 2` is refused,
-  so a change of that version at nano133.com stops the sign-in of every game on this part at once, until the part learns the new version. The
-  starter's copies have the same rule. nano133.com keeps it as part of its contract (`docs/agents/launch.md`).
-- **A name with a control or direction character is refused** (the player cannot sign in from Nanoterra). nano133.com's names are 3 to 16 of
+- **The answer's `character.v` must be 1**, with `look` and `items` present (Nanoterra sends all three today). An answer with `v: 2` is refused,
+  so a change of that version at Nanoterra stops the sign-in of every game on this part at once, until the part learns the new version. The
+  starter's copies have the same rule. Nanoterra keeps it as part of its contract (`docs/agents/launch.md`).
+- **A name with a control or direction character is refused** (the player cannot sign in from Nanoterra). Nanoterra's names are 3 to 16 of
   `A-Z a-z 0-9 _` today, so this cannot happen now.
 
 ## Maintenance (`/maintenance`; since 0.19.0)
@@ -2437,7 +2452,7 @@ The owner puts the game under maintenance from `/admin` (the Maintenance card, f
 - **Players see "Back soon"** on the game's own site: a short page with the game's name and one line, in the game's own look (its stylesheets),
   answered with 503 and `Retry-After: 300`, never kept by a cache.
 - **Nanoterra shows "Under maintenance"** on the game's plot, in the games list, on its page and on `/play`, and turns every Play key of the
-  game off. The game's server tells nano133.com at the press.
+  game off. The game's server tells nanoterra.party at the press.
 - **What still works:** `/admin`, the admin's calls and its sign-in (`MAINTENANCE_OPEN`), and every request that is not a player's page load: the
   game's API, its files, its listing file and its health answers. So a round that is under way finishes and keeps its result, and a paid play is
   never lost: a credit is used only at a round's start, and a player whose page is open can still start, play and finish a round. The gate stops
@@ -2447,7 +2462,7 @@ The owner puts the game under maintenance from `/admin` (the Maintenance card, f
 import { createAdminHandler, loadMaintenance } from "@nano133/nanoterra/admin";
 import { backSoonPage, maintenanceGate, nanoterraTeller } from "@nano133/nanoterra/maintenance";
 
-// The Maintenance card, and nano133.com told at each press (`tell` is null while the game has no Nanoterra client id and secret).
+// The Maintenance card, and nanoterra.party told at each press (`tell` is null while the game has no Nanoterra client id and secret).
 // Give the option only with the gate below: without it there is no card.
 const admin = createAdminHandler({ ...options, maintenance: { tell: nanoterraTeller({ clientId: env.NANOTERRA_CLIENT_ID, secret: env.NANOTERRA_SECRET }) } });
 
@@ -2459,14 +2474,14 @@ if (closed) return closed;
 A game whose pages are static files served without its server (a Worker's `assets`) must let the server run first for its pages: on Cloudflare,
 `"run_worker_first": ["/", "/index.html"]` in `wrangler.jsonc` and an `ASSETS` binding that the Worker answers with when the gate says go on.
 
-**The signature.** The game proves who it is with the client secret it already has for Nanoterra connect: there is no second key. nano133.com keeps
+**The signature.** The game proves who it is with the client secret it already has for Nanoterra connect: there is no second key. Nanoterra keeps
 only the SHA-256 of that secret, so the HMAC-SHA256's key is that hash as lowercase hex text. The signed text is
-`"@nano133/nanoterra maintenance, v1\n<client id>\n<on|off>\n<time in ms>"`; the request is `POST https://nano133.com/api/nanoterra/maintenance`
-with `{ client_id, on, at, sig }`. nano133.com refuses a time more than five minutes from its clock, a time that is not later than the last one it
-kept for the game (a request sent again changes nothing), an unknown client id, a wrong signature, a game whose sign-in nano133.com stopped and a game
+`"@nano133/nanoterra maintenance, v1\n<client id>\n<on|off>\n<time in ms>"`; the request is `POST https://nanoterra.party/api/nanoterra/maintenance`
+with `{ client_id, on, at, sig }`. Nanoterra refuses a time more than five minutes from its clock, a time that is not later than the last one it
+kept for the game (a request sent again changes nothing), an unknown client id, a wrong signature, a game whose sign-in Nanoterra stopped and a game
 that is not listed. The handler makes each press's time later than the last, even when the clock goes back. The secret never leaves the server.
 
-**Nanoterra not told yet.** The switch is saved first, so the game's own site follows it at once. When nano133.com does not answer or refuses, the
+**Nanoterra not told yet.** The switch is saved first, so the game's own site follows it at once. When Nanoterra does not answer or refuses, the
 card says "Nanoterra not told yet" with the reason, tells it again by itself every 30 seconds while the page is open (10 times at most), and "Tell
 Nanoterra again" does it now (a press of the state the game already has). A game with no Nanoterra secret says that Nanoterra is not told, and its own
 site still shows "Back soon".

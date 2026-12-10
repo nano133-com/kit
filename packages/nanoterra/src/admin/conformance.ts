@@ -431,7 +431,7 @@ export function adminStoreConformance(make: () => Promise<StoreHarness>): Confor
     }
   });
 
-  add("the maintenance switch is kept with its two times (the press, and the press that nano133.com accepted), and a patch of it leaves the rest", async ({ store }) => {
+  add("the maintenance switch is kept with its two times (the press, and the press that nanoterra.party accepted), and a patch of it leaves the rest", async ({ store }) => {
     await store.saveSettings({ signin: "none", friends: "off" }, NOW);
     check(!mergeMaintenance(await store.readSettings()).on, "a new store is not under maintenance");
     await store.saveSettings({ maintenance: "on", maintenanceAt: NOW + 1 }, NOW + 1);
@@ -440,7 +440,7 @@ export function adminStoreConformance(make: () => Promise<StoreHarness>): Confor
     check(m.on && m.at === NOW + 1 && !m.told && s.signin === "none" && s.friends === "off", `after maintenance on: ${JSON.stringify(s)}`);
     await store.saveSettings({ maintenanceToldAt: NOW + 1 }, NOW + 2);
     m = mergeMaintenance(await store.readSettings());
-    check(m.on && m.at === NOW + 1 && m.told, `after nano133.com accepted it: ${JSON.stringify(m)}`);
+    check(m.on && m.at === NOW + 1 && m.told, `after nanoterra.party accepted it: ${JSON.stringify(m)}`);
     await store.saveSettings({ maintenance: "off", maintenanceAt: NOW + 3 }, NOW + 3);
     s = await store.readSettings();
     m = mergeMaintenance(s);

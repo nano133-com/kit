@@ -1,4 +1,4 @@
-// The nano133 friends window: the contract between the kit and nano133's page /embed/friends (contract v1, accepted by the site on 2026-10-30).
+// The Nanoterra friends window: the contract between the kit and Nanoterra's page /embed/friends (contract v1, accepted by the site on 2026-10-30).
 // The window holds the player's Nanoterra friends and their live connection; the game gets none of them. It says only its height, two counts for
 // the badge, that it needs a tap (Storage Access), and a friend's https address to join (the kit asks the player first). No message carries an
 // address, a pass or a player id.
@@ -69,7 +69,7 @@ export function readWindowMessage(data: unknown): FromWindow | null {
       } catch {
         return null;
       }
-      // https only: an island friend's room on nano133, or a friend's game at its listed address. No name or password in it.
+      // https only: an island friend's room on Nanoterra, or a friend's game at its listed address. No name or password in it.
       if (url.protocol !== "https:" || url.username || url.password) return null;
       return { ...head, type: "join", url: url.href };
     }

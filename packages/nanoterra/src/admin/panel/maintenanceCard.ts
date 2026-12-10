@@ -1,13 +1,13 @@
 // The "Maintenance" card of /admin (the Settings tab, first): one switch, "Under maintenance". A press saves at once on the game's own server (POST
 // {api}/game { maintenance }), so the game's site shows players "Back soon" at once ("@nano133/nanoterra/maintenance"); the server then tells
-// nano133.com. The card says whether nano133.com was told. While it was not, the card tells it again by itself every 30 seconds (at most 10 times while
+// nanoterra.party. The card says whether nanoterra.party was told. While it was not, the card tells it again by itself every 30 seconds (at most 10 times while
 // the page is open), and "Tell Nanoterra again" does it now: a press of the state the game already has. No silent mismatch: the card always says.
 
 import { MAINTENANCE_CARD, type GameState, type MaintenanceState } from "../switches.js";
 import { ApiError, type Api } from "./api.js";
 import { h } from "./dom.js";
 
-/** How often the card tells nano133.com again while it was not told, and how many times at most while the page is open. */
+/** How often the card tells nanoterra.party again while it was not told, and how many times at most while the page is open. */
 export const RETELL_MS = 30_000;
 export const RETELL_MAX = 10;
 
@@ -92,7 +92,7 @@ export function maintenanceCard(api: Api, initial: GameState, onChange?: (state:
   }
 
   /**
-   * Tells nano133.com again: a press of the state the game has NOW. The card reads the server's state first: another tab (or another device) may have
+   * Tells nanoterra.party again: a press of the state the game has NOW. The card reads the server's state first: another tab (or another device) may have
    * pressed since this card last drew, and a retry of the state this card still shows would turn that press back. A newer press, or one that was told,
    * is only drawn.
    */

@@ -229,10 +229,10 @@ describe("the creator's address", () => {
 
 describe("the CSP lists", () => {
   test("merge into the game's own policy: nothing of the game's is lost, nothing is written twice, 'none' goes when a source comes", () => {
-    const game = "default-src 'none'; script-src 'self'; frame-src https://nano133.com; style-src 'self'; frame-ancestors 'none'";
+    const game = "default-src 'none'; script-src 'self'; frame-src https://nanoterra.party; style-src 'self'; frame-ancestors 'none'";
     assert.equal(
       mergeCsp(game, SHOP_CSP),
-      "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://nano133.com https://challenges.cloudflare.com; style-src 'self'; frame-ancestors 'none'; connect-src 'self'",
+      "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://nanoterra.party https://challenges.cloudflare.com; style-src 'self'; frame-ancestors 'none'; connect-src 'self'",
     );
     assert.equal(mergeCsp({ "script-src": ["'none'"] }, { "script-src": ["'self'"] }), "script-src 'self'");
     assert.equal(mergeCsp(mergeCsp(game, SHOP_CSP), SHOP_CSP), mergeCsp(game, SHOP_CSP), "merging twice changes nothing");

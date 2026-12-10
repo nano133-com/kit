@@ -12,7 +12,7 @@ export type Character = "nanoterra" | "own";
 /** How the game signs a Nanoterra player in: the code exchange, a signed ticket (a game with no server), or not at all. */
 export type Signin = "exchange" | "ticket" | "none";
 /**
- * Which friends list the game shows: Nanoterra's (the nano133 window, "@nano133/nanoterra/friends/panel"), the game's own (its own players and store), or none.
+ * Which friends list the game shows: Nanoterra's (the Nanoterra window, "@nano133/nanoterra/friends/panel"), the game's own (its own players and store), or none.
  * A three-way choice, not an On/Off switch.
  */
 export type Friends = "nanoterra" | "own" | "off";
@@ -29,14 +29,14 @@ export type GameSettings = { character: Character; signin: Signin; friends?: Fri
 export type Maintenance = "on" | "off";
 /**
  * What a press can set: sign-in is on ("exchange": a game with a server) or off ("none"); maintenance; and the Legal card's settings (./legal.ts).
- * `maintenanceAt` and `maintenanceToldAt` are the handler's own (the time of the press, and the time that nano133.com accepted): `parsePatch` never
+ * `maintenanceAt` and `maintenanceToldAt` are the handler's own (the time of the press, and the time that nanoterra.party accepted): `parsePatch` never
  * takes them from a request.
  */
 export type GamePatch = { character?: Character; signin?: "exchange" | "none"; friends?: Friends; emotes?: Emotes; freePlay?: FreePlay; maintenance?: Maintenance; maintenanceAt?: number; maintenanceToldAt?: number } & LegalPatch;
 /**
- * The maintenance state. `at`: the time of the last press (null: never pressed, so off). `told`: nano133.com accepted the state of that press (true
- * for a game never pressed: Nanoterra's default is off too). The handler adds `canTell` (the game can tell nano133.com: its client id and secret are
- * set) and, after a press that nano133.com did not accept, `error` (why, in words).
+ * The maintenance state. `at`: the time of the last press (null: never pressed, so off). `told`: nanoterra.party accepted the state of that press (true
+ * for a game never pressed: Nanoterra's default is off too). The handler adds `canTell` (the game can tell nanoterra.party: its client id and secret are
+ * set) and, after a press that nanoterra.party did not accept, `error` (why, in words).
  */
 export type MaintenanceState = { on: boolean; at: number | null; told: boolean; canTell?: boolean; error?: string };
 /**
@@ -141,7 +141,7 @@ export const FRIENDS_TITLE = "Friends list";
 export const FRIENDS_CHOICES: Record<Friends, { name: string; note: string }> = {
   nanoterra: {
     name: "Nanoterra",
-    note: "Nanoterra: a player signed in on nano133 sees their Nanoterra friends in a small nano133 frame in your game, and their friends see that they are playing it. The friends stay on nano133: your game gets none of them.",
+    note: "Nanoterra: a player signed in on nanoterra.party sees their Nanoterra friends in a small Nanoterra frame in your game, and their friends see that they are playing it. The friends stay on Nanoterra: your game gets none of them.",
   },
   own: {
     name: "The game's own",
@@ -186,7 +186,7 @@ export const CHARACTER_SIGNIN_OFF = "Sign-in from Nanoterra is Off, so every pla
 /** What to tell the creator under the sign-in switch about Nanoterra's review. A game cannot see that review: it says so. */
 export const REVIEW_NOTE =
   "Your choice is saved here at once. The sign-in word is part of your listing file, and Nanoterra's review decides what Nanoterra shows for a game that is listed. This page cannot see that review. Check it on Nanoterra's launch page (step 6).";
-export const REVIEW_LINK = "https://nano133.com/build/nanoterra/launch";
+export const REVIEW_LINK = "https://nanoterra.party/launch";
 /** Under the free play switch: the word is part of the listing file, as the sign-in word is, so Nanoterra's review decides what Nanoterra shows. */
 export const FREE_PLAY_NOTE = "Your choice is saved here at once. Free play is part of your listing file too, and Nanoterra's review decides what Nanoterra's listing says for a game that is listed.";
 

@@ -1,6 +1,6 @@
-// The conformance suite of Sign in from Nanoterra: each rule of nano133.com's protocol (docs/agents/launch.md, "Signed-in Play", "The arrival field")
+// The conformance suite of Sign in from Nanoterra: each rule of nanoterra.party's protocol (docs/agents/launch.md, "Signed-in Play", "The arrival field")
 // and of its Launch checker (the "callback" check and its press probe, `pressProblem`), run against a game's MOUNTED routes. A game runs it against its
-// own server (a Worker's fetch, React Router's handlers, an Express app through `webRequest`), with nano133.com's token route replaced by the suite's
+// own server (a Worker's fetch, React Router's handlers, an Express app through `webRequest`), with nanoterra.party's token route replaced by the suite's
 // stand-in: no request leaves the computer, and the client id and secret are the suite's own test values.
 //
 //   import { connectConformance } from "@nano133/nanoterra/connect/conformance";
@@ -12,9 +12,11 @@
 
 import { blake2bShort } from "../shop/address.js";
 
-// The protocol's addresses, written here and NOT imported from the core: the suite checks the core against nano133.com's own values
-// (launch.md, "The state flow" and "The exchange"; nano133.com's app/nanoterra/signin/callback.ts: AUTHORIZE_PATH, SITE_ORIGIN, startUrl, callbackUrl).
-const NANOTERRA_SITE = "https://nano133.com";
+// The protocol's addresses, written here and NOT imported from the core: the suite checks the core against nanoterra.party's own values
+// (launch.md, "The state flow" and "The exchange"; nanoterra.party's app/nanoterra/signin/callback.ts: AUTHORIZE_PATH, SITE_ORIGIN, startUrl, callbackUrl).
+const NANOTERRA_SITE = "https://nanoterra.party";
+/** Nanoterra's site before 2026-12: only for a harness that says its game is set to it (`site`). */
+const NANOTERRA_OLD_SITE = "https://nano133.com";
 const AUTHORIZE_PATH = "/api/nanoterra/authorize";
 const TOKEN_PATH = "/api/nanoterra/token";
 const CONNECT_PATHS = { start: "/nanoterra/start", callback: "/nanoterra/callback", confirm: "/nanoterra/confirm", cancel: "/nanoterra/cancel" } as const;
@@ -31,6 +33,8 @@ export type ConnectHarness = {
   sessionFor?(address: string): Promise<string>;
   /** Where the routes answer. Default "https://game.test": the live rules (`__Host-` cookies). */
   origin?: string;
+  /** The site of Nanoterra that the game is set to: "https://nanoterra.party" (the default), or "https://nano133.com", the site before. No other. */
+  site?: string;
   /** The game's `after` path. Default "/". */
   after?: string;
   /** false for a game that counts its routes in its own way (then the suite does not check 20 a minute). */
@@ -46,7 +50,7 @@ function check(ok: unknown, message: string): asserts ok {
 // ---- Addresses, secrets, answers and the token route's stand-in ----
 
 /**
- * A client secret of nano133.com's shape ("ns_" and 43 base64url characters), random at each call, for a game's tests and its harness: the kit refuses
+ * A client secret of nanoterra.party's shape ("ns_" and 43 base64url characters), random at each call, for a game's tests and its harness: the kit refuses
  * a short or made-up secret (`strongSecret`). It is a test value: never the game's real secret, and nobody else knows it.
  */
 export function connectTestSecret(): string {
@@ -65,12 +69,12 @@ export function connectTestAddress(): string {
 }
 
 const LOOK = { skin: "#f2c29b", hair: "#3a2a1e", shirt: "#2a9df4", pants: "#1e2a4a", shoes: "#ffffff" };
-/** A token answer as nano133.com gives it. */
+/** A token answer as nanoterra.party gives it. */
 export const tokenAnswer = (address: string, over: Record<string, unknown> = {}) => ({ username: "Ann", address, playerId: address, character: { v: 1, look: LOOK, items: ["hub.sun-hat"] }, ...over });
 
 type Call = { url: string; init: RequestInit };
 type Next = { status: number; body: string } | "fault";
-/** The stand-in for nano133.com's token route: it answers what the case sets, and keeps every call. */
+/** The stand-in for nanoterra.party's token route: it answers what the case sets, and keeps every call. */
 function standIn() {
   const calls: Call[] = [];
   let next: Next = { status: 400, body: '{"error":"invalid"}' };
@@ -196,7 +200,7 @@ export function connectConformance(make: (token: typeof fetch) => Promise<Connec
         }
       },
     });
-  /** A callback with a token answer of this player: the browser started, nano133.com answered with this code and the same state. */
+  /** A callback with a token answer of this player: the browser started, nanoterra.party answered with this code and the same state. */
   const arrive = async ({ h, t }: Ctx, answer: unknown, b = browser(h)) => {
     t.answer(answer);
     const { state } = await b.start();
@@ -204,14 +208,20 @@ export function connectConformance(make: (token: typeof fetch) => Promise<Connec
     return { b, res, state };
   };
   const after = (h: ConnectHarness) => h.after ?? "/";
+  /** The one site this game's routes must go to. A harness cannot name a site that is not Nanoterra's. */
+  const siteOf = (h: ConnectHarness): string => {
+    const site = h.site ?? NANOTERRA_SITE;
+    check(site === NANOTERRA_SITE || site === NANOTERRA_OLD_SITE, "the harness's `site` is not a site of Nanoterra");
+    return site;
+  };
 
   // ---- S: the start route ----
 
-  add("S1", "start redirects (302, 303 or 307) to nano133.com's authorize route with exactly the client id and the state", async ({ h }) => {
+  add("S1", "start redirects (302, 303 or 307) to Nanoterra's authorize route with exactly the client id and the state", async ({ h }) => {
     const { res } = await browser(h).start();
     check([302, 303, 307].includes(res.status), `the start answered ${res.status}, not a redirect`);
     const to = new URL(res.headers.get("Location") ?? "about:blank");
-    check(`${to.origin}${to.pathname}` === `${NANOTERRA_SITE}${AUTHORIZE_PATH}`, "the redirect goes to another place");
+    check(`${to.origin}${to.pathname}` === `${siteOf(h)}${AUTHORIZE_PATH}`, "the redirect goes to another place");
     check(to.searchParams.get("client_id") === h.clientId, "the redirect has another client id");
     check([...to.searchParams.keys()].sort().join() === "client_id,state", "the redirect has other parameters");
   });
@@ -301,12 +311,12 @@ export function connectConformance(make: (token: typeof fetch) => Promise<Connec
     check(t.calls.length === 0, "a code was traded without this browser's state");
   });
 
-  add("C4", "the token call: one POST of JSON {client_id, client_secret, code, state from the cookie} to nano133.com's token route, no redirect followed", async (c) => {
+  add("C4", "the token call: one POST of JSON {client_id, client_secret, code, state from the cookie} to Nanoterra's token route, no redirect followed", async (c) => {
     const address = connectTestAddress();
     const { state } = await arrive(c, tokenAnswer(address));
     check(c.t.calls.length === 1, `the callback made ${c.t.calls.length} token calls`);
     const call = c.t.calls[0];
-    check(call.url === `${NANOTERRA_SITE}${TOKEN_PATH}`, "the token call went to another address");
+    check(call.url === `${siteOf(c.h)}${TOKEN_PATH}`, "the token call went to another address");
     check((call.init.method ?? "GET").toUpperCase() === "POST", "the token call is not a POST");
     check(call.init.redirect === "manual", "the token call follows redirects");
     const sent = JSON.parse(String(call.init.body)) as Record<string, unknown>;

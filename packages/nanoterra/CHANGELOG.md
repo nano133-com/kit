@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.20.0 (2026-12-09)
+
+- **Nanoterra has its own site, [nanoterra.party](https://nanoterra.party).** It was on nano133.com. The sign-in from Nanoterra (`/connect`), the press of
+  Maintenance (`/maintenance`), the friends window (`/friends/panel`), the sign-in ticket (`/ticket`) and the admin's link to the launch page all go to
+  nanoterra.party now, with no change in a game's code. A game's client id and secret, its players' addresses and everything it keeps of them stay
+  the same.
+- **What a game must change:**
+  1. Update to this version and deploy.
+  2. **Only if it uses the Nanoterra friends list:** its Content-Security-Policy names the frame's site, so change `frame-src https://nano133.com` to
+     `frame-src https://nanoterra.party`. Without it the browser shows an empty friends window.
+  3. Only if it wrote the address itself: a test that expects `https://nano133.com/api/nanoterra/...`, a setting `NANOTERRA_ORIGIN` or an option
+     `site` or `origin` that says `https://nano133.com` (take it away), the player's words and its own privacy or cookie page.
+- **Old versions stop signing players in after the move.** 0.19.0 and older go to nano133.com only (the caret of `^0.19.0` does not take 0.20.0).
+  They work until nano133.com stops answering for Nanoterra; after that their players play as guests, and a press of Maintenance does not reach Nanoterra.
+  Their friends window stays on nano133.com too, and may show a player as signed out from the move on.
+- **A way back, by a setting.** A game may name the site before, `https://nano133.com`, in place of the default: `site` of `createConnect`,
+  `createNodeConnect` and `nanoterraTeller`, `NANOTERRA_ORIGIN` on a Worker, `origin` of `mountFriends`, and the new `site` of `readTicket` and
+  `verifyTicket`. A game uses one site at a time: the one it names, or the default. These two, letter for letter, and a stand-in on this computer are
+  the only sites the package takes; the list is one new file (`src/sites.ts`), exported as `NANOTERRA_SITE` and `NANOTERRA_OLD_SITE` from `/connect`.
+- **Changed: the friends list's `origin`** (`mountFriends`) took any address ("for a test"). Now it takes only those: anything else draws nothing, and the
+  console says so. The window's messages are read from that one site only, as before.
+- **Changed: the ticket's issuer.** `ISSUER` is `nanoterra.party` and `DEFAULT_KEYS_URL` is nanoterra.party's: a ticket that nano133.com issued is refused
+  (`wrong-kind`) unless the game passes `site: "https://nano133.com"`, and then only those pass. The keys read from one site never check the other's tickets.
+- **Changed:** `localDevSecret` refuses both of Nanoterra's sites (it needs a stand-in on this computer, as before). `connectConformance` expects
+  nanoterra.party; a harness of a game that is set to the site before says `site: "https://nano133.com"`.
+- **Unchanged:** every check of the sign-in, the cookies, the screens, the signature of Maintenance, the money, the shop and the plays.
+
 ## 0.19.0 (2026-11-17)
 
 - **New: maintenance** (the new path `@nano133/nanoterra/maintenance` and its stylesheet `@nano133/nanoterra/maintenance/style.css`; README

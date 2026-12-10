@@ -1,4 +1,4 @@
-// The Friends key and panel in a fake DOM (happy-dom): the nano133 window's contract (v1) and the game's own list against the REAL handler and the
+// The Friends key and panel in a fake DOM (happy-dom): the Nanoterra window's contract (v1) and the game's own list against the REAL handler and the
 // memory store. Also the admin Game card's friends choice.
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
@@ -8,7 +8,7 @@ import { readWindowMessage, whereText, windowUrl } from "../src/friends/panel/wi
 import { DEFAULT_LEGAL, type GameState } from "../src/admin/index.js";
 
 const ORIGIN = "https://game.example";
-const NANO = "https://nano133.com";
+const NANO = "https://nanoterra.party";
 let mountFriends: typeof import("../src/friends/panel/index.js").mountFriends;
 let gameCard: typeof import("../src/admin/panel/index.js").gameCard;
 let win: Window;
@@ -35,7 +35,7 @@ const root = () => {
 const W = { source: "nanoterra-friends", v: 1 } as const;
 
 test("the window's address (with v=1) and the where text (control characters out, 64 characters at most, null when empty)", () => {
-  assert.equal(windowUrl(NANO, "my game/1"), "https://nano133.com/embed/friends?game=my%20game%2F1&v=1");
+  assert.equal(windowUrl(NANO, "my game/1"), "https://nanoterra.party/embed/friends?game=my%20game%2F1&v=1");
   assert.equal(whereText("  Level\u0000 2\n "), "Level 2");
   assert.equal(Array.from(whereText("é".repeat(100))!).length, 64);
   assert.equal(whereText(" \t\n "), null);
@@ -47,7 +47,7 @@ test("a message from the window is read field by field; another source, another 
   assert.deepEqual(readWindowMessage({ ...W, type: "signin" }), { ...W, type: "signin" });
   assert.deepEqual(readWindowMessage({ ...W, type: "size", height: 412.4 }), { ...W, type: "size", height: 413 });
   assert.deepEqual(readWindowMessage({ ...W, type: "badge", online: 250, requests: 2 }), { ...W, type: "badge", online: 99, requests: 2 });
-  assert.deepEqual(readWindowMessage({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" }), { ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" });
+  assert.deepEqual(readWindowMessage({ ...W, type: "join", url: "https://nanoterra.party/?room=abcde" }), { ...W, type: "join", url: "https://nanoterra.party/?room=abcde" });
   for (const bad of [
     null,
     "ready",
@@ -82,24 +82,24 @@ test('"off" draws nothing, and its handle does nothing', () => {
 
 // ---- "nanoterra": the window ----
 
-function nanoterra(over: Partial<Parameters<typeof mountFriends>[1]> = {}) {
+function nanoterra(over: Partial<Parameters<typeof mountFriends>[1]> = {}, site = NANO) {
   const el = root();
   const f = mountFriends(el, { mode: "nanoterra", game: "echo-island", where: "Lobby", ...over });
   const frame = el.querySelector("iframe") as unknown as HTMLIFrameElement;
   const sent: unknown[] = [];
   const cw = frame.contentWindow as unknown as { postMessage: (m: unknown, o: string) => void };
   cw.postMessage = (m: unknown, o: string) => {
-    assert.equal(o, NANO, "every message names nano133's origin as its target");
+    assert.equal(o, site, "every message names Nanoterra's origin as its target");
     sent.push(m);
   };
   const say = (data: unknown, from: { origin?: string; source?: unknown } = {}) =>
-    window.dispatchEvent(new win.MessageEvent("message", { data, origin: from.origin ?? NANO, source: (from.source ?? frame.contentWindow) as never }) as unknown as Event);
+    window.dispatchEvent(new win.MessageEvent("message", { data, origin: from.origin ?? site, source: (from.source ?? frame.contentWindow) as never }) as unknown as Event);
   return { el, f, frame, sent, say };
 }
 
 test("nanoterra: the window is made at once (not lazy), with the agreed address and attributes, and hidden while closed", () => {
   const { el, f, frame } = nanoterra();
-  assert.equal(frame.getAttribute("src"), "https://nano133.com/embed/friends?game=echo-island&v=1");
+  assert.equal(frame.getAttribute("src"), "https://nanoterra.party/embed/friends?game=echo-island&v=1");
   assert.equal(frame.getAttribute("title"), "Friends");
   assert.equal(frame.getAttribute("loading"), null, "no lazy loading");
   assert.equal(frame.getAttribute("referrerpolicy"), "origin");
@@ -142,7 +142,7 @@ test("nanoterra: right after ready the kit sends where, then open or closed; the
   closed.f.destroy();
 });
 
-test("nanoterra: only the window itself, from nano133's origin, is heard; the badge shows requests first, else the friends online", () => {
+test("nanoterra: only the window itself, from Nanoterra's origin, is heard; the badge shows requests first, else the friends online", () => {
   const { el, f, say } = nanoterra();
   const badge = el.querySelector(".n133f-badge") as HTMLElement;
   const key = el.querySelector(".n133f-key")!;
@@ -163,6 +163,48 @@ test("nanoterra: only the window itself, from nano133's origin, is heard; the ba
   f.destroy();
 });
 
+test("nanoterra: the window is Nanoterra's one site: nanoterra.party, or nano133.com or a local stand-in by `origin`; a message from the other site is not heard", () => {
+  const OLD = "https://nano133.com";
+  for (const [origin, site, foreign] of [[undefined, NANO, OLD], [NANO, NANO, OLD], [`${NANO}/`, NANO, OLD], [OLD, OLD, NANO], ["http://localhost:5173", "http://localhost:5173", NANO]] as const) {
+    const { el, f, frame, sent, say } = nanoterra({ origin }, site);
+    assert.equal(frame.getAttribute("src"), `${site}/embed/friends?game=echo-island&v=1`);
+    const badge = el.querySelector(".n133f-badge") as HTMLElement;
+    for (const other of [foreign, "https://evil.example", "null", site.replace("://", "://www.")]) {
+      say({ ...W, type: "ready" }, { origin: other });
+      say({ ...W, type: "badge", online: 0, requests: 3 }, { origin: other });
+    }
+    assert.deepEqual([badge.hidden, sent.length], [true, 0], `${site}: another origin was heard`);
+    say({ ...W, type: "ready" });
+    say({ ...W, type: "badge", online: 0, requests: 3 });
+    assert.deepEqual([badge.hidden, sent.length], [false, 2], `${site}: the window was not heard`);
+    f.destroy();
+  }
+});
+
+test("nanoterra: an `origin` that is not Nanoterra's draws nothing, makes no frame, and the console says so; the game's own list does not read it", () => {
+  const warn = console.warn;
+  const lines: string[] = [];
+  console.warn = (...a: unknown[]) => void lines.push(a.join(" "));
+  try {
+    const bad = ["https://evil.example", "https://nanoterra.party.evil.example", "http://nanoterra.party", "http://nano133.com", "https://www.nano133.com", "https://nanoterra.party/x", "javascript:alert(1)", "//nanoterra.party", "null", ""];
+    for (const origin of bad) {
+      const el = root();
+      const f = mountFriends(el, { mode: "nanoterra", game: "echo-island", origin });
+      assert.equal(el.childElementCount, 0, origin);
+      f.open();
+      f.setWhere("x");
+      f.destroy();
+    }
+    assert.equal(lines.length, bad.length);
+    assert.match(lines[0], /mountFriends' `origin` is not Nanoterra's site/);
+    const el = root();
+    mountFriends(el, { mode: "own", game: "g", origin: "https://evil.example", fetch: async () => new Response('{"people":[],"showOnline":true}') }).destroy();
+    assert.equal(lines.length, bad.length);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 test("nanoterra: size sets the frame's height, at most the panel's room; signin keeps the panel as it is", () => {
   const { el, f, frame, say } = nanoterra();
   say({ ...W, type: "size", height: 420 });
@@ -178,15 +220,15 @@ test("nanoterra: a join asks the player first (the window sends no name), then c
   let answer = false;
   const questions: string[] = [];
   const { f, say } = nanoterra({ onJoin: (url) => joins.push(url), confirm: (q) => (questions.push(q), answer) });
-  say({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" });
+  say({ ...W, type: "join", url: "https://nanoterra.party/?room=abcde" });
   await settle();
   assert.deepEqual(joins, []);
   assert.deepEqual(questions, ["Leave this game to join your friend?"]);
   answer = true;
-  say({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" });
+  say({ ...W, type: "join", url: "https://nanoterra.party/?room=abcde" });
   say({ ...W, type: "join", url: "javascript:alert(1)" });
   await settle();
-  assert.deepEqual(joins, ["https://nano133.com/nanoterra?room=abcde"]);
+  assert.deepEqual(joins, ["https://nanoterra.party/?room=abcde"]);
   f.destroy();
 });
 
@@ -199,7 +241,7 @@ test("nanoterra: with no confirm option the join is asked in the panel, never wi
     const box = el.querySelector(".n133f-ask") as HTMLElement;
     const keys = () => [...box.querySelectorAll("button")] as HTMLButtonElement[];
     assert.equal(box.hidden, true);
-    say({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" });
+    say({ ...W, type: "join", url: "https://nanoterra.party/?room=abcde" });
     assert.equal(box.hidden, false);
     assert.equal((el.querySelector(".n133f-panel") as HTMLElement).dataset.open, "true", "the question opens the panel");
     assert.match(box.textContent!, /Leave this game to join your friend\?/);
@@ -207,16 +249,16 @@ test("nanoterra: with no confirm option the join is asked in the panel, never wi
     keys()[1].click();
     await settle();
     assert.equal(box.hidden, true);
-    say({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=abcde" });
+    say({ ...W, type: "join", url: "https://nanoterra.party/?room=abcde" });
     document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }) as unknown as Event);
     await settle();
     assert.equal(box.hidden, true);
     assert.equal((el.querySelector(".n133f-panel") as HTMLElement).dataset.open, "true", "Escape answers the question, the panel stays open");
     assert.deepEqual(joins, []);
-    say({ ...W, type: "join", url: "https://nano133.com/nanoterra?room=fghij" });
+    say({ ...W, type: "join", url: "https://nanoterra.party/?room=fghij" });
     keys()[0].click();
     await settle();
-    assert.deepEqual(joins, ["https://nano133.com/nanoterra?room=fghij"]);
+    assert.deepEqual(joins, ["https://nanoterra.party/?room=fghij"]);
     f.destroy();
   } finally {
     win.confirm = dialog;

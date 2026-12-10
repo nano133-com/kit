@@ -87,9 +87,9 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   remove the id, or change the wear slot, of a look that someone owns. Never send looks, prices or
   sales to another site.
 - **The friends list** (`/friends`, `/friends/panel`): the admin's `friends` setting chooses it, `"nanoterra"`
-  (the default: the nano133 window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
-  the panel when the game starts and never hide it with `display: none`: the nano133 window holds the player's live
-  connection. `where` is plain text that friends see. For `"own"`, the handler's `player(req)` reads the game's
+  (the default: the Nanoterra window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
+  the panel when the game starts and never hide it with `display: none`: the Nanoterra window holds the player's live
+  connection. A game with a CSP names `frame-src https://nanoterra.party`, that one origin. `where` is plain text that friends see. For `"own"`, the handler's `player(req)` reads the game's
   PLAYER sign-in, never the admin's; call `forget(player)` from "Delete my data"; a store the game writes itself
   passes `friendsStoreConformance` first. Never send a player id to the browser.
 - **The options menu** (`/options`, `/options/panel`): one store a game, `createOptions({ game, defs })`; offer only the settings the game

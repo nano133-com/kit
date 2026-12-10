@@ -1,4 +1,4 @@
-// The Maintenance card of /admin in a fake DOM (happy-dom), against the REAL handler and the memory store, with a stand-in for nano133.com.
+// The Maintenance card of /admin in a fake DOM (happy-dom), against the REAL handler and the memory store, with a stand-in for nanoterra.party.
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { Window } from "happy-dom";

@@ -1,7 +1,7 @@
 // Sign in from Nanoterra (src/connect): the conformance suite on the Worker adapter (D1 on SQLite) and on the Node adapter (a real node:http server on
 // 127.0.0.1 with Express's shape of request and answer), then what the suite cannot see from outside: the setup, the switch, a local dev server's
 // cookies, the "works once" stores, the deadline of a pending cookie, the hooks, the screens and their words, and the rules on `after` and the site.
-// nano133.com is a stand-in everywhere (a fake fetch): no request leaves the computer. The client id and the secret are test values.
+// Nanoterra is a stand-in everywhere (a fake fetch): no request leaves the computer. The client id and the secret are test values.
 import assert from "node:assert/strict";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,13 +10,13 @@ import { CONNECT_RULES, connectConformance, connectTestAddress, connectTestSecre
 import { ConnectSetupError, createConnect, PENDING_LABEL, PENDING_MAX, strongSecret, strongSigningKey, type ConnectOptions, type ConnectSession, type SignInPlayer } from "../src/connect/core.js";
 import { createD1Once } from "../src/connect/adapters/d1.js";
 import { createFirestoreOnce } from "../src/connect/adapters/firestore.js";
-import { CONNECT_CSP, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX } from "../src/connect/index.js";
+import { CONNECT_CSP, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX, NANOTERRA_OLD_SITE, NANOTERRA_SITE } from "../src/connect/index.js";
 import { connectMiddleware, createNodeConnect, webRequest } from "../src/connect/node.js";
 import { createWorkerConnect, setting } from "../src/connect/worker.js";
 import { d1Over, noSqlite, sqlite } from "./shop-helpers.js";
 
 const CLIENT_ID = "ng_00000000000000000001";
-/** A test secret of nano133.com's shape, new at each run (the kit refuses a short or made-up one). */
+/** A test secret of Nanoterra's shape, new at each run (the kit refuses a short or made-up one). */
 const SECRET = connectTestSecret();
 const CODE = "A".repeat(43);
 
@@ -145,12 +145,14 @@ describe("connect conformance: the Node adapter (node:http, Express's shape)", (
 function harness(over: Partial<ConnectOptions> = {}, answer: unknown = null) {
   const s = sessions();
   const calls: RequestInit[] = [];
-  const fetcher = (async (_url: string, init: RequestInit) => {
+  const urls: string[] = [];
+  const fetcher = (async (url: string, init: RequestInit) => {
+    urls.push(url);
     calls.push(init);
     return new Response(JSON.stringify(answer), { status: answer ? 200 : 400 });
   }) as unknown as typeof fetch;
   const connect = createConnect({ clientId: CLIENT_ID, secret: SECRET, once: createMemoryOnce(), fetch: fetcher, signIn: (req, p) => s.signIn(req, p), session: s.session, ...over });
-  return { connect, s, calls };
+  return { connect, s, calls, urls };
 }
 let ip = 0;
 const get = (c: ReturnType<typeof createConnect>, path: string, cookie?: string, origin = "https://game.test") => {
@@ -208,13 +210,51 @@ describe("connect: the setup and the switch", () => {
     assert.equal((await get(connect, "/nanoterra/start")).status, 302);
   });
 
-  it("trades only with nano133.com, or with a stand-in on this computer: another site is 'not set up'", () => {
-    assert.equal(siteOf(undefined), "https://nano133.com");
+  it("trades only with nanoterra.party (the default) or nano133.com (the site before, by the setting), or with a stand-in on this computer: another site is 'not set up'", () => {
+    assert.equal(NANOTERRA_SITE, "https://nanoterra.party");
+    assert.equal(NANOTERRA_OLD_SITE, "https://nano133.com");
+    assert.equal(siteOf(undefined), "https://nanoterra.party");
+    assert.equal(siteOf("https://nanoterra.party"), "https://nanoterra.party");
     assert.equal(siteOf("https://nano133.com"), "https://nano133.com");
     for (const ok of ["http://127.0.0.1:8788", "http://localhost:9000", "https://localhost", "http://[::1]:8000"]) assert.equal(siteOf(ok), new URL(ok).origin, ok);
-    for (const bad of ["https://evil.test", "http://nano133.com", "https://nano133.com.evil.test", "https://127.0.0.1.nip.io", "javascript:alert(1)", "http://127.0.0.1:8788/api", "file:///tmp", "not a url"]) assert.equal(siteOf(bad), null, bad);
+    const near = ["https://nanoterra.party", "https://nano133.com"].flatMap((s) => [s.replace("https:", "http:"), `${s}.evil.test`, `${s}/`, `${s}:8443`, `${s}/x`, `${s}@evil.test`, s.replace("//", "//www."), s.replace("//", "//evil."), ` ${s}`, s.toUpperCase()]);
+    for (const bad of [...near, "", "https://nanoterra.party,https://nano133.com", "https://evil.test", "https://nanoterra.com", "https://xnanoterra.party", "https://127.0.0.1.nip.io", "javascript:alert(1)", "http://127.0.0.1:8788/api", "file:///tmp", "not a url"]) assert.equal(siteOf(bad), null, bad);
     assert.equal(setupOf(CLIENT_ID, SECRET, "https://evil.test"), null);
+    assert.equal(setupOf(CLIENT_ID, SECRET)?.site, "https://nanoterra.party");
+    assert.equal(setupOf(CLIENT_ID, SECRET, "https://nano133.com")?.site, "https://nano133.com");
     assert.equal(createWorkerConnect({ NANOTERRA_CLIENT_ID: CLIENT_ID, NANOTERRA_SECRET: SECRET, NANOTERRA_ORIGIN: "https://evil.test", DB: d1Over(sqlite()) }, { signIn: async () => "" }).ready, false);
+  });
+
+  it("the site is one at a time: the start and the token call go to the same site, the default or the one of the setting, and never to the other", async () => {
+    const other = { "https://nanoterra.party": "https://nano133.com", "https://nano133.com": "https://nanoterra.party" } as const;
+    for (const [setting, site] of [[undefined, "https://nanoterra.party"], ["https://nanoterra.party", "https://nanoterra.party"], ["https://nano133.com", "https://nano133.com"]] as const) {
+      const { connect, urls } = harness({ site: setting }, tokenAnswer(connectTestAddress()));
+      const to = new URL((await get(connect, "/nanoterra/start")).headers.get("Location")!);
+      assert.equal(`${to.origin}${to.pathname}`, `${site}/api/nanoterra/authorize`);
+      assert.equal((await arrive(connect)).status, 200);
+      assert.deepEqual(urls, [`${site}/api/nanoterra/token`]);
+      assert.ok(!urls.some((u) => u.startsWith(other[site])));
+    }
+    // The Worker's setting: "none" is the default site, and a foreign site signs nobody in (503 on the start, no token call, no secret sent).
+    const env = { NANOTERRA_CLIENT_ID: CLIENT_ID, NANOTERRA_SECRET: SECRET, DB: d1Over(sqlite()) };
+    const start = async (origin: string | undefined) => (await createWorkerConnect({ ...env, NANOTERRA_ORIGIN: origin }, { signIn: async () => "" }).start(new Request("https://game.test/nanoterra/start"))) as Response;
+    for (const [origin, want] of [[undefined, "https://nanoterra.party/"], ["none", "https://nanoterra.party/"], ["https://nano133.com", "https://nano133.com/"]] as const) assert.ok((await start(origin)).headers.get("Location")!.startsWith(`${want}api/nanoterra/authorize?`), String(origin));
+    const foreign = harness({ site: "https://evil.test" }, tokenAnswer(connectTestAddress()));
+    assert.equal((await start("https://evil.test")).status, 503);
+    assert.equal((await arrive(foreign.connect)).status, 503);
+    assert.equal(foreign.calls.length, 0);
+  });
+
+  it("the suite knows both sites: a game set to nano133.com passes when its harness says so and fails when it does not; a harness with a foreign site fails", async () => {
+    const cases = (connectSite: string | undefined, harnessSite: string | undefined) =>
+      connectConformance(async (token) => {
+        const { connect } = harness({ site: connectSite, fetch: token, limit: undefined }, undefined);
+        return { handle: async (req) => (await connect.handle(req)) ?? new Response(null, { status: 404 }), clientId: CLIENT_ID, secret: SECRET, signedIn: async () => null, site: harnessSite };
+      }).filter((c) => c.rule === "S1" || c.rule === "C4");
+    assert.equal(cases(undefined, undefined).length, 2);
+    for (const c of [...cases(undefined, undefined), ...cases("https://nano133.com", "https://nano133.com")]) await c.run();
+    for (const c of [...cases("https://nano133.com", undefined), ...cases(undefined, "https://nano133.com")]) await assert.rejects(c.run(), /another (?:place|address)/);
+    for (const c of cases("http://127.0.0.1:9", "http://127.0.0.1:9")) await assert.rejects(c.run(), /not a site of Nanoterra/);
   });
 
   it("`after` is a path on this site, fixed in the code: another site, //host, a backslash, a space or a control character throws", () => {
@@ -581,7 +621,7 @@ describe("connect: the token answer", () => {
       signIn: async () => "",
       log: (m, d) => lines.push(`${m} ${JSON.stringify(d)}`),
       fetch: (async () => {
-        throw new DOMException(`timeout at https://nano133.com/api/nanoterra/token?code=${CODE}`, "TimeoutError");
+        throw new DOMException(`timeout at https://nanoterra.party/api/nanoterra/token?code=${CODE}`, "TimeoutError");
       }) as unknown as typeof fetch,
     });
     assert.equal((await arrive(c)).status, 400);
@@ -629,7 +669,7 @@ describe("connect: the Node bridge", () => {
 const WEAK_SECRETS = ["dev", "changeme", "x", "ns_test", "ns_test-secret-never-real", `ns_${"x".repeat(43)}`, `ns_${"changeme".repeat(6)}`, `ns_${"A".repeat(42)}`, `ns_${"a+b/".repeat(11)}`, `ns_${"Ab9_".repeat(25)}`, "nanoterra secret placeholder value 0123456789"];
 
 describe("connect: a weak client secret or signing key fails closed (F1)", () => {
-  it("strongSecret: nano133.com's shape (ns_ and 43 base64url characters, 16 or more different) passes; a placeholder or anything short fails", () => {
+  it("strongSecret: Nanoterra's shape (ns_ and 43 base64url characters, 16 or more different) passes; a placeholder or anything short fails", () => {
     for (let i = 0; i < 500; i++) assert.equal(strongSecret(connectTestSecret()), true);
     assert.equal(strongSecret(`  ${connectTestSecret()} `), true);
     for (const weak of WEAK_SECRETS) assert.equal(strongSecret(weak), false, weak.length.toString());
@@ -652,7 +692,7 @@ describe("connect: a weak client secret or signing key fails closed (F1)", () =>
         return null;
       })();
       assert.ok(e instanceof ConnectSetupError, weak.length.toString());
-      assert.match(e.message, /not one that nano133\.com made/);
+      assert.match(e.message, /not one that Nanoterra made/);
       if (weak.length >= 5) assert.ok(!e.message.includes(weak), "the message names the secret");
       assert.throws(() => createNodeConnect({ clientId: CLIENT_ID, secret: weak, once: createMemoryOnce(), signIn: async () => "", origins: ["https://game.test"], limit: () => true }), ConnectSetupError);
     }
@@ -711,9 +751,9 @@ describe("connect: a weak client secret or signing key fails closed (F1)", () =>
       }
     }
     assert.ok(lines.includes("the setup is wrong: a weak setting is used away from a local dev server"));
-    // The opt-in needs a stand-in on this computer (a weak secret never trades with nano133.com), and local origins when origins are named.
+    // The opt-in needs a stand-in on this computer (a weak secret never trades with Nanoterra, on either of its two sites), and local origins when origins are named.
     assert.throws(() => harness({ secret: weak, localDevSecret: true }), (e: unknown) => e instanceof ConnectSetupError && /stand-in/.test(e.message));
-    assert.throws(() => harness({ secret: weak, localDevSecret: true, site: "https://nano133.com" }), ConnectSetupError);
+    for (const live of ["https://nanoterra.party", "https://nano133.com", "https://evil.test"]) assert.throws(() => harness({ secret: weak, localDevSecret: true, site: live }), (e: unknown) => e instanceof ConnectSetupError && /stand-in/.test(e.message), live);
     assert.throws(() => harness({ secret: weak, localDevSecret: true, site: local, origins: ["https://game.test"] }), (e: unknown) => e instanceof ConnectSetupError && /origins/.test(e.message));
     assert.equal(harness({ secret: weak, localDevSecret: true, site: local, origins: ["http://localhost:5173"] }).connect.ready, true);
     // With a strong secret the opt-in changes nothing.

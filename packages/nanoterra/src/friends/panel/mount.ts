@@ -1,7 +1,7 @@
 // The Friends key and panel of a game: `mountFriends(element, options)`. Plain DOM, no framework, no Three.js. The mode is the admin's friends
 // setting (GET {admin}/game gives it as `friends`; a game with no admin passes its own word):
 //
-//   "nanoterra"  the key opens the nano133 window (./window.ts, contract v1). The window is made at once and kept while the panel is closed: it holds
+//   "nanoterra"  the key opens the Nanoterra window (./window.ts, contract v1). The window is made at once and kept while the panel is closed: it holds
 //                the player's live connection, which tells their friends "Playing <game>" and keeps the badge true. Closed, it is hidden (not shown,
 //                off the screen, out of the tab order), never removed or `display: none`. `destroy()` removes it. The badge shows the requests
 //                (the thing to do) when there are any, else the friends online, in another colour.
@@ -15,6 +15,7 @@
 import { ApiError, createApi, type Api } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { siteOf } from "../../sites.js";
 import type { FriendRow, FriendView } from "../types.js";
 import { readWindowMessage, toWindow, whereText, windowUrl, type ToWindow } from "./window.js";
 
@@ -24,7 +25,10 @@ export type FriendsMountOptions = {
   mode: FriendsMode;
   /** The game's id on Nanoterra (its listing's id): the window shows the player as "Playing" it. */
   game: string;
-  /** nano133's origin. Default "https://nano133.com". */
+  /**
+   * Nanoterra's site, for the "nanoterra" mode: "https://nanoterra.party" when left out, or "https://nano133.com" (the site before). Tests and a local dev
+   * server only: a stand-in on this computer. Anything else draws nothing, and the console says so. The game's CSP (`frame-src`) must name the same one.
+   */
   origin?: string;
   /** The handler's path for the game's own friends. Default "/friends". */
   base?: string;
@@ -64,8 +68,13 @@ let mounts = 0;
 
 export function mountFriends(root: HTMLElement, options: FriendsMountOptions): MountedFriends {
   if (options.mode !== "nanoterra" && options.mode !== "own") return NOTHING;
+  // Only Nanoterra's own site is put in a frame and heard: the one the game names, or the default (the game's own list has no window).
+  const origin = siteOf(options.origin?.replace(/\/+$/, ""));
+  if (options.mode === "nanoterra" && origin === null) {
+    console.warn("@nano133/nanoterra: mountFriends' `origin` is not Nanoterra's site, so there is no friends list. Leave it out.");
+    return NOTHING;
+  }
   const n = ++mounts;
-  const origin = (options.origin ?? "https://nano133.com").replace(/\/+$/, "");
   let where = options.where === undefined ? null : whereText(options.where);
   let isOpen = false;
   let destroyed = false;
@@ -156,7 +165,7 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
 
   let setWhereHere = (_w: string | null) => {};
 
-  if (options.mode === "nanoterra") {
+  if (options.mode === "nanoterra" && origin !== null) {
     // The window, made at once (no lazy loading) and kept while the panel is closed.
     const frame = h("iframe", {
       class: "n133f-window",
@@ -191,7 +200,7 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
     };
     setWhereHere = (w) => send(toWindow({ type: "where", where: w }));
     const onMessage = (e: MessageEvent) => {
-      // Only the window itself, from nano133's origin.
+      // Only the window itself, from Nanoterra's origin.
       if (e.origin !== origin || e.source !== frame.contentWindow) return;
       const m = readWindowMessage(e.data);
       if (!m) return;

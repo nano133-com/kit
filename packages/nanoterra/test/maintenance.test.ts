@@ -1,4 +1,4 @@
-// "@nano133/nanoterra/maintenance": the signature (checked against node:crypto, the way nano133.com checks it), the teller, the gate and the
+// "@nano133/nanoterra/maintenance": the signature (checked against node:crypto, the way nanoterra.party checks it), the teller, the gate and the
 // "Back soon" page; and the admin handler's maintenance press (saved first, then told; a refusal says so; the times only grow).
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
@@ -26,11 +26,11 @@ const NOW = 1_800_000_000_000;
 const OWNER = `nano_1${"a".repeat(59)}`;
 const ORIGIN = "https://game.example";
 
-/** nano133.com's check, written again with node:crypto: the HMAC keyed with the hex SHA-256 of the secret (the hash it keeps). */
+/** nanoterra.party's check, written again with node:crypto: the HMAC keyed with the hex SHA-256 of the secret (the hash it keeps). */
 const expected = (secret: string, on: boolean, at: number) =>
   createHmac("sha256", createHash("sha256").update(secret).digest("hex")).update(`${MAINTENANCE_LABEL}\n${CLIENT}\n${on ? "on" : "off"}\n${at}`).digest("hex");
 
-test("the signature is the HMAC-SHA256 of the label, the client id, the state and the time, keyed with the secret's SHA-256 as hex (what nano133.com keeps)", async () => {
+test("the signature is the HMAC-SHA256 of the label, the client id, the state and the time, keyed with the secret's SHA-256 as hex (what nanoterra.party keeps)", async () => {
   const secret = connectTestSecret();
   assert.equal(await secretHash(secret), createHash("sha256").update(secret).digest("hex"));
   assert.equal(maintenanceMessage(CLIENT, true, NOW), `${MAINTENANCE_LABEL}\n${CLIENT}\non\n${NOW}`);
@@ -46,13 +46,13 @@ test("the signature is the HMAC-SHA256 of the label, the client id, the state an
   assert.equal(await maintenanceSignature(` ${secret}\n`, CLIENT, true, NOW), on);
 });
 
-test("the teller: null with no client id, a weak secret or a site that is not nano133.com or this machine; else one signed POST", async () => {
+test("the teller: null with no client id, a weak secret or a site that is not Nanoterra or this machine; else one signed POST", async () => {
   const secret = connectTestSecret();
   assert.equal(nanoterraTeller({ clientId: undefined, secret }), null);
   assert.equal(nanoterraTeller({ clientId: "none", secret }), null);
   assert.equal(nanoterraTeller({ clientId: CLIENT, secret: undefined }), null);
   assert.equal(nanoterraTeller({ clientId: CLIENT, secret: `ns_${"x".repeat(43)}` }), null);
-  assert.equal(nanoterraTeller({ clientId: CLIENT, secret, site: "https://evil.example" }), null);
+  for (const site of ["https://evil.example", "http://nanoterra.party", "http://nano133.com", "https://nanoterra.party.evil.example", "https://www.nano133.com", "https://nanoterra.party/x", ""]) assert.equal(nanoterraTeller({ clientId: CLIENT, secret, site }), null, site);
   const sent: { url: string; init: RequestInit }[] = [];
   const tell = nanoterraTeller({
     clientId: CLIENT,
@@ -76,10 +76,10 @@ test("the teller: null with no client id, a weak secret or a site that is not na
   assert.equal(body.sig, expected(secret, true, NOW));
   // The secret never leaves the server: it is in no part of the request.
   assert.ok(!JSON.stringify(sent[0]).includes(secret));
-  // nano133.com itself is the default site.
+  // nanoterra.party is the default site; nano133.com, the site before, is told only by a game that names it, and then it alone.
   const live: string[] = [];
-  await nanoterraTeller({ clientId: CLIENT, secret, fetch: (async (url: string) => (live.push(url), new Response(null, { status: 200 }))) as typeof fetch })!({ on: false, at: NOW });
-  assert.deepEqual(live, [`https://nano133.com${MAINTENANCE_PATH}`]);
+  for (const site of [undefined, "https://nanoterra.party", "https://nano133.com"]) await nanoterraTeller({ clientId: CLIENT, secret, site, fetch: (async (url: string) => (live.push(url), new Response(null, { status: 200 }))) as typeof fetch })!({ on: false, at: NOW });
+  assert.deepEqual(live, [`https://nanoterra.party${MAINTENANCE_PATH}`, `https://nanoterra.party${MAINTENANCE_PATH}`, `https://nano133.com${MAINTENANCE_PATH}`]);
 });
 
 test("the teller: every refusal and a dead network say why, in words with no secret", async () => {
@@ -169,7 +169,7 @@ function make(tell: Tell | null | "no card", now = () => NOW) {
   return { store, handler, press };
 }
 
-test("a maintenance press is saved first (the game's site follows it at once), then told; nano133.com's yes is kept as 'told'", async () => {
+test("a maintenance press is saved first (the game's site follows it at once), then told; nanoterra.party's yes is kept as 'told'", async () => {
   const told: { on: boolean; at: number }[] = [];
   const { store, press } = make(async (s) => (told.push(s), { ok: true }));
   const on = await press({ maintenance: "on" });
@@ -180,19 +180,19 @@ test("a maintenance press is saved first (the game's site follows it at once), t
   assert.equal(store.rows.get("setting:maintenanceAt"), String(NOW));
   assert.equal(store.rows.get("setting:maintenanceToldAt"), String(NOW));
   assert.equal(await loadMaintenance(store), true);
-  // The clock has not moved (or went back): the next press is still later than the last, so nano133.com keeps it.
+  // The clock has not moved (or went back): the next press is still later than the last, so nanoterra.party keeps it.
   const off = await press({ maintenance: "off" });
   assert.deepEqual(off.body.maintenance, { on: false, at: NOW + 1, told: true, canTell: true });
   assert.deepEqual(told[1], { on: false, at: NOW + 1 });
   assert.equal(await loadMaintenance(store), false);
-  // A press of the state it has tells nano133.com again, with a new time.
+  // A press of the state it has tells nanoterra.party again, with a new time.
   await press({ maintenance: "off" });
   assert.deepEqual(told[2], { on: false, at: NOW + 2 });
   // Nothing but the three maintenance rows were written.
   assert.deepEqual([...store.rows.keys()].sort(), ["setting:maintenance", "setting:maintenanceAt", "setting:maintenanceToldAt"]);
 });
 
-test("nano133.com refuses or does not answer: the switch still holds on the game's site, and the state says 'not told' with the reason", async () => {
+test("nanoterra.party refuses or does not answer: the switch still holds on the game's site, and the state says 'not told' with the reason", async () => {
   let answer: { ok: true } | { ok: false; error: string } = { ok: false, error: "Nanoterra did not answer." };
   const { store, press, handler } = make(async () => answer);
   const r = await press({ maintenance: "on" });
@@ -256,7 +256,7 @@ test("loadMaintenance: off for a new store, an odd word and a store that fails (
   assert.equal(await loadMaintenance({ readSettings: async () => Promise.reject(new Error("down")) }), false);
 });
 
-test("two presses in flight: an older press that nano133.com accepts late never marks the newer press as told", async () => {
+test("two presses in flight: an older press that nanoterra.party accepts late never marks the newer press as told", async () => {
   let release: () => void = () => undefined;
   let first = true;
   const { press } = make(async () => {

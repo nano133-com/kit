@@ -1,6 +1,6 @@
-// "@nano133/nanoterra/connect": Sign in from Nanoterra (the code exchange of nano133.com) for a game with a server. A player who is signed in at
-// nano133.com presses Play and arrives at the game signed in: the game's start route keeps a state in a `__Host-` cookie and sends the browser to
-// nano133.com; the callback checks the state, trades the code with the client secret from the server, and shows "Sign in as <name>?" (or, for a press
+// "@nano133/nanoterra/connect": Sign in from Nanoterra (the code exchange of nanoterra.party) for a game with a server. A player who is signed in at
+// nanoterra.party presses Play and arrives at the game signed in: the game's start route keeps a state in a `__Host-` cookie and sends the browser to
+// nanoterra.party; the callback checks the state, trades the code with the client secret from the server, and shows "Sign in as <name>?" (or, for a press
 // on Play a moment ago, signs the player in at once, or asks "Switch to <name>?"). The game starter's reviewed code, moved into the package with every
 // check, for a Worker ("./worker") and for Node ("./node"). The rules are held by a conformance suite that a game runs on its own routes
 // ("./conformance").
@@ -16,6 +16,7 @@ export {
   CALLBACK_LIMIT,
   CONNECT_PATHS,
   ConnectSetupError,
+  NANOTERRA_OLD_SITE,
   NANOTERRA_SITE,
   ONCE_WINDOW_MS,
   PENDING_COOKIE,

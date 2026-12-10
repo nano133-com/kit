@@ -1,5 +1,5 @@
 // The friends list of a game's OWN players: the types, the limits and the store contract. The package never sees a Nanoterra account here: a
-// player is the game's own id, and a name comes from the game's own directory. (Nanoterra's friends are another thing: the nano133 window, ./panel.)
+// player is the game's own id, and a name comes from the game's own directory. (Nanoterra's friends are another thing: the Nanoterra window, ./panel.)
 
 /** A row of a player's list, as the browser gets it. `edge` is the store's opaque id for the pair (never a player id). */
 export type FriendState = "friend" | "incoming" | "outgoing" | "blocked";

@@ -5,7 +5,7 @@
 //   POST {base}/game      a press: { character }, { signin }, { friends }, { emotes }, { freePlay } or { maintenance } (only the known words), or one of the
 //                         Legal card's { adultsOnly }, { sellLives }, { refundDays }, { refundWords } or { confirmLaws: true } (./legal.ts). A press of
 //                         { maintenance } (only with the `maintenance` option) is saved first (the game's own site follows it at once), then told
-//                         to nano133.com (`maintenance.tell`); a press of the state it already has tells nano133.com again
+//                         to nanoterra.party (`maintenance.tell`); a press of the state it already has tells nanoterra.party again
 //   POST {base}/check     the payment check, when the game gives one
 //   POST {base}/unmatched the receives on the game's address that no order recorded, when the game gives the read (a POST: it asks the nodes)
 //
@@ -50,7 +50,7 @@ export type AdminHandlerOptions = {
   unmatched?: (now: number, since: number | null) => Promise<unknown>;
   /**
    * The Maintenance card ("@nano133/nanoterra/maintenance"): give it only when the game's router asks `maintenanceGate` first. Without it there is no
-   * card and no `maintenance` press (a switch that changed nothing for players would mislead the owner). `tell` tells nano133.com the state after a
+   * card and no `maintenance` press (a switch that changed nothing for players would mislead the owner). `tell` tells nanoterra.party the state after a
    * press: `nanoterraTeller` with the game's NANOTERRA_CLIENT_ID and NANOTERRA_SECRET. Null (the game has no Nanoterra secret): the switch works on the
    * game's own site only, and the card says that Nanoterra is not told.
    */
@@ -109,7 +109,7 @@ function readsAsBase(raw: string, base: string): boolean {
   return true;
 }
 
-/** How long a press waits for nano133.com at most, whatever the game's `maintenance.tell` does (the kit's own teller stops at 5 s). */
+/** How long a press waits for nanoterra.party at most, whatever the game's `maintenance.tell` does (the kit's own teller stops at 5 s). */
 const TELL_BOUND_MS = 6000;
 
 /** The default limiter lives at module level: a Worker makes a handler for each request, and a limiter made inside it would forget every press. */
@@ -139,7 +139,7 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     return s;
   };
 
-  /** Tells nano133.com a state; its answer in words when it did not keep it. A fault or a wait past the kit's bound is "did not answer". */
+  /** Tells nanoterra.party a state; its answer in words when it did not keep it. A fault or a wait past the kit's bound is "did not answer". */
   async function tellOnce(on: boolean, at: number): Promise<string | null> {
     if (!tell) return null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -242,7 +242,7 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
         const before = await settings();
         // The owner's confirmation is kept once: its time is the first press.
         if (patch.confirmLaws && before.legal.lawsConfirmedAt !== null) delete patch.confirmLaws;
-        // The time of a maintenance press is later than the last one, always: nano133.com keeps only a newer state.
+        // The time of a maintenance press is later than the last one, always: nanoterra.party keeps only a newer state.
         if (patch.maintenance) patch.maintenanceAt = Math.max(Math.floor(at), (before.maintenance?.at ?? 0) + 1);
         if (Object.keys(patch).length) await options.store.saveSettings(patch, at);
         let told: string | null = null;

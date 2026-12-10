@@ -1,12 +1,12 @@
-// "@nano133/nanoterra/connect": Sign in from Nanoterra, the code exchange of nano133.com (its docs/agents/launch.md, "Signed-in Play" and "The
+// "@nano133/nanoterra/connect": Sign in from Nanoterra, the code exchange of nanoterra.party (its docs/agents/launch.md, "Signed-in Play" and "The
 // arrival field"), for a game with a server. The game starter's src/worker/nanoterra.ts (origin/main 5409723), moved into the package with every
 // check unchanged, and with the stricter checks of Nano Arcade's copy where the two differed (README, "Nanoterra connect"; each difference is
 // named where it is made: "Arcade's"). The game gives only what is its own (`ConnectOptions`): the client id and the secret, how it makes its own
 // session for the proved address (`signIn`), how it reads the session it has (`session`), its "works once" store (`once`), and its words or screens.
 //
-// A player who is signed in at nano133.com and agreed on its card
+// A player who is signed in at nanoterra.party and agreed on its card
 // presses Play and arrives at GET /nanoterra/start on THIS site. The start route makes a STATE (random text), keeps it in a cookie of
-// THIS browser and sends the browser to nano133.com's authorize address with the client id and the state. Nanoterra answers with a
+// THIS browser and sends the browser to nanoterra.party's authorize address with the client id and the state. Nanoterra answers with a
 // redirect to GET /nanoterra/callback?code=...&state=... (the code is good for 60 seconds, once, and was made for that state). The
 // callback accepts the state ONLY when it equals this browser's cookie: a link that someone else made carries a state that is not in
 // the victim's cookie, so it is refused before anything is traded (login CSRF). The Worker then trades the code for the player's
@@ -21,8 +21,8 @@
 // after the screen was drawn is not signed in by the press on the old screen). A pending cookie works once. "Not me"
 // (POST /nanoterra/cancel) drops the cookie and uses the token up.
 //
-// THE PRESS (2026-11-13; nano133.com's docs/agents/launch.md, "The arrival field"): when nano133.com's token answer says `arrival: "press"` (the
-// player pressed Play for this game in this browser a moment ago, and our start route passed nano133.com's press probe), the screen is skipped:
+// THE PRESS (2026-11-13; nanoterra.party's docs/agents/launch.md, "The arrival field"): when nanoterra.party's token answer says `arrival: "press"` (the
+// player pressed Play for this game in this browser a moment ago, and our start route passed nanoterra.party's press probe), the screen is skipped:
 // with no session here, or a session for the SAME address, the player goes straight to the game. With a session for ANOTHER account the screen
 // asks "Switch to <name>?" (Switch / Stay), with the same pending cookie, `bind` field and once-only rules as Continue / Not me. In any doubt (no
 // field, any other value, a session that cannot be read, a fault) the screen is the old "Sign in as <name>?". The press says nothing about which
@@ -35,14 +35,15 @@
 
 import { unpackRecord } from "../character/record.js";
 import { validAddress } from "../shop/address.js";
+import { liveSite, siteOf } from "../sites.js";
 import { errorHtml, pageHeaders, shortAddress, signInHtml, switchHtml, type ConnectErrorKey, type ConnectScreens } from "./screens.js";
 
-/** nano133.com: the only site that a live game trades codes with. */
-export const NANOTERRA_SITE = "https://nano133.com";
-/** nano133.com's authorize route (the start route sends the browser here) and its token route (the server trades the code here). */
+/** The site that a live game trades codes with: nanoterra.party, or nano133.com (Nanoterra's site before) for a game that names it (../sites.ts). */
+export { NANOTERRA_OLD_SITE, NANOTERRA_SITE, siteOf } from "../sites.js";
+/** nanoterra.party's authorize route (the start route sends the browser here) and its token route (the server trades the code here). */
 export const AUTHORIZE_PATH = "/api/nanoterra/authorize";
 export const TOKEN_PATH = "/api/nanoterra/token";
-/** The game's four routes. nano133.com builds the first two next to the play address (for the usual play address, the root of the game's origin). */
+/** The game's four routes. nanoterra.party builds the first two next to the play address (for the usual play address, the root of the game's origin). */
 export const CONNECT_PATHS = { start: "/nanoterra/start", callback: "/nanoterra/callback", confirm: "/nanoterra/confirm", cancel: "/nanoterra/cancel" } as const;
 /** A code is 32 random bytes in base64url. */
 const CODE = /^[A-Za-z0-9_-]{43}$/;
@@ -54,11 +55,11 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
  * with many of them one day.
  */
 export const ANSWER_MAX = 32 * 1024;
-/** nano133.com's client id (`ng_` and 20 hex digits) and its secret (at most 100 characters): Arcade's. Anything else is "not set up". */
+/** nanoterra.party's client id (`ng_` and 20 hex digits) and its secret (at most 100 characters): Arcade's. Anything else is "not set up". */
 const CLIENT_ID = /^ng_[0-9a-f]{20}$/;
 const SECRET_MAX = 100;
 /**
- * The client secret as nano133.com makes it (its app/nanoterra/signin/secret.server.ts, `newSecret`: "ns_" and 32 random bytes in base64url, 43
+ * The client secret as nanoterra.party makes it (its app/nanoterra/signin/secret.server.ts, `newSecret`: "ns_" and 32 random bytes in base64url, 43
  * characters), at most 100 characters in all (its SECRET_MAX). The secret is also the pending cookie's key (`signingKey` changes that): a short or
  * made-up secret would let anyone sign a pending cookie for any address. So a secret of another shape is a setup error, never "not set up".
  */
@@ -72,7 +73,7 @@ const SECRET_KINDS = 16;
 export const SIGNING_KEY_MIN = 32;
 const SIGNING_KEY_KINDS = 8;
 const kinds = (s: string) => new Set(s).size;
-/** True for a client secret of the shape nano133.com makes (the rule above). Spaces around it are dropped first, as the setup does. */
+/** True for a client secret of the shape nanoterra.party makes (the rule above). Spaces around it are dropped first, as the setup does. */
 export const strongSecret = (secret: string): boolean => {
   const s = secret.trim();
   return SECRET_SHAPE.test(s) && kinds(s.slice(3)) >= SECRET_KINDS;
@@ -84,9 +85,9 @@ export class ConnectSetupError extends Error {
   override name = "ConnectSetupError";
 }
 const WEAK_SECRET =
-  'connect: the client secret is not one that nano133.com made ("ns_" and 43 letters, digits, "-" or "_"). Copy it again from Launch (make a new one if it is lost). For a local dev server only, set `localDevSecret: true`.';
+  'connect: the client secret is not one that Nanoterra made ("ns_" and 43 letters, digits, "-" or "_"). Copy it again from Launch (make a new one if it is lost). For a local dev server only, set `localDevSecret: true`.';
 const WEAK_KEY = "connect: `signingKey` must be at least 32 characters of random text (8 or more different characters). For a local dev server only, set `localDevSecret: true`.";
-// Names and texts from nano133.com that hold a control or direction character are refused (Arcade's): they could hide or reorder words on a screen.
+// Names and texts from nanoterra.party that hold a control or direction character are refused (Arcade's): they could hide or reorder words on a screen.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 export const CALLBACK_LIMIT = { limit: 20, windowMs: 60_000 };
 /**
@@ -100,7 +101,7 @@ export const STATE_SECONDS = 600;
 const STATE = /^[A-Za-z0-9_-]{16,128}$/;
 /**
  * The state's random bytes: 24 (192 bits, 32 base64url characters; Arcade's). The starter made 16 bytes in hex (128 bits, also 32 characters). Both
- * pass nano133.com's press probe (at least 128 bits); the stronger one is kept.
+ * pass nanoterra.party's press probe (at least 128 bits); the stronger one is kept.
  */
 const STATE_BYTES = 24;
 /** The cookie that waits for the player's Continue, and how long it lives (the player has 5 minutes to press it). */
@@ -132,7 +133,7 @@ export type SignInPlayer = Omit<Player, "items"> & { items?: string[] };
 
 /**
  * True only when the token answer has `arrival` and it is exactly the string "press" (launch.md, "The arrival field": any other value, a value of
- * another type, or no key at all is no press). An older nano133.com, a start that was not a press, and a game that has not passed the press
+ * another type, or no key at all is no press). An older nanoterra.party, a start that was not a press, and a game that has not passed the press
  * probe all come with no field: the old screen.
  */
 export function pressOf(v: unknown): boolean {
@@ -194,7 +195,7 @@ async function boundedText(res: { headers: Headers; body: ReadableStream<Uint8Ar
   return new TextDecoder().decode(all);
 }
 
-/** What the exchange needs: the client id, the secret and the site to trade with (nano133.com, or a local stand-in in a test). */
+/** What the exchange needs: the client id, the secret and the site to trade with (nanoterra.party, or a local stand-in in a test). */
 export type ConnectSetup = { clientId: string; secret: string; site: string };
 
 /**
@@ -337,19 +338,7 @@ export function afterPath(after = "/"): string {
   return after;
 }
 
-/** The site to trade with: nano133.com, or (a test or a local dev server only) a stand-in on this computer. Null for anything else: not set up. */
-export function siteOf(site: string | undefined): string | null {
-  if (site === undefined || site === NANOTERRA_SITE) return NANOTERRA_SITE;
-  try {
-    const u = new URL(site);
-    const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
-    return (u.protocol === "http:" || u.protocol === "https:") && local && u.origin === site.replace(/\/+$/, "") ? u.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The client id and the secret as nano133.com makes them, and the site; null while the game is not set up. */
+/** The client id and the secret as nanoterra.party makes them, and the site; null while the game is not set up. */
 export function setupOf(clientId: string | undefined, secret: string | undefined, site?: string): ConnectSetup | null {
   const id = (clientId ?? "").trim();
   const s = (secret ?? "").trim();
@@ -372,7 +361,10 @@ export type ConnectOptions = {
   clientId: string | undefined;
   /** The client secret that Nanoterra showed once (a secret: read it from the game's secret store, never from a file in the repository). */
   secret: string | undefined;
-  /** Tests and a local dev server only: a stand-in for nano133.com on this computer. Anything else is "not set up". */
+  /**
+   * Nanoterra's site. Leave it out: nanoterra.party. "https://nano133.com" is Nanoterra's site from before, to go back to it by a setting. Tests and
+   * a local dev server only: a stand-in on this computer. Anything else is "not set up".
+   */
   site?: string;
   /** The game's "works once" store (`createD1Once`, `createFirestoreOnce`, `createMemoryOnce`). */
   once: ConnectOnce;
@@ -407,7 +399,7 @@ export type ConnectOptions = {
   signingKey?: string;
   /**
    * A local dev server only: accept a client secret or a `signingKey` that is not strong (a placeholder such as "dev"). It needs `site` (a stand-in
-   * for nano133.com on this computer: a weak secret can never trade with nano133.com), else it throws; with `origins` that name another site it throws
+   * for nanoterra.party on this computer: a weak secret can never trade with nanoterra.party), else it throws; with `origins` that name another site it throws
    * too. Every request that is not plain http on localhost, 127.0.0.1 or [::1] then gets a 500 page ("set up wrong"). It changes nothing for a strong
    * secret. Never needed in a test: use a strong test secret (`connectTestSecret` in "/connect/conformance").
    */
@@ -443,7 +435,7 @@ const isOrigin = (x: unknown) => {
 const localOrigin = (origin: string) => localUrl(new URL(origin));
 
 /**
- * The setting that would let someone forge a sign-in, or null: a client secret that is set but not of nano133.com's shape, or a `signingKey` that is
+ * The setting that would let someone forge a sign-in, or null: a client secret that is set but not of nanoterra.party's shape, or a `signingKey` that is
  * not strong. A missing secret is not one of them (the game is "not set up": 503). The message names the setting, never its value.
  */
 export function connectSetupProblem(o: Pick<ConnectOptions, "secret" | "signingKey">): string | null {
@@ -461,9 +453,9 @@ export function createConnect(o: ConnectOptions): Connect {
   const problem = connectSetupProblem(o);
   if (problem && !o.localDevSecret) throw new ConnectSetupError(problem);
   if (problem && o.origins?.length && !o.origins.every(localOrigin)) throw new ConnectSetupError("connect: `localDevSecret` works only on a local dev server, and `origins` names another site.");
-  // A weak secret can never trade with nano133.com (it knows only the secrets it made), so a local dev server with one always trades with a stand-in
-  // on this computer. Needing that stand-in too means a deployed game cannot take the opt-in by one setting alone.
-  if (problem && (siteOf(o.site) === null || siteOf(o.site) === NANOTERRA_SITE)) throw new ConnectSetupError("connect: `localDevSecret` needs a stand-in for nano133.com on this computer (`site`, or NANOTERRA_ORIGIN on a Worker).");
+  // A weak secret can never trade with Nanoterra (it knows only the secrets it made), so a local dev server with one always trades with a stand-in
+  // on this computer: neither of Nanoterra's two sites. Needing that stand-in too means a deployed game cannot take the opt-in by one setting alone.
+  if (problem && (siteOf(o.site) === null || liveSite(siteOf(o.site)))) throw new ConnectSetupError("connect: `localDevSecret` needs a stand-in for nanoterra.party on this computer (`site`, or NANOTERRA_ORIGIN on a Worker).");
   const setup = setupOf(o.clientId, o.secret, o.site);
   const key = o.signingKey ?? setup?.secret ?? "";
   const keyNow = () => (problem ? (localDevKey ??= randomHex(32)) : key);
@@ -542,7 +534,7 @@ export function createConnect(o: ConnectOptions): Connect {
 
   /**
    * GET /nanoterra/start: where Nanoterra's Play key sends the player. It makes a STATE (`newState`: 24 random bytes, new at each start), keeps it in a
-   * cookie of THIS browser (`__Host-`, HttpOnly, SameSite=Lax, 10 minutes) and redirects to nano133.com's authorize address with the client id and the
+   * cookie of THIS browser (`__Host-`, HttpOnly, SameSite=Lax, 10 minutes) and redirects to nanoterra.party's authorize address with the client id and the
    * state. A new start in this browser replaces the cookie, and only the last state can come back.
    */
   async function start(req: Request): Promise<Response> {
@@ -576,7 +568,7 @@ export function createConnect(o: ConnectOptions): Connect {
     if (!CODE.test(code)) return page(400, "badCode");
     // The state of the link must be the state THIS browser started with (its cookie). A link that someone else made has a state that is not in this
     // browser's cookie, and nothing is traded for it. The cookie is dropped in every answer from here on: a state works once. The token route gets
-    // the state from the COOKIE, never the link's: so even a missed compare would fail at nano133.com.
+    // the state from the COOKIE, never the link's: so even a missed compare would fail at nanoterra.party.
     const state = params.get("state") ?? "";
     const kept = readCookie(req, STATE_COOKIE, origins) ?? "";
     const clear = [cookieOut(req, STATE_COOKIE, "", 0)];

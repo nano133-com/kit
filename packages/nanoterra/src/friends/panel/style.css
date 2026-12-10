@@ -1,6 +1,6 @@
 /* The Friends key and panel (mountFriends in ./mount.ts). Every rule is under .n133-friends, so nothing leaks into the game's page.
    Phone first: every key is 44 px or more. On a phone held upright the panel is a sheet from the bottom; on a wide or sideways screen it is a
-   sheet on the right. In "nanoterra" mode the nano133 window stays in the page while the panel is closed (it holds the live connection): the
+   sheet on the right. In "nanoterra" mode the Nanoterra window stays in the page while the panel is closed (it holds the live connection): the
    closed panel is hidden and moved off the screen, never display: none.
    To theme it, set the --n133-* custom properties on the element that holds the key (or a parent): --n133-ink, --n133-ink-soft, --n133-paper,
    --n133-line, --n133-gem, --n133-gem-dark, --n133-on-gem-dark (the text on the main key and the online badge,

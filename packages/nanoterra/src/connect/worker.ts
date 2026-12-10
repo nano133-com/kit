@@ -14,7 +14,7 @@ import type { D1CounterLike } from "../shop/adapters/d1-limit.js";
 export type ConnectEnv = {
   NANOTERRA_CLIENT_ID?: string;
   NANOTERRA_SECRET?: string;
-  /** Tests and a local dev server only: a stand-in for nano133.com on this computer. */
+  /** Nanoterra's site. Not set: nanoterra.party. "https://nano133.com": the site before. Tests and a local dev server only: a stand-in on this computer. Anything else is "not set up". */
   NANOTERRA_ORIGIN?: string;
   DB?: D1CounterLike;
 };

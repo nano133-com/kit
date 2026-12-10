@@ -1,17 +1,20 @@
-// The ticket reader: one ticket pinned byte for byte (nano133.com's own test pins the same one), what it refuses, and how the page's
+// The ticket reader: one ticket pinned byte for byte (Nanoterra's own test pins the same one), what it refuses, and how the page's
 // address is handled. No network: the key list and the page's location are stand-ins.
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { baseRecord, packRecord, unpackRecord } from "../src/character/pure.js";
-import { forgetKeys, fetchKeys, hashWithoutTicket, readTicket, ticketFromHash, verifyTicket, type Keys } from "../src/ticket/index.js";
+import { DEFAULT_KEYS_URL, ISSUER, forgetKeys, fetchKeys, hashWithoutTicket, readTicket, ticketFromHash, verifyTicket, type Keys } from "../src/ticket/index.js";
 
-// Made by nano133.com's signer (app/nanoterra/signin/ticket.ts) from the seed 32 x 0x07 at 1,800,000,000 s.
+// Made as nanoterra.party's signer makes it (app/nanoterra/signin/ticket.ts) from the seed 32 x 0x07 at 1,800,000,000 s.
 const PINNED = {
   kid: "fe812c12f3ab4ce6",
   x: "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
   token:
-    "eyJ2IjoxLCJ0eXAiOiJ0aWNrZXQiLCJpc3MiOiJuYW5vMTMzLmNvbSIsImtpZCI6ImZlODEyYzEyZjNhYjRjZTYiLCJhdWQiOiJodHRwczovL2dhbWUuZXhhbXBsZSIsImdhbWUiOiJnZW0taXNsYW5kIiwic3ViIjoibmFub18zaTdtc3djbXpmcWk2czNkZ21jZ2VxdWczZmV1bWVmZzcxeGdkaDFiZXkzZm1uM2RrNzFjN2Zlemh1N3QiLCJuYW1lIjoiQW5uIiwibG9vayI6eyJza2luIjoiI2YyYzI5YiIsImhhaXIiOiIjM2EyYTFlIiwic2hpcnQiOiIjMmE5ZGY0IiwicGFudHMiOiIjMWUyYTRhIiwic2hvZXMiOiIjZmZmZmZmIn0sIml0ZW1zIjpbImh1Yi5zdW4taGF0Il0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMTIwLCJqdGkiOiJBQUFBQUFBQUFBQUFBQUFBIn0.lvG9nDtl9w1CfScuUxaCNawX6-OI2DyvZvZnETg92TXI1lY816yLBeKF2nhU3N_CTAPXtqBDkMrxIGG-bZT2Cw",
+    "eyJ2IjoxLCJ0eXAiOiJ0aWNrZXQiLCJpc3MiOiJuYW5vdGVycmEucGFydHkiLCJraWQiOiJmZTgxMmMxMmYzYWI0Y2U2IiwiYXVkIjoiaHR0cHM6Ly9nYW1lLmV4YW1wbGUiLCJnYW1lIjoiZ2VtLWlzbGFuZCIsInN1YiI6Im5hbm9fM2k3bXN3Y216ZnFpNnMzZGdtY2dlcXVnM2ZldW1lZmc3MXhnZGgxYmV5M2ZtbjNkazcxYzdmZXpodTd0IiwibmFtZSI6IkFubiIsImxvb2siOnsic2tpbiI6IiNmMmMyOWIiLCJoYWlyIjoiIzNhMmExZSIsInNoaXJ0IjoiIzJhOWRmNCIsInBhbnRzIjoiIzFlMmE0YSIsInNob2VzIjoiI2ZmZmZmZiJ9LCJpdGVtcyI6WyJodWIuc3VuLWhhdCJdLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDEyMCwianRpIjoiQUFBQUFBQUFBQUFBQUFBQSJ9.1YJgqLgHvYIUZV4yetC5DQe6koP4Al6T-aWPeiUn_hKwnmwbq_zMWN-KaKfOp9dpZEESqyZBU8veuQsvw1fNAg",
 };
+/** The ticket pinned before 0.20.0, byte for byte: the same claims from Nanoterra's site before, nano133.com. */
+const PINNED_OLD =
+  "eyJ2IjoxLCJ0eXAiOiJ0aWNrZXQiLCJpc3MiOiJuYW5vMTMzLmNvbSIsImtpZCI6ImZlODEyYzEyZjNhYjRjZTYiLCJhdWQiOiJodHRwczovL2dhbWUuZXhhbXBsZSIsImdhbWUiOiJnZW0taXNsYW5kIiwic3ViIjoibmFub18zaTdtc3djbXpmcWk2czNkZ21jZ2VxdWczZmV1bWVmZzcxeGdkaDFiZXkzZm1uM2RrNzFjN2Zlemh1N3QiLCJuYW1lIjoiQW5uIiwibG9vayI6eyJza2luIjoiI2YyYzI5YiIsImhhaXIiOiIjM2EyYTFlIiwic2hpcnQiOiIjMmE5ZGY0IiwicGFudHMiOiIjMWUyYTRhIiwic2hvZXMiOiIjZmZmZmZmIn0sIml0ZW1zIjpbImh1Yi5zdW4taGF0Il0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMTIwLCJqdGkiOiJBQUFBQUFBQUFBQUFBQUFBIn0.lvG9nDtl9w1CfScuUxaCNawX6-OI2DyvZvZnETg92TXI1lY816yLBeKF2nhU3N_CTAPXtqBDkMrxIGG-bZT2Cw";
 const NOW = 1_800_000_000_000;
 const AUD = "https://game.example";
 const ADDRESS = "nano_3i7mswcmzfqi6s3dgmcgequg3feumefg71xgdh1bey3fmn3dk71c7fezhu7t";
@@ -29,9 +32,9 @@ async function signer() {
     return `${body}.${b64url(new Uint8Array(await crypto.subtle.sign("Ed25519", key, Buffer.from(body))))}`;
   };
 }
-const good = { v: 1, typ: "ticket", iss: "nano133.com", kid: PINNED.kid, aud: AUD, game: "gem-island", sub: ADDRESS, name: "Ann", look: LOOK, items: ["hub.sun-hat"], iat: 1_800_000_000, exp: 1_800_000_120, jti: "AAAAAAAAAAAAAAAA" };
+const good = { v: 1, typ: "ticket", iss: "nanoterra.party", kid: PINNED.kid, aud: AUD, game: "gem-island", sub: ADDRESS, name: "Ann", look: LOOK, items: ["hub.sun-hat"], iat: 1_800_000_000, exp: 1_800_000_120, jti: "AAAAAAAAAAAAAAAA" };
 const sign = await signer();
-const check = (token: string, over: { audience?: string; now?: number; keys?: Keys } = {}) => verifyTicket(token, { audience: AUD, keys: KEYS, now: NOW, ...over });
+const check = (token: string, over: { audience?: string; now?: number; keys?: Keys; site?: string } = {}) => verifyTicket(token, { audience: AUD, keys: KEYS, now: NOW, ...over });
 const reason = async (token: string, over?: Parameters<typeof check>[1]) => {
   const r = await check(token, over);
   return r.ok ? "ok" : r.reason;
@@ -91,6 +94,21 @@ describe("verifyTicket", () => {
     for (const [name, over, want] of cases) assert.equal(await reason(await sign({ ...good, ...over })), want, name);
   });
 
+  it("takes a ticket from one site only: nanoterra.party, or nano133.com for a game that names it; never both, and never another site", async () => {
+    assert.equal(ISSUER, "nanoterra.party");
+    assert.equal(DEFAULT_KEYS_URL, "https://nanoterra.party/api/nanoterra/keys");
+    assert.equal(await sign({ ...good, iss: "nano133.com" }), PINNED_OLD, "the old pinned bytes");
+    assert.equal(await reason(PINNED.token, { site: "https://nanoterra.party" }), "ok");
+    assert.equal(await reason(PINNED_OLD), "wrong-kind", "the site before, with no setting");
+    assert.equal(await reason(PINNED_OLD, { site: "https://nanoterra.party" }), "wrong-kind");
+    assert.equal(await reason(PINNED_OLD, { site: "https://nano133.com" }), "ok");
+    assert.equal(await reason(PINNED.token, { site: "https://nano133.com" }), "wrong-kind", "a game that names the site before takes no ticket of the new one");
+    for (const site of ["https://evil.example", "http://nanoterra.party", "https://nanoterra.party/", "nanoterra.party", "nano133.com", "http://localhost:3000", ""]) {
+      const iss = site.replace(/^https?:\/\//, "");
+      for (const token of [PINNED.token, PINNED_OLD, await sign({ ...good, iss }), await sign({ ...good, iss: undefined }), await sign({ ...good, iss: null })]) assert.equal(await reason(token, { site }), "wrong-kind", site);
+    }
+  });
+
   it("says unsupported when the browser has no Ed25519, and never throws", async () => {
     const noEd = { importKey: async () => { throw Object.assign(new Error("no"), { name: "NotSupportedError" }); } } as unknown as SubtleCrypto;
     assert.equal(await reason(PINNED.token, { subtle: noEd } as never), "unsupported");
@@ -135,10 +153,25 @@ describe("readTicket", () => {
     const r = await readTicket({ ...p, fetch: keysFetch(fetched), now: NOW });
     assert.equal(r.ok, true);
     assert.deepEqual(p.calls, ["/play/?lang=en"], "the address without the ticket, the path and query kept");
-    assert.deepEqual(fetched, ["https://nano133.com/api/nanoterra/keys"]);
+    assert.deepEqual(fetched, ["https://nanoterra.party/api/nanoterra/keys"]);
     // The next page load in the same session reuses the keys.
     await readTicket({ ...page(`#nanoterra=${PINNED.token}`), fetch: keysFetch(fetched), now: NOW });
     assert.equal(fetched.length, 1);
+  });
+
+  it("with `site`, reads that site's keys and takes that site's tickets alone; one site's keys never serve the other, and a foreign site is asked for nothing", async () => {
+    const fetched: string[] = [];
+    const read = (token: string, site?: string) => readTicket({ ...page(`#nanoterra=${token}`), site, fetch: keysFetch(fetched), now: NOW });
+    assert.equal((await read(PINNED.token)).ok, true);
+    assert.equal((await read(PINNED_OLD, "https://nano133.com")).ok, true);
+    assert.deepEqual(fetched.splice(0), ["https://nanoterra.party/api/nanoterra/keys", "https://nano133.com/api/nanoterra/keys"], "the keys of the first site were not used for the second");
+    assert.deepEqual(await read(PINNED_OLD), { ok: false, reason: "wrong-kind" });
+    fetched.length = 0;
+    forgetKeys();
+    const p = page(`#nanoterra=${PINNED.token}`);
+    for (const keys of [undefined, KEYS]) assert.deepEqual(await readTicket({ ...p, site: "https://evil.example", keys, fetch: keysFetch(fetched), now: NOW }), { ok: false, reason: "wrong-kind" });
+    assert.deepEqual(fetched, [], "no request to a foreign site");
+    assert.equal(p.calls[0], "/play/?lang=en", "the ticket is out of the address all the same");
   });
 
   it("keeps the other fragment parts in the address", async () => {
@@ -187,7 +220,7 @@ describe("readTicket", () => {
     assert.deepEqual(none, []);
   });
 
-  it("fetchKeys gives up after its time limit, and readTicket then answers keys (a slow nano133.com never holds the page)", async () => {
+  it("fetchKeys gives up after its time limit, and readTicket then answers keys (a slow Nanoterra never holds the page)", async () => {
     const hangs = ((_u: string, i: RequestInit) => new Promise((_res, rej) => i.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))))) as unknown as typeof fetch;
     const t0 = Date.now();
     await assert.rejects(fetchKeys(undefined, hangs, "default", 40));

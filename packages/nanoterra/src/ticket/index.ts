@@ -1,25 +1,31 @@
 // Read and check a Nanoterra sign-in ticket, in the player's browser. For a game on a STATIC site: no server to trade a one-time code.
 //
-// Nanoterra (nano133.com) opens the game's own address with the ticket after a `#`:  https://game.example/#nanoterra=<ticket>.
+// Nanoterra (nanoterra.party) opens the game's own address with the ticket after a `#`:  https://game.example/#nanoterra=<ticket>.
 // A fragment is never sent to a server. `readTicket()` takes the ticket out of the address bar at once, checks its signature with
-// nano133.com's public key and answers with the player's username, Nano address and character.
+// nanoterra.party's public key and answers with the player's username, Nano address and character.
 //
-// WHAT A TICKET PROVES: that nano133.com said "this player, for this game, a moment ago". Anyone who sees the address can use the
+// WHAT A TICKET PROVES: that nanoterra.party said "this player, for this game, a moment ago". Anyone who sees the address can use the
 // ticket until it runs out (two minutes), so it proves nothing to YOUR SERVER. Use it to show the player's name and character. Never
 // give a sale, a prize or a score on a ticket alone: for that, use the code exchange (a server that holds a secret).
 //
 // Format (the same as nano133.com's receipts): base64url(JSON claims) "." base64url(Ed25519 signature over the first part).
-// Web Crypto only (Ed25519: Chrome 137, Safari 17, Firefox 129, Node 20 and later). The one import is the character's record (the pure part of
-// "@nano133/nanoterra/character/record": it imports no package, so a page that only reads a ticket loads no Three.js).
+// Web Crypto only (Ed25519: Chrome 137, Safari 17, Firefox 129, Node 20 and later). The imports are the character's record (the pure part of
+// "@nano133/nanoterra/character/record": it imports no package, so a page that only reads a ticket loads no Three.js) and the list of Nanoterra's sites.
 //
 // THE CHARACTER IN A TICKET: `look` is the player's five colours (every ticket has them). `record` is the whole character (the base, face, hair,
-// clothes, sizes and colours) as nano133.com keeps it, when the ticket carries one: a ticket from before the record has none, and then the answer
+// clothes, sizes and colours) as nanoterra.party keeps it, when the ticket carries one: a ticket from before the record has none, and then the answer
 // has no `record` field at all and reads exactly as it did. `createCharacter({ record: ticket.record, look: ticket.look })` takes both.
 import { unpackRecord, type LookRecord } from "../character/pure.js";
+import { NANOTERRA_SITE, liveSite } from "../sites.js";
 
 export const TICKET_PARAM = "nanoterra";
-export const DEFAULT_KEYS_URL = "https://nano133.com/api/nanoterra/keys";
-export const ISSUER = "nano133.com";
+/** Where a site of Nanoterra publishes its public keys. */
+const KEYS_PATH = "/api/nanoterra/keys";
+export const DEFAULT_KEYS_URL = `${NANOTERRA_SITE}${KEYS_PATH}`;
+/** The issuer (`iss`) that a ticket must name: nanoterra.party. */
+export const ISSUER = "nanoterra.party";
+/** The one issuer of a game that names its site: the site's own host. Null for a site that is not one of Nanoterra's two. */
+const issuerOf = (site: string | undefined): string | null => (site === undefined ? ISSUER : liveSite(site) ? site.slice("https://".length) : null);
 /** A ticket longer than this is not one. */
 export const MAX_LENGTH = 4096;
 /** A ticket lives this long (seconds). A longer life is refused. */
@@ -40,7 +46,7 @@ export type Ticket = {
   record?: LookRecord;
   /** The Nanoterra cosmetics the player owns, in the island character's slots (catalogue ids). */
   items: string[];
-  /** The game's id at nano133.com, and the origin the ticket is for. */
+  /** The game's id at nanoterra.party, and the origin the ticket is for. */
   game: string;
   audience: string;
   issuedAt: number;
@@ -49,7 +55,7 @@ export type Ticket = {
   id: string;
 };
 
-/** One public key of GET https://nano133.com/api/nanoterra/keys (a JWK, RFC 8037: Ed25519). */
+/** One public key of GET https://nanoterra.party/api/nanoterra/keys (a JWK, RFC 8037: Ed25519). */
 export type PublicKey = { kid: string; x: string; kty?: string; crv?: string; alg?: string; use?: string };
 export type Keys = { keys: PublicKey[] };
 
@@ -60,7 +66,7 @@ export type Refusal =
   | "keys" // the public keys could not be read
   | "unknown-key" // signed with a key that is not in the list
   | "signature" // the signature does not hold
-  | "wrong-kind" // signed right, but not a version 1 ticket from nano133.com
+  | "wrong-kind" // signed right, but not a version 1 ticket from Nanoterra's site (or `site` is not one of Nanoterra's)
   | "audience" // a ticket for another origin
   | "expired"
   | "early" // issued in the future (a clock that is far off)
@@ -95,10 +101,10 @@ export function hashWithoutTicket(hash: string): string {
   return rest.length ? `#${rest.join("&")}` : "";
 }
 
-/** How long the page waits for the keys (milliseconds). A slow nano133.com must not hold a game's first screen. */
+/** How long the page waits for the keys (milliseconds). A slow nanoterra.party must not hold a game's first screen. */
 export const KEYS_TIMEOUT_MS = 5000;
 
-/** The public keys, as nano133.com publishes them (any origin may read them). `cache: "reload"` skips the browser's copy. Rejects after KEYS_TIMEOUT_MS. */
+/** The public keys, as nanoterra.party publishes them (any origin may read them). `cache: "reload"` skips the browser's copy. Rejects after KEYS_TIMEOUT_MS. */
 export async function fetchKeys(url: string = DEFAULT_KEYS_URL, fetcher: typeof fetch = fetch, cache: RequestCache = "default", timeoutMs: number = KEYS_TIMEOUT_MS): Promise<Keys> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), timeoutMs);
@@ -120,6 +126,8 @@ export type VerifyOptions = {
   /** The origin this page is on, e.g. "https://game.example". A ticket for another origin is refused. */
   audience: string;
   keys: Keys;
+  /** Nanoterra's site: nanoterra.party when left out, or "https://nano133.com" (the site before). Only a ticket that this one site issued is accepted. */
+  site?: string;
   /** Milliseconds since 1970 (for tests). */
   now?: number;
   /** Web Crypto's `subtle` (for tests). */
@@ -157,8 +165,9 @@ export async function verifyTicket(token: string, o: VerifyOptions): Promise<Res
   } catch (e) {
     return no((e as { name?: string })?.name === "NotSupportedError" ? "unsupported" : "signature");
   }
-  // The signature holds: the claims are nano133.com's. They still must be what a ticket is, for this page, now.
-  if (claims.v !== 1 || claims.typ !== "ticket" || claims.iss !== ISSUER) return no("wrong-kind");
+  // The signature holds: the claims are nanoterra.party's. They still must be what a ticket is, for this page, now.
+  const issuer = issuerOf(o.site);
+  if (claims.v !== 1 || claims.typ !== "ticket" || issuer === null || claims.iss !== issuer) return no("wrong-kind");
   if (claims.aud !== o.audience) return no("audience");
   const { iat, exp } = claims;
   if (typeof iat !== "number" || typeof exp !== "number") return no("malformed");
@@ -180,6 +189,11 @@ export async function verifyTicket(token: string, o: VerifyOptions): Promise<Res
 }
 
 export type ReadOptions = {
+  /**
+   * Nanoterra's site: nanoterra.party when left out, or "https://nano133.com" (the site before). The keys are read from it, and only a ticket that this
+   * one site issued is accepted. Any other site is refused ("wrong-kind") and asked for nothing.
+   */
+  site?: string;
   /** Pin the keys (no fetch). Else they are read from `keysUrl` once, and again when a ticket names a key that is not in the list. */
   keys?: Keys;
   keysUrl?: string;
@@ -194,7 +208,8 @@ export type ReadOptions = {
   subtle?: SubtleCrypto;
 };
 
-let cached: Keys | null = null;
+/** The keys read so far, and the address they came from: one site's keys never check the tickets of another. */
+let cached: { url: string; keys: Keys } | null = null;
 
 /**
  * Reads the ticket from this page's address, if there is one. FIRST it takes the ticket out of the address bar (the page's history
@@ -212,25 +227,28 @@ export async function readTicket(o: ReadOptions = {}): Promise<Result> {
   const token = ticketFromHash(loc.hash);
   if (hist) hist.replaceState(hist.state, "", loc.pathname + loc.search + hashWithoutTicket(loc.hash));
   if (!token) return { ok: false, reason: "malformed" };
+  if (issuerOf(o.site) === null) return { ok: false, reason: "wrong-kind" };
   const audience = o.audience ?? loc.origin;
+  const url = o.keysUrl ?? `${o.site ?? NANOTERRA_SITE}${KEYS_PATH}`;
   const load = async (fresh: boolean): Promise<Keys | null> => {
     if (o.keys) return o.keys;
-    if (cached && !fresh) return cached;
+    if (cached && cached.url === url && !fresh) return cached.keys;
     try {
-      cached = await fetchKeys(o.keysUrl, o.fetch, fresh ? "reload" : "default", o.keysTimeoutMs);
-      return cached;
+      const keys = await fetchKeys(url, o.fetch, fresh ? "reload" : "default", o.keysTimeoutMs);
+      cached = { url, keys };
+      return keys;
     } catch {
       return null;
     }
   };
   let keys = await load(false);
   if (!keys) return { ok: false, reason: "keys" };
-  let result = await verifyTicket(token, { audience, keys, now: o.now, subtle: o.subtle });
+  let result = await verifyTicket(token, { audience, keys, site: o.site, now: o.now, subtle: o.subtle });
   if (!result.ok && result.reason === "unknown-key" && !o.keys) {
-    // nano133.com may have a new key since this page last read the list.
+    // nanoterra.party may have a new key since this page last read the list.
     keys = await load(true);
     if (!keys) return { ok: false, reason: "keys" };
-    result = await verifyTicket(token, { audience, keys, now: o.now, subtle: o.subtle });
+    result = await verifyTicket(token, { audience, keys, site: o.site, now: o.now, subtle: o.subtle });
   }
   return result;
 }
