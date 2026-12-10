@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0 (2026-12-09)
+## 0.20.0 (2026-12-10)
 
 - **Nanoterra has its own site, [nanoterra.party](https://nanoterra.party).** It was on nano133.com. The sign-in from Nanoterra (`/connect`), the press of
   Maintenance (`/maintenance`), the friends window (`/friends/panel`), the sign-in ticket (`/ticket`) and the admin's link to the launch page all go to
