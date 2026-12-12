@@ -380,7 +380,7 @@ A ticket without a record, or with one that is not whole, is still a good ticket
 |---|---|
 | `none` | no ticket in the address: a plain visit |
 | `unsupported` | this browser has no Ed25519 in Web Crypto (Chrome 137, Safari 17, Firefox 129 and later have it) |
-| `malformed` | not a ticket |
+| `malformed` | not a ticket, or (since 0.21.2) a ticket whose signature is not in the one spelling a signer writes |
 | `keys` | the public keys could not be read (offline, or nanoterra.party did not answer) |
 | `unknown-key`, `signature` | signed with a key that is not Nanoterra's, or the signature does not hold |
 | `wrong-kind` | signed right, but not a version 1 ticket from nanoterra.party (or from the one site that `site` names) |

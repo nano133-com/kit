@@ -75,6 +75,26 @@ describe("verifyTicket", () => {
     }
   });
 
+  it("one ticket has one text: a signature in another spelling of the same bytes is refused (0.21.2)", async () => {
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const [body, sig] = PINNED.token.split(".") as [string, string];
+    // An Ed25519 signature is 64 bytes: 86 characters, and the last one holds 2 bits of it and 4 unused bits. atob drops those 4, so 15 other last
+    // characters decoded to the same signature, and each was a valid ticket before 0.21.2.
+    assert.equal(sig.length, 86);
+    const last = A.indexOf(sig.at(-1)!);
+    assert.equal(last & 15, 0, "the signer writes the unused bits as 0");
+    for (let k = 1; k < 16; k++) {
+      const twin = `${sig.slice(0, -1)}${A[last | k]}`;
+      assert.ok(Buffer.from(twin, "base64url").equals(Buffer.from(sig, "base64url")), "the same signature bytes");
+      assert.equal(await reason(`${body}.${twin}`), "malformed", `the unused bits ${k}`);
+    }
+    for (const t of [`${PINNED.token}=`, `${PINNED.token}==`, `${body}.${sig.replace(/-/g, "+").replace(/_/g, "/")}x`, `${PINNED.token}.${sig}`, `${PINNED.token} `]) {
+      assert.equal(await reason(t), "malformed", t.slice(-12));
+    }
+    assert.equal(await reason(PINNED.token), "ok", "the ticket as it was signed is still good");
+    assert.equal(await reason(PINNED_OLD, { site: "nano133.com" }).then((r) => r !== "malformed"), true, "and so is the shape of the ticket pinned before 0.20.0");
+  });
+
   it("refuses a ticket that is signed right but is not one as it is made", async () => {
     const cases: [string, Record<string, unknown>, string][] = [
       ["another kind", { typ: "access" }, "wrong-kind"],

@@ -345,6 +345,25 @@ describe("connect: the pending cookie", () => {
     assert.equal(s.signedIn(ok.headers.getSetCookie().join("; ").split(";")[0]), address);
   });
 
+  it("one pending sign-in has one text: its signature in another spelling of the same bytes is refused, with a bind made for that spelling (0.21.2)", async () => {
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const address = connectTestAddress();
+    const { connect, s } = harness({}, tokenAnswer(address));
+    const good = await pendingToken(SECRET, readPlayer(tokenAnswer(address))!, Date.now());
+    const [payload, sig] = good.split(".");
+    // An HMAC-SHA-256 is 32 bytes: 43 characters, and the last one holds 4 bits of it and 2 unused bits.
+    assert.equal(sig.length, 43);
+    const last = A.indexOf(sig.at(-1)!);
+    assert.equal(last & 3, 0, "the kit writes the unused bits as 0");
+    const twins = [1, 2, 3].map((k) => `${payload}.${sig.slice(0, -1)}${A[last | k]}`);
+    for (const t of [...twins, `${good}=`, `${payload}.${sig.replace(/-/g, "+").replace(/_/g, "/")}=`, `${good}.${sig}`]) {
+      assert.equal((await post(connect, "/nanoterra/confirm", `__Host-nanoterra-pending=${t}`, `bind=${await bindOf(t)}`)).status, 400, t.slice(-8));
+    }
+    const ok = await post(connect, "/nanoterra/confirm", `__Host-nanoterra-pending=${good}`, `bind=${await bindOf(good)}`);
+    assert.equal(ok.status, 303, "the cookie as the kit made it still signs in");
+    assert.equal(s.signedIn(ok.headers.getSetCookie().join("; ").split(";")[0]), address);
+  });
+
   it("holds the address, the name, the look and the record, never the items, and stays small for a player with 64 items", async () => {
     const items = Array.from({ length: 64 }, (_, i) => `item.${String(i).padStart(2, "0")}${"x".repeat(40)}`);
     const name = `<img src=x onerror=alert(1)> & "q" 'a'`;

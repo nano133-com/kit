@@ -33,6 +33,7 @@
 // a session made here (`via: "nanoterra"`) must never open the game's admin. The secret stays on the server: never put it in a
 // page, a log or a message. DO NOT CHANGE the checks in this file: the conformance suite (./conformance.ts) holds each one.
 
+import { oneSpelling } from "../base64url.js";
 import { unpackRecord } from "../character/record.js";
 import { validAddress } from "../shop/address.js";
 import { liveSite, siteOf } from "../sites.js";
@@ -287,7 +288,8 @@ export async function readPending(key: string, req: Request, now: number, origin
   const token = readCookie(req, PENDING_COOKIE, origins);
   if (!token || token.length > PENDING_MAX) return null;
   const [payload, sig, more] = token.split(".");
-  if (!payload || !sig || more !== undefined) return null;
+  // One pending sign-in has one text (since 0.21.2): `bindOf` hashes the text, so a signature in another spelling of the same bytes is refused.
+  if (!payload || !sig || more !== undefined || !oneSpelling(sig)) return null;
   try {
     if (!(await crypto.subtle.verify("HMAC", await hmacKey(key, ["verify"]), unb64url(sig), text.encode(`${PENDING_LABEL}\n${payload}`)))) return null;
     const v = JSON.parse(new TextDecoder().decode(unb64url(payload))) as { a?: unknown; n?: unknown; l?: unknown; r?: unknown; exp?: unknown; j?: unknown };

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.2 (2026-12-12)
+
+- **Fixed: one token has one text** (`/ticket`: `verifyTicket`, `readTicket`; `/connect`: the pending sign-in's cookie). The checks decoded a
+  signature with `atob`, which drops the unused bits of the last character and takes `=` padding: 15 other texts of a ticket and 3 other texts of a
+  pending cookie decoded to the same signature, and each was valid. Nobody could make a token or change a claim with that, and one-time use is kept by
+  an id inside the signed claims, so nothing is known to have been passed. A signature in another spelling is now refused (a ticket: `malformed`)
+  before it is read. A token as Nanoterra or the kit signs it is unchanged. A game changes nothing.
+
 ## 0.21.1 (2026-12-12)
 
 - **Changed: the sort's direction key has the picked face while the order is descending** (the main key's colour, as a picked tab or a picked filter

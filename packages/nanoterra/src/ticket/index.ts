@@ -16,6 +16,7 @@
 // clothes, sizes and colours) as nanoterra.party keeps it, when the ticket carries one: a ticket from before the record has none, and then the answer
 // has no `record` field at all and reads exactly as it did. `createCharacter({ record: ticket.record, look: ticket.look })` takes both.
 import { unpackRecord, type LookRecord } from "../character/pure.js";
+import { oneSpelling } from "../base64url.js";
 import { NANOTERRA_SITE, liveSite } from "../sites.js";
 
 export const TICKET_PARAM = "nanoterra";
@@ -150,6 +151,8 @@ export async function verifyTicket(token: string, o: VerifyOptions): Promise<Res
   const subtle = o.subtle ?? globalThis.crypto?.subtle;
   if (!subtle) return no("unsupported");
   const [body, sig] = token.split(".") as [string, string];
+  // One ticket has one text (since 0.21.2): a signature in another spelling of the same bytes is refused before it is read.
+  if (!oneSpelling(sig)) return no("malformed");
   let claims: Claims;
   try {
     claims = JSON.parse(dec.decode(unb64url(body))) as Claims;
