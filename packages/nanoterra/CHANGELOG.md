@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1 (2026-12-12)
+
+- **Changed: the sort's direction key has the picked face while the order is descending** (the main key's colour, as a picked tab or a picked filter
+  has; Wes, 2026-12-12). In 0.21.0 it kept the plain face and only its arrow turned. A game changes nothing: update and deploy.
+
 ## 0.21.0 (2026-12-12)
 
 - **New: the admin panel in Nanoterra's look** (`/admin/panel`, `/admin/style.css`; Wes, 2026-12-11: the design "Setup, then run"). A header (the

@@ -258,11 +258,13 @@ test("decision D1: the owner's main key reaches every picked face, but not a the
 test("decision D5: the sort control is a select and a direction key; pressed, its arrow turns (descending), and it does not move with reduced motion", () => {
   assert.ok(find(ADMIN, "", ".n133-admin .adm-sort"));
   assert.equal(prop(find(ADMIN, "", '.n133-admin .adm-sort-dir[aria-pressed="true"] svg'), "transform"), "rotate(180deg)");
-  // Pressed, it keeps the plain face (one sun per screen): its rule outranks the block key's picked rule.
+  // 0.21.1 (Wes, 2026-12-12): pressed, it has the block key's picked face, as a picked tab has. So no rule of the admin's own sets the face or the
+  // band of the direction key (0.21.0 held it to the plain face): the block key's `.bk[aria-pressed="true"]` rule reaches it.
   const dir = find(ADMIN, "", ".n133-admin .adm-sort .bk.adm-sort-dir");
-  assert.equal(prop(dir, "--bk-face"), "var(--dlg-paper)");
-  assert.equal(prop(dir, "--bk-band"), "var(--dlg-paper-shade)");
-  assert.ok(ADMIN.some((r) => r.at === "@media (hover: hover)" && /\.adm-sort \.bk\.adm-sort-dir:hover/.test(r.selector) && prop(r, "--bk-face") === "var(--dlg-key)"));
+  assert.equal(prop(dir, "flex"), "none");
+  for (const r of ADMIN.filter((r) => /\.adm-sort-dir/.test(r.selector))) for (const p of ["--bk-face", "--bk-band", "background"]) assert.equal(prop(r, p), null, `${r.selector} sets ${p}`);
+  const picked = ADMIN.find((r) => r.at === "" && r.selector.split(",").some((s) => s.trim() === '.bk[aria-pressed="true"]') && prop(r, "--bk-face") !== null);
+  assert.equal(prop(picked, "--bk-face"), "var(--c, var(--dlg-accent))");
   assert.ok(ADMIN.some((r) => r.at === "@media (prefers-reduced-motion: reduce)" && /\.adm-sort-dir svg/.test(r.selector) && prop(r, "transition") === "none"));
 });
 

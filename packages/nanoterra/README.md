@@ -73,7 +73,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0) | no | 0.5 kB, 1.0 kB more with the zoom |
 | `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 12.2 kB (9.9 kB on 0.20.1, 3.7 kB on 0.2.0) |
 | `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 3.4 kB, 2.9 kB (1.5 kB each on 0.2.0) |
-| `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.6 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
+| `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.4 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
 | `@nano133/nanoterra/keys.css` | Nanoterra's block key for a game's own page: the class `n133-keys` and its `--n133-key-*` inputs (since 0.21.0; see "The block key on your own page") | no | 1.8 kB of CSS (gzip; 6.3 kB minified) + the Inter font file |
 | `@nano133/nanoterra/admin/conformance` | test cases that a game runs against its own admin (a dev dependency in practice; since 0.2.0) | no | n/a |
 | `@nano133/nanoterra/admin-signin` | the admin's wallet sign-in on one fixed route, `/api/admin-signin`: the routes, `session(request)` for the admin handler, "Sign out everywhere", the sign-in list, a memory store, and (since 0.12.0, `passkeys: true`) the owner's linked passkeys (server code; it needs `@nano133/signin`; since 0.11.0) | no | 6.9 kB without `@nano133/signin` |
@@ -995,7 +995,7 @@ that is not a raw amount), `rawXno(raw)` with 4 decimals; `usd(amount)` writes "
 "Sort ascending" or "Sort descending"): the Best sellers (XNO earned, Number sold, Name), the Looks (Best selling, Price, Name, Newest), Send back
 (Date paid, Amount), Sales (Time, Amount, Name), the Players (Looks owned, Address) and the Sign-ins (Time). A new field starts in its own direction
 (a name ascending, money and time descending). With fewer than 2 rows, the sort of Send back, Sales, Players and Sign-ins hides. The direction key
-keeps the plain key's face when pressed (one sun on a screen); only its arrow turns. `sortControl({ label, fields, field, dir, onChange })` and
+has the picked key's face when pressed, as a picked tab has (since 0.21.1; the plain face in 0.21.0), and its arrow turns. `sortControl({ label, fields, field, dir, onChange })` and
 `sortRows(rows, keyOf, dir)` (stable; amounts as decimal text, exactly; "Look 2" before "Look 10"; a row with no key last) are exported.
 
 **The shared pieces** (since 0.21.0), for a card of the game's own (`cards`) that should look like the rest: `key(label, options)` (a block key; it

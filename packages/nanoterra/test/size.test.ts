@@ -85,7 +85,7 @@ const CSS: [string, string, number][] = [
   ["@nano133/nanoterra/shop/tryon.css", "src/shop/panel/tryon.css", 1_600],
   // 0.21.0: the admin's new sheet (scripts/admin-css.mjs): Nanoterra's block key, the ten themes and the owner's, and every tab. The base was 10,367 B
   // here; the six tabs' own rules (the look sheet and the Draft bar, the theme editor and the main key row, the gate, the setup steps, the sort rows of
-  // decision D5, the plain face of its direction key of D8) and the root's safe-area padding brought it to 11,493 B (65,572 B minified). Only the admin's
+  // decision D5) and the root's safe-area padding brought it to 11,493 B (65,572 B minified); 0.21.1 took away the plain face of the direction key (11,474 B, 65,403 B). Only the admin's
   // page loads it. The ceiling has room for a fix and for CI's gzip, not for another theme.
   ["@nano133/nanoterra/admin/style.css", "src/admin/panel/style.css", 11_700],
   // 0.21.0: the block key for a game's own page: the tokens and Nanoterra's key (1,845 B here). A page that loads it pays this, and the Inter font file.

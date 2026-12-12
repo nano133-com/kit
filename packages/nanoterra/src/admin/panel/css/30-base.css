@@ -337,17 +337,10 @@
    aria-pressed. The arrow points up (ascending, the key not pressed) and turns down when the key is pressed (descending);
    the aria-label says the direction ("Sort ascending", "Sort descending"). The holder is not a <label>: a key in a label
    would press with it. The select carries its own aria-label ("Sort the looks"). */
-/* Pressed, the direction key keeps the plain face: one sun per screen (README section 1), and the turned arrow says the
-   direction. It sets the key's variables, never its background. */
+/* Pressed (descending), the direction key has the block key's picked face, as a picked tab or filter has (Wes, 2026-12-12;
+   the plain face in 0.21.0), and the turned arrow says the direction. No rule here sets the key's face or its band. */
 .n133-admin .adm-sort .bk.adm-sort-dir {
   flex: none;
-  --bk-face: var(--dlg-paper);
-  --bk-band: var(--dlg-paper-shade);
-}
-@media (hover: hover) {
-  .n133-admin .adm-sort .bk.adm-sort-dir:hover:not(:disabled) {
-    --bk-face: var(--dlg-key);
-  }
 }
 .n133-admin .adm-sort-dir svg {
   transition: transform 0.15s;
