@@ -1,86 +1,91 @@
-// The "Legal" card of /admin (the Settings tab): the creator's own rules for paid rounds (plays.json). Two switches ("Paid rounds for 18 and up only",
-// "Sell an extra life or a continue"), the refund rule and its words, and the owner's one confirmation ("You are responsible for the laws where you
-// sell."). A press saves at once (POST {api}/game, behind the same admin guard as every admin call); the game's shop reads them at each play order.
-// The words are in ../switches.ts (LEGAL_WORDS). The card changes ONLY these settings: never a play, a price, an order or a credit. What the kit holds
-// fixed (no cash prize, no prize of value, nothing random bought, no credit converted or moved) is listed, with no switch.
+// The "Paid rounds" fold of /admin (Settings > Set once; the design's settings.html): the creator's own rules for paid rounds (plays.json). Two switches
+// ("18+ only", "Sell lives and continues") with their "?" tips, the refund rule ("Refund days", "Refund words", "Players read: …", Save), and one line at
+// the end with the owner's duty and what the kit holds fixed (no cash prize, no prize of value, nothing random bought, no credit converted or moved: the
+// words say "round"). A press saves at once (POST {api}/game, behind the same admin guard as every admin call); the game's shop reads them at each play
+// order. The fold closes to a state tag: "Confirmed Nov 20", or "Not confirmed" while the owner has not confirmed that they are responsible for the laws
+// where they sell. That confirmation is one-way: "I confirm" asks first (a confirm step, "Not now" first and focused).
+//
+// The long words are in ../switches.ts (LEGAL_WORDS), the short ones in ./settingsWords.ts. The fold changes ONLY these settings: never a play, a price, an
+// order or a credit. The Settings tab shows it only for a game that sells plays (or whose store still has plays' orders).
 
 import type { Play } from "../../looks/play.js";
-import { LIFE_USES, refundText } from "../legal.js";
+import { refundText } from "../legal.js";
 import { REFUND_DAYS_MAX, REFUND_WORDS_MAX } from "../legalRules.js";
 import { LEGAL_WORDS, type GameState } from "../switches.js";
 import { ApiError, type Api } from "./api.js";
 import { h } from "./dom.js";
-import { icon } from "./icons.js";
+import { day } from "./format.js";
+import { ROUNDS_WORDS } from "./settingsWords.js";
+import { confirmStep, fold, key, stateTag, switchKey, tip, type SwitchKey } from "./ui.js";
 
 export type LegalCard = {
+  /** The fold (details.adm-fold). */
   el: HTMLElement;
-  /** The game's mode now (the summary's): outside test mode, a missing confirmation keeps every play order closed, and the card says so. */
+  /** The game's mode now (the summary's): outside test mode, a missing confirmation keeps every play order closed, and the fold says so. */
   setTestMode(testMode: boolean): void;
+  /** Draws a state the server answered elsewhere (the header, the Game switches, a new read). */
+  set(state: GameState): void;
 };
 
 type LegalSwitch = keyof typeof LEGAL_WORDS.switches;
 
+/** "Confirmed Nov 20"; "Confirmed today" and "Confirmed yesterday" inside the tag. */
+const confirmedDay = (at: number) => {
+  const d = day(at);
+  return ROUNDS_WORDS.confirmed(d === "Today" || d === "Yesterday" ? d.toLowerCase() : d);
+};
+
 /**
- * The card for the settings `initial`. `plays` are the game's plays (plays.json): the card names the ones the life switch holds back. `onChange` hears
- * each saved state.
+ * The fold for the settings `initial`. `plays` are the game's plays (plays.json): with none, the fold says that the rules apply when it sells one.
+ * `onChange` hears each saved state (the Looks tab's rounds follow "Sell lives and continues").
  */
 export function legalCard(api: Api, initial: GameState, plays: readonly Play[], onChange?: (state: GameState) => void): LegalCard {
   let state = initial;
   let testMode = true;
   const W = LEGAL_WORDS;
-  const card = h("section", { class: "admin-card legal-card", "aria-labelledby": "legal-title" }, h("div", { class: "card-head" }, h("h2", { id: "legal-title" }, W.title)));
-  card.append(h("p", { class: "fine card-intro" }, plays.length ? W.intro : `${W.intro} ${W.noPlays}`));
+  const R = ROUNDS_WORDS;
+  const say = () => h("span", { class: "adm-set-say", role: "status", "aria-live": "polite" });
 
-  const save = async (patch: Record<string, unknown>, status: HTMLElement, keys: (HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement)[]) => {
+  const save = async (patch: Record<string, unknown>, said: HTMLElement, keys: (HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement)[]) => {
     for (const k of keys) k.disabled = true;
-    status.textContent = "Saving…";
+    said.textContent = "Saving…";
     try {
       state = await api.post<GameState>("/game", patch);
-      status.textContent = "Saved.";
+      said.textContent = "Saved.";
       draw();
       if ("refundDays" in patch || "refundWords" in patch) fillInputs();
       onChange?.(state);
     } catch (e) {
-      status.textContent = e instanceof ApiError ? e.message : "The game's server did not answer. Nothing was changed.";
+      said.textContent = e instanceof ApiError ? e.message : "The game's server did not answer. Nothing was changed.";
     } finally {
       for (const k of keys) k.disabled = false;
     }
   };
 
-  // ---- the owner's confirmation ----
-  const confirmBox = h("div", { class: "legal-confirm", role: "group", "aria-labelledby": "legal-confirm-title" });
-  const confirmStatus = h("span", { class: "fine", role: "status", "aria-live": "polite" });
-  const confirmKey = h("button", { class: "btn btn-primary", type: "button" }, W.confirmKey);
-  confirmKey.addEventListener("click", () => void save({ confirmLaws: true }, confirmStatus, [confirmKey]));
-  card.append(confirmBox);
+  // ---- the owner's confirmation (only while it is missing): one line, "I confirm", and its confirm step ----
+  const confirmLine = h("p", { class: "adm-board-note" });
+  const confirmSaid = say();
+  const confirmKey = key(W.confirmKey, { variant: "s" });
+  const ask = confirmStep({ id: "laws-ask", question: R.ask, line: R.askLine, safe: R.notNow, danger: W.confirmKey, trigger: confirmKey, onDanger: () => save({ confirmLaws: true }, confirmSaid, [confirmKey]) });
+  confirmKey.addEventListener("click", () => ask.open());
+  const confirmBox = h("div", { class: "adm-laws legal-confirm" }, confirmLine, h("div", { class: "nt-row" }, confirmKey, confirmSaid), ask.el);
 
   // ---- the two switches ----
-  const rows = new Map<LegalSwitch, { button: HTMLButtonElement; sentence: HTMLElement }>();
-  const switchRow = (id: LegalSwitch, extra?: HTMLElement) => {
-    const words = W.switches[id];
-    const label = h("span", { class: "switch-title", id: `legal-${id}-label` }, words.title);
-    const button = h(
-      "button",
-      { class: "switch", type: "button", role: "switch", "aria-checked": "false", "aria-labelledby": `legal-${id}-label`, "aria-describedby": `legal-${id}-note` },
-      h("span", { class: "switch-word" }, "Off"),
-      h("span", { class: "switch-knob", "aria-hidden": "true" }),
-    );
-    const sentence = h("p", { class: "switch-note", id: `legal-${id}-note` });
-    const status = h("span", { class: "fine", role: "status", "aria-live": "polite" });
-    button.addEventListener("click", () => void save({ [id]: state.legal[id] ? "off" : "on" }, status, [button]));
-    rows.set(id, { button, sentence });
-    card.append(h("div", { class: "switch-row", "data-legal": id }, h("div", { class: "switch-head" }, label, button), sentence, extra ?? null, status));
+  const rows = new Map<LegalSwitch, SwitchKey>();
+  const switchRow = (id: LegalSwitch) => {
+    const words = R[id];
+    const said = say();
+    const sw = switchKey(words.title, state.legal[id], () => void save({ [id]: state.legal[id] ? "off" : "on" }, said, [sw.el]));
+    rows.set(id, sw);
+    return h("div", { class: "adm-set", "data-legal": id }, h("span", { class: "adm-set-name" }, words.title), ...tip(words.title, words.tip), said, sw.el);
   };
-  switchRow("adultsOnly");
-  const lives = plays.filter((p) => LIFE_USES.includes(p.use));
-  switchRow("sellLives", h("p", { class: "fine legal-affects" }, lives.length ? `${W.affects} ${lives.map((p) => p.name).join(", ")}.` : W.affectsNone));
 
   // ---- the refund rule ----
-  const days = h("input", { class: "input input-num", type: "number", id: "legal-refund-days", min: 0, max: REFUND_DAYS_MAX, step: 1, inputmode: "numeric" });
-  const words = h("textarea", { class: "input legal-words", id: "legal-refund-words", maxlength: REFUND_WORDS_MAX, rows: 3, spellcheck: true });
-  const preview = h("p", { class: "legal-preview" });
-  const refundStatus = h("span", { class: "fine", role: "status", "aria-live": "polite" });
-  const refundKey = h("button", { class: "btn btn-primary", type: "button" }, "Save the refund rule");
+  const days = h("input", { class: "nt-field nt-num", type: "number", id: "legal-refund-days", min: 0, max: REFUND_DAYS_MAX, step: 1, inputmode: "numeric" });
+  const words = h("textarea", { class: "nt-field", id: "legal-refund-words", maxlength: REFUND_WORDS_MAX, rows: 3, spellcheck: true });
+  const preview = h("b", { class: "legal-preview" });
+  const refundSaid = say();
+  const refundKey = key(R.save, { variant: "s", strip: "Save the refund rule", aria: "Save the refund rule" });
   const showPreview = () => {
     const d = Number(days.value);
     preview.textContent = refundText({ refundDays: Number.isInteger(d) ? d : state.legal.refundDays, refundWords: words.value.trim() || state.legal.refundWords });
@@ -95,51 +100,37 @@ export function legalCard(api: Api, initial: GameState, plays: readonly Play[], 
     const text = words.value.replace(/\s+/g, " ").trim();
     if (text !== state.legal.refundWords) patch.refundWords = text;
     if (!Object.keys(patch).length) {
-      refundStatus.textContent = "No change.";
+      refundSaid.textContent = "No change.";
       return;
     }
-    void save(patch, refundStatus, [refundKey, days, words]);
+    void save(patch, refundSaid, [refundKey, days, words]);
   });
-  card.append(
-    h(
-      "div",
-      { class: "switch-row legal-refund" },
-      h("span", { class: "switch-title" }, W.refundTitle),
-      h("p", { class: "switch-note" }, W.refundNote),
-      h("label", { class: "legal-field", for: "legal-refund-days" }, h("span", {}, W.daysLabel), days),
-      h("label", { class: "legal-field", for: "legal-refund-words" }, h("span", {}, W.wordsLabel), words),
-      h("div", { class: "legal-preview-box" }, h("span", { class: "fine" }, W.previewLabel), preview),
-      h("div", { class: "card-keys" }, refundKey, refundStatus),
-    ),
-  );
 
-  // ---- fixed in the kit ----
-  card.append(h("div", { class: "switch-row legal-fixed" }, h("span", { class: "switch-title" }, W.fixedTitle), h("ul", { class: "legal-fixed-list" }, ...W.fixed.map((f) => h("li", {}, icon("lock", 14), f)))));
+  const f = fold(
+    { id: "rounds", title: R.title },
+    confirmBox,
+    plays.length ? null : h("p", { class: "adm-board-note" }, W.noPlays),
+    switchRow("adultsOnly"),
+    switchRow("sellLives"),
+    h("label", { class: "adm-board-field", for: "legal-refund-days" }, R.days, days),
+    h("label", { class: "adm-board-field", for: "legal-refund-words" }, R.words, words),
+    h("p", { class: "adm-board-note" }, `${R.reads} `, preview),
+    // The refund rule's long words ({days}, the send-back by hand, where the payments to send back are) sit behind the Save row's "?".
+    h("div", { class: "nt-row adm-refund-keys" }, refundKey, ...tip("the refund rule", W.refundNote), refundSaid),
+    h("p", { class: "adm-board-note" }, R.fixed(W.confirm, W.fixed)),
+  );
 
   function drawConfirm() {
     const at = state.legal.lawsConfirmedAt;
-    if (at !== null) {
-      confirmBox.className = "legal-confirm is-done";
-      confirmBox.replaceChildren(h("p", { class: "fine", id: "legal-confirm-title" }, icon("check", 14), ` ${W.confirmedOn(new Date(at).toLocaleDateString())} ${W.confirm}`));
-      return;
-    }
-    confirmBox.className = `legal-confirm late-note${plays.length && !testMode ? " is-alert" : ""}`;
-    confirmBox.replaceChildren(
-      h("strong", { id: "legal-confirm-title" }, W.confirm),
-      h("span", {}, plays.length && !testMode ? W.confirmLive : W.confirmNote),
-      confirmKey,
-      confirmStatus,
-    );
+    const live = plays.length > 0 && !testMode;
+    confirmBox.hidden = at !== null;
+    confirmLine.textContent = live ? W.confirmLive : W.confirmNote;
+    f.setTag(at !== null ? stateTag("ok", confirmedDay(at)) : stateTag(live ? "bad" : "warn", R.notConfirmed));
+    if (at !== null && ask.isOpen) ask.close();
   }
 
   function draw() {
-    for (const [id, row] of rows) {
-      const on = state.legal[id];
-      row.button.setAttribute("aria-checked", on ? "true" : "false");
-      row.button.classList.toggle("switch-on", on);
-      row.button.querySelector(".switch-word")!.textContent = on ? "On" : "Off";
-      row.sentence.textContent = on ? W.switches[id].on : W.switches[id].off;
-    }
+    for (const [id, sw] of rows) sw.set(state.legal[id]);
     drawConfirm();
   }
   /** The refund fields from the saved settings: at the start and after a save of them (a press on a switch keeps what is being typed). */
@@ -152,10 +143,14 @@ export function legalCard(api: Api, initial: GameState, plays: readonly Play[], 
   fillInputs();
 
   return {
-    el: card,
+    el: f.el,
     setTestMode(t) {
       testMode = t;
       drawConfirm();
+    },
+    set(next) {
+      state = next;
+      draw();
     },
   };
 }

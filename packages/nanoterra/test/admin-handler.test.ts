@@ -586,7 +586,7 @@ test("a session that is the owner's but too old, with a shorter limit set by the
 test("the base path must be a path", () => {
   for (const basePath of ["", "admin", "/", "/api/admin/"]) assert.throws(() => make({ basePath }), /basePath/);
   const other = make({ basePath: "/_admin" });
-  assert.deepEqual(other.handler.routes.map((r) => `${r.method} ${r.path}`), ["GET /_admin/summary", "GET /_admin/game", "POST /_admin/game", "POST /_admin/check", "POST /_admin/unmatched"]);
+  assert.deepEqual(other.handler.routes.map((r) => `${r.method} ${r.path}`), ["GET /_admin/summary", "GET /_admin/game", "POST /_admin/game", "POST /_admin/check", "POST /_admin/unmatched", "POST /_admin/sendback"]);
 });
 
 test("loadGameSettings: the stored words, the defaults for a missing or odd word, and the defaults when the store fails", async () => {
@@ -910,4 +910,231 @@ test("the list shows a browser name only when it is words: a raw browser text, a
   const { handler } = make({ store });
   const s = await (await call(handler, "/api/admin/summary"))!.json();
   assert.deepEqual(s.logins.map((l: { browser: string }) => l.browser), ["Unknown browser", "Unknown browser", "Unknown browser", "Unknown browser", "Unknown browser", "Unknown browser", "Unknown browser", "Chrome on macOS", "Samsung Internet on Android"]);
+});
+
+// ---- "I sent it" (0.21.0): POST sendback, the marks, and "To send back" that counts only what did not go back ----
+
+/** A store with a late payment (0.2 XNO, $0.25), a paid round to send back (0.04 XNO, $0.05; its credit ended unused) and a plain sale. */
+function sendBackGame(over: Partial<Parameters<typeof createAdminHandler>[0]> = {}) {
+  const DAY = 86_400_000;
+  const made = make({ plays: [{ id: "extra-round", name: "Extra round", priceUsd: 0.05, use: "round" }], lookName: (id) => ({ "mint-cap": "Mint Cap" })[id], ...over });
+  made.store.orders.push(
+    { id: "late1", player: OTHER, lookId: "mint-cap", usd: "0.25", amountRaw: RAW_02, status: "paid_late", createdAt: NOW - 9000, expiresAt: NOW - 8000, paidAt: NOW - 7000, payer: OTHER, hash: "HL" },
+    { id: "play1", player: OTHER, lookId: "extra-round", kind: "play", usd: "0.05", amountRaw: RAW_04, status: "paid", createdAt: NOW - 40 * DAY, expiresAt: NOW - 40 * DAY + 900_000, paidAt: NOW - 40 * DAY + 1000, payer: OTHER, hash: "HP" },
+    { id: "sale1", player: OTHER, lookId: "mint-cap", usd: "0.25", amountRaw: RAW_04, status: "paid", createdAt: NOW - 500, expiresAt: NOW + 500, paidAt: NOW - 400, payer: OTHER, hash: "HS" },
+  );
+  made.store.credits.push({ orderId: "play1", player: OTHER, playId: "extra-round", grantedAt: NOW - 40 * DAY, expiresAt: NOW - 10 * DAY, usedAt: null });
+  return made;
+}
+const press = (h: AdminHandler, body: unknown, init: { kind?: string; origin?: string | null } = {}) => call(h, "/api/admin/sendback", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), ...init });
+const summaryOf = async (h: AdminHandler) => (await (await call(h, "/api/admin/summary"))!.json()) as import("../src/admin/index.js").AdminSummary;
+
+test("the summary of a game with payments to send back: each late payment (a list of its own, with the look's name) and each paid round carries sent, sentAt and sentBy; with no mark, To send back is all of them and Sent back is zero", async () => {
+  const { handler } = sendBackGame();
+  const s = await summaryOf(handler);
+  assert.equal(s.canSendBack, true);
+  assert.deepEqual(s.late, [{ orderId: "late1", why: "paid_late", lookId: "mint-cap", player: OTHER, payer: OTHER, xno: "0.2", usd: "0.25", paidAt: NOW - 7000, hash: "HL", name: "Mint Cap", sent: false, sentAt: null, sentBy: null }]);
+  assert.deepEqual(s.sendBack.map((x) => [x.orderId, x.name, x.why, x.sent, x.sentAt, x.sentBy]), [["play1", "Extra round", "not_used_in_time", false, null, null]]);
+  assert.deepEqual(s.totals.sendBack, { count: 2, xno: "0.24", usd: "0.30" });
+  assert.deepEqual(s.totals.sentBack, { count: 0, xno: "0", usd: "0.00" });
+  // The old fields stay as they were.
+  assert.deepEqual(s.totals.paidLate, { count: 1, xno: "0.2", usd: "0.25" });
+  assert.deepEqual(s.counts, { open: 0, paid: 2, expired: 0, paid_late: 1 });
+});
+
+test("I sent it: the owner marks a late payment sent; it leaves To send back and joins Sent back; a second press keeps the first time; Undo puts it back and is kept as the owner's", async () => {
+  const { handler, store } = sendBackGame();
+  const res = (await press(handler, { id: "late1", sent: true }))!;
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual([body.id, body.sent, body.sentAt, body.sentBy], ["late1", true, NOW, "owner"]);
+  assert.deepEqual(body.summary.totals.sendBack, { count: 1, xno: "0.04", usd: "0.05" });
+  assert.deepEqual(body.summary.totals.sentBack, { count: 1, xno: "0.2", usd: "0.25" });
+  assert.deepEqual([body.summary.late[0].sent, body.summary.late[0].sentAt, body.summary.late[0].sentBy], [true, NOW, "owner"]);
+  assert.deepEqual([...store.marks.values()], [{ id: "late1", sent: true, at: NOW, by: "owner" }]);
+  // The round too: nothing is left to send back.
+  const both = await (await press(handler, { id: "play1", sent: true }))!.json();
+  assert.deepEqual(both.summary.totals.sendBack, { count: 0, xno: "0", usd: "0.00" });
+  assert.deepEqual(both.summary.totals.sentBack, { count: 2, xno: "0.24", usd: "0.30" });
+  // A second press of the same state writes nothing and keeps the first mark.
+  const writes = store.writes;
+  assert.equal((await press(handler, { id: "late1", sent: true }))!.status, 200);
+  assert.equal(store.writes, writes);
+  // Undo.
+  const undo = await (await press(handler, { id: "late1", sent: false }))!.json();
+  assert.deepEqual([undo.id, undo.sent, undo.sentAt, undo.sentBy], ["late1", false, null, null]);
+  assert.deepEqual(undo.summary.totals.sendBack, { count: 1, xno: "0.2", usd: "0.25" });
+  assert.deepEqual(undo.summary.totals.sentBack, { count: 1, xno: "0.04", usd: "0.05" });
+  assert.deepEqual(store.marks.get("late1"), { id: "late1", sent: false, at: NOW, by: "owner" }, "the Undo is kept, so the chain leaves it alone");
+  // The old fields do not move with a mark.
+  const s = await summaryOf(handler);
+  assert.deepEqual([s.totals.paidLate, s.counts.paid_late], [{ count: 1, xno: "0.2", usd: "0.25" }, 1]);
+});
+
+test("I sent it: only the owner, from the game's own page; a bad body, an id that is no payment to send back and a big body are refused, and nothing is kept", async () => {
+  const { handler, store } = sendBackGame();
+  assert.equal((await press(handler, { id: "late1", sent: true }, { kind: "nobody" }))!.status, 401);
+  assert.equal((await press(handler, { id: "late1", sent: true }, { kind: "other_wallet" }))!.status, 403);
+  assert.equal((await press(handler, { id: "late1", sent: true }, { kind: "nanoterra_login" }))!.status, 403);
+  assert.equal((await press(handler, { id: "late1", sent: true }, { origin: "https://evil.example" }))!.status, 403);
+  assert.equal((await press(handler, { id: "late1", sent: true }, { origin: null }))!.status, 403);
+  assert.equal((await call(handler, "/api/admin/sendback"))!.status, 405);
+  const bad: [unknown, RegExp][] = [
+    ["not json", /Send JSON/],
+    [[], /"id": the id of a payment to send back/],
+    [{}, /"id" must be/],
+    [{ id: "late1" }, /"sent" must be true or false/],
+    [{ id: "late1", sent: "yes" }, /"sent" must be true or false/],
+    [{ id: 7, sent: true }, /"id" must be/],
+    [{ id: "late1/../x", sent: true }, /"id" must be/],
+    [{ id: "x".repeat(101), sent: true }, /"id" must be/],
+    [{ id: "late1", sent: true, by: "chain" }, /"by" is not part of a send-back press/],
+  ];
+  for (const [body, why] of bad) {
+    const res = (await press(handler, body))!;
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.match((await res.json()).error, why, JSON.stringify(body));
+  }
+  // A plain sale, and an id that is no order: 404, with words the owner can read.
+  for (const id of ["sale1", "no-such-payment"]) {
+    const res = (await press(handler, { id, sent: true }))!;
+    assert.equal(res.status, 404, id);
+    assert.equal((await res.json()).error, "No payment to send back has this id. Reload the page.");
+  }
+  assert.equal((await press(handler, JSON.stringify({ id: "late1", sent: true, pad: "x".repeat(600) })))!.status, 413);
+  assert.equal(store.marks.size, 0);
+  assert.equal(store.writes, 0);
+});
+
+test("I sent it is limited: ADMIN_LIMITS.sendBack presses a minute (a press's limit, so a whole list can be marked), then 429 and nothing more is kept", async () => {
+  assert.deepEqual(ADMIN_LIMITS.sendBack, { limit: 30, windowMs: 60_000 });
+  const { handler, store } = sendBackGame();
+  for (let i = 0; i < ADMIN_LIMITS.sendBack.limit; i++) assert.equal((await press(handler, { id: "late1", sent: i % 2 === 0 }))!.status, 200);
+  const before = JSON.stringify([...store.marks.values()]);
+  const res = (await press(handler, { id: "late1", sent: false }))!;
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error, "Too many presses. Wait a minute.");
+  assert.equal(JSON.stringify([...store.marks.values()]), before);
+});
+
+test("a store with no marks has no send-back route and no canSendBack; its payments read as not sent and To send back is the store's own total, as before", async () => {
+  const { store: memory } = sendBackGame();
+  const store: AdminStore = { readSettings: memory.readSettings, saveSettings: memory.saveSettings, summary: memory.summary };
+  const { handler } = make({ store, plays: [{ id: "extra-round", name: "Extra round", priceUsd: 0.05, use: "round" }] });
+  assert.equal(handler.routes.some((r) => r.path.endsWith("/sendback")), false);
+  assert.equal((await press(handler, { id: "late1", sent: true }))!.status, 404);
+  const s = await summaryOf(handler);
+  assert.equal(s.canSendBack, undefined);
+  assert.deepEqual([s.late.map((x) => [x.orderId, x.sent]), s.sendBack.map((x) => [x.orderId, x.sent])], [[["late1", false]], [["play1", false]]]);
+  assert.deepEqual(s.totals.sendBack, { count: 2, xno: "0.24", usd: "0.30" });
+  // A store that gives no `late` list: the late orders of its list.
+  const old: AdminStore = { ...store, summary: async (now, o) => ({ ...(await memory.summary(now, o)), late: undefined }) };
+  assert.deepEqual((await summaryOf(make({ store: old }).handler)).late.map((x) => x.orderId), ["late1"]);
+});
+
+test("a late payment older than the newest 500 orders is still listed, and can be marked", async () => {
+  const { handler, store } = sendBackGame();
+  for (let i = 0; i < 505; i++) store.orders.push({ id: `n${i}`, player: OTHER, lookId: "mint-cap", usd: "0.25", amountRaw: RAW_04, status: "paid", createdAt: NOW - 5000 + i, expiresAt: NOW, paidAt: NOW - 4000, payer: OTHER, hash: `HN${i}` });
+  const s = await summaryOf(handler);
+  assert.equal(s.orders.some((o) => o.id === "late1"), false, "the late order is past the list's cap");
+  assert.deepEqual(s.late.map((x) => x.orderId), ["late1"]);
+  assert.equal((await press(handler, { id: "late1", sent: true }))!.status, 200);
+});
+
+test("a fault in the store's marks gives the fixed 500 and no detail", async () => {
+  const { handler, store } = sendBackGame();
+  store.markSentBack = async () => {
+    throw new Error("SECRET_SQL_DETAIL");
+  };
+  const res = (await press(handler, { id: "late1", sent: true }))!;
+  assert.equal(res.status, 500);
+  assert.ok(!(await res.text()).includes("SECRET_SQL_DETAIL"));
+});
+
+test("the conformance suite walks the send-back route: a store with marks passes, and a handler that marks any id it is sent fails", async () => {
+  const { handler } = make();
+  const { handler: noOwner } = make({ owner: null });
+  assert.ok(handler.routes.some((r) => r.path === "/api/admin/sendback"));
+  for (const c of adminConformance(hostFor(handler, noOwner))) await c.run().catch((e: Error) => assert.fail(`${c.name}: ${e.message}`));
+  // A wiring that answers 200 for an unknown id (it would keep a mark for no payment) fails.
+  const loose: AdminHandler = {
+    ...handler,
+    async handle(req) {
+      if (new URL(req.url).pathname.endsWith("/sendback") && req.method === "POST" && /no-such-payment/.test(await req.clone().text())) return new Response('{"ok":true}', { status: 200, headers: { "Cache-Control": "no-store" } });
+      return handler.handle(req);
+    },
+  };
+  await assert.rejects(run(adminConformance(hostFor(loose, noOwner))), /no payment to send back: expected 404/);
+});
+
+// ---- the setup facts and the notes (0.21.0): the status's warnings as data ----
+
+test("the notes: each of the kit's own lines (the shop's real status) and the starter's lines get a code, a game's own line gets none, in the same order; the setup facts come from them", async () => {
+  const { createShop } = await import("../src/shop/worker.js");
+  const { LOOKS, d1Over, noSqlite, sqlite, testAddress } = await import("./shop-helpers.js");
+  if (noSqlite) return;
+  const { readFileSync } = await import("node:fs");
+  const STARTER = readFileSync(new URL("./fixtures/starter-0001_init.sql", import.meta.url), "utf8");
+  const owner = testAddress();
+  const shopOpts = { catalogue: LOOKS, player: async () => null };
+  const statusOf = (vars: Record<string, string | undefined>) => createShop({ DB: d1Over(sqlite(STARTER)), RECEIVE_ADDRESS: owner, TEST_MODE: "off", ...vars } as never, shopOpts as never).status();
+  const starterLines = [
+    '2 payments came late. Send each one back by hand from your wallet (see "Paid late").',
+    '1 paid round goes back to its payer. Send it back by hand from your wallet (see "To send back").',
+    'Friends list: add "nanoterraId" to game.config.json (your game\'s id on Nanoterra) after Nanoterra lists your game.',
+    "1 look that the Shelf counts as for sale is off sale: Mint Cap. Nobody can buy it (OFF_SALE in src/shared/looks.ts); a player who owns one keeps it.",
+  ];
+  const summaryWith = async (status: ReturnType<typeof statusOf>, extra: string[] = []) => {
+    const { handler } = make({ status: () => ({ address: status.address, testMode: status.testMode, turnstile: status.turnstile, nodes: status.nodes, warnings: [...status.warnings, ...extra] }) });
+    return summaryOf(handler);
+  };
+
+  // A new game: test mode, no bot check, no node key, and every line of the starter.
+  const fresh = await summaryWith(statusOf({ TEST_MODE: "on" }), starterLines);
+  assert.deepEqual(fresh.notes.map((n) => n.code ?? null), ["test_mode", "no_turnstile", "no_node_key", "paid_late", "rounds_back", "no_nanoterra_id", null]);
+  assert.deepEqual(fresh.notes.map((n) => n.text), fresh.warnings, "each note is its warning, word for word, in order");
+  assert.deepEqual(fresh.setup, { testMode: true, turnstile: false, nodeKey: false, nanoterraId: false });
+  assert.equal(fresh.warnings.length, 7, "warnings stay a list of strings");
+
+  // No address: its own code. Turnstile half set: the same code as off.
+  const noAddress = await summaryWith(statusOf({ RECEIVE_ADDRESS: undefined, TURNSTILE_SITE_KEY: "site-key-1", TURNSTILE_SECRET: "none" }));
+  assert.deepEqual(noAddress.notes.map((n) => n.code), ["no_address", "no_turnstile", "no_node_key"]);
+
+  // A game that is set up: no notes, every fact true. The game's own nodes and no key: no node-key line, so nodeKey is true.
+  const live = await summaryWith(statusOf({ NODE_API_KEY: "key-not-real", TURNSTILE_SITE_KEY: "a", TURNSTILE_SECRET: "b" }));
+  assert.deepEqual([live.notes, live.setup], [[], { testMode: false, turnstile: true, nodeKey: true, nanoterraId: true }]);
+  const own = await summaryWith(statusOf({ NANO_NODES: "https://node.game.example/rpc", TURNSTILE_SITE_KEY: "a", TURNSTILE_SECRET: "b" }));
+  assert.equal(own.setup.nodeKey, true);
+
+  // The singular and plural of the starter's counts, and lines that only look alike, which are the game's own.
+  const { notesOf } = await import("../src/admin/index.js");
+  assert.deepEqual(
+    notesOf([
+      '1 payment came late. Send it back by hand from your wallet (see "Paid late").',
+      '12 paid rounds go back to their payers. Send each one back by hand from your wallet (see "To send back").',
+      '1 payments came late. Send it back by hand from your wallet (see "Paid late"). And more.',
+      "Test mode is on (TEST_MODE).",
+      7,
+    ]).map((n) => n.code ?? null),
+    ["paid_late", "rounds_back", null, null],
+  );
+  assert.deepEqual(notesOf(undefined), []);
+});
+
+test("the setup facts: what the game's status states wins over what the lines say (turnstile, nodeKey, nanoterraId)", async () => {
+  const { handler } = make({
+    status: () => ({
+      address: OWNER,
+      testMode: false,
+      turnstile: true,
+      nodeKey: true,
+      nanoterraId: true,
+      warnings: ["Turnstile is OFF: set both TURNSTILE_SITE_KEY and the secret TURNSTILE_SECRET.", "No NODE_API_KEY: payments are checked on public Nano nodes only, which promise no uptime."],
+    }),
+  });
+  const s = await summaryOf(handler);
+  assert.deepEqual(s.setup, { testMode: false, turnstile: true, nodeKey: true, nanoterraId: true });
+  assert.deepEqual(s.notes.map((n) => n.code), ["no_turnstile", "no_node_key"], "the lines keep their codes");
+  // With no status hook: the default status (no warning), and facts that say nothing is missing but test mode off.
+  assert.deepEqual((await summaryOf(make().handler)).setup, { testMode: false, turnstile: true, nodeKey: true, nanoterraId: true });
 });

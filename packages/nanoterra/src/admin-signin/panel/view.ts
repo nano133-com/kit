@@ -1,17 +1,21 @@
-// The ADMIN's sign-in in the browser (/admin), with Berry Wallet or Nautilus (and NanChat only when the game turned it on). The game starter's
-// src/client/ui/signin.ts, moved into the package: first the wallets as tiles (Berry Wallet first); then, for the chosen one, one key that opens it (a
-// phone) or a QR code to scan with it (a computer). The page asks the game every 2 seconds until the wallet has signed. It makes the ADMIN login (its
-// own cookie, on the fixed route "/api/admin-signin"), so the game and /admin can have different people signed in at once.
+// The ADMIN's sign-in in the browser (/admin), with Berry Wallet or Nautilus (and NanChat only when the game turned it on), and the owner's linked passkey.
+// It draws into the admin's gate (mountAdmin's `signIn(into, done)`: the "Sign in" panel of ../../admin/panel/views/gate.ts) as the design's gate draws it
+// (nano133-notes/kit-admin-facelift/final/gate.html): the main key "Use my passkey" (it opens the device's prompt at once) with its "?", the divider "or a
+// wallet", the wallet tiles (Berry Wallet first), and the foot line. For the chosen wallet: one key that opens it (a phone) or a QR code to scan with it (a
+// computer), with one line and Back. The page asks the game every 2 seconds until the wallet has signed. It makes the ADMIN login (its own cookie, on the
+// fixed route "/api/admin-signin"), so the game and /admin can have different people signed in at once.
 //
-// Plain DOM, no framework, no package. The tiles show letters, not logos: no wallet's licence clearly allows its logo. Phone first: text 16 px, every
-// key and tile 48 px or more each way. It uses the player sheet's stylesheet ("@nano133/nanoterra/admin-signin/style.css" is the same file).
+// Plain DOM, no framework, no package. The tiles show letters, not logos: no wallet's licence clearly allows its logo. Every key is a Nanoterra block key
+// (`bk`, styled by the admin's sheet, "@nano133/nanoterra/admin/style.css", under .n133-admin): its strip is drawn by the admin's painter (../../admin/panel/
+// ui.ts installs it; this bundle carries no strip hash, so a view drawn outside mountAdmin has keys with no strip). The root has no .n133-signin: the
+// player's sign-in sheet (admin-signin/style.css) and a game's own .n133-signin rules do not reach the gate. The n133s-* classes stay as hooks.
 //
-// With `passkeys: true` (and the game's frozen `scheme` and `name`), a "Passkey" tile comes after the wallets: a passkey that the owner linked in Settings
-// ("Owner passkeys", ./passkeys.ts) opens /admin. A passkey that is not linked is refused by the server.
+// With `passkeys: true` (and the game's frozen `scheme` and `name`), "Use my passkey" comes first: a passkey that the owner linked in Settings ("Passkeys",
+// ./passkeys.ts) opens /admin. A passkey that is not linked is refused by the server, and the gate says so.
 
 import type { PasskeyScheme } from "@nano133/signin/passkey";
 import { ApiError, createApi } from "../../admin/panel/api.js";
-import { h, shortAddress } from "../../admin/panel/dom.js";
+import { h } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { checkScheme } from "../../player-signin/scheme-check.js";
 import { qrSvg } from "../../shop/panel/qr.js";
@@ -27,8 +31,8 @@ export type AdminSigninViewOptions = {
    */
   nanchat?: boolean;
   /**
-   * Offer the owner's linked passkeys (the server's `passkeys: true`): a "Passkey" tile after the wallets. Default false. Needs `scheme` and `name`. Only a
-   * passkey that the owner linked in Settings while signed in with the wallet opens /admin.
+   * Offer the owner's linked passkeys (the server's `passkeys: true`): the main key "Use my passkey" before the wallets. Default false. Needs `scheme` and
+   * `name`. Only a passkey that the owner linked in Settings while signed in with the wallet opens /admin.
    */
   passkeys?: boolean;
   /** The game's FROZEN passkey scheme: the same one the player sheet takes. Needed with `passkeys`. */
@@ -59,18 +63,32 @@ export type AdminSigninView = {
 
 type Start = { way: AdminWay; id: string; link: string; walletLink?: string; code?: string; expiresAt: number };
 
-/** The wallets, in every list's order: Berry Wallet first. */
-const WALLETS: { way: AdminWay; name: string; mark: string }[] = [
-  { way: "berry", name: "Berry Wallet", mark: "B" },
-  { way: "nautilus", name: "Nautilus", mark: "N" },
-  { way: "nanchat", name: "NanChat", mark: "NC" },
+/** The wallets, in every list's order: Berry Wallet first. `tag`: the face of its letter mark (the sun, the sky, green). */
+const WALLETS: { way: AdminWay; name: string; mark: string; tag: string }[] = [
+  { way: "berry", name: "Berry Wallet", mark: "B", tag: "sun" },
+  { way: "nautilus", name: "Nautilus", mark: "N", tag: "info" },
+  { way: "nanchat", name: "NanChat", mark: "NC", tag: "ok" },
 ];
 const nameOf = (way: AdminWay) => WALLETS.find((w) => w.way === way)!.name;
 
-/** The admin's words: the starter's. */
-export const ADMIN_SIGNIN_INTRO = "No password and no payment. This signs in to the ADMIN of this game: your wallet signs a short message that says so. If you did not start this yourself, do not sign.";
-/** What NanChat's sign-in says, when it is on: its text cannot say "admin". */
+/** The gate's foot line, under every step: what a wallet signs, and the warning. */
+export const ADMIN_SIGNIN_INTRO = "No password and no payment: your wallet signs a short message. Sign only what you started here.";
+/** What NanChat's sign-in says, when it is on (the "?" of its step): its text cannot say "admin". */
 export const ADMIN_NANCHAT_NOTE = "NanChat shows a plain sign-in to this game: its text cannot say ADMIN. Sign only a request that you started here, just now.";
+
+let tips = 0;
+/** The round "?" key and its note, the markup of the admin's tip (../../admin/panel/ui.ts, which this bundle cannot carry): the sheet shows the note while
+ *  the key says aria-expanded="true". A press opens or closes it; Escape closes it. Like ui.ts's, it is marked data-not-bk: a round key, not a block key. */
+function tip(about: string, words: string): Node[] {
+  const id = `n133-signin-tip-${++tips}`;
+  const set = (open: boolean): void => q.setAttribute("aria-expanded", String(open));
+  const q: HTMLButtonElement = h(
+    "button",
+    { type: "button", class: "adm-q", "aria-expanded": "false", "aria-controls": id, "aria-label": `About ${about}`, "data-not-bk": true, onclick: () => set(q.getAttribute("aria-expanded") != "true"), onkeydown: (e) => (e as KeyboardEvent).key == "Escape" && set(false) },
+    h("span", { "aria-hidden": "true" }, "?"),
+  );
+  return [q, h("p", { class: "adm-tip", id }, words)];
+}
 
 export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSigninView {
   const base = options.base ?? ADMIN_SIGNIN_BASE;
@@ -88,14 +106,22 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   /** The request that is waiting. Back keeps it: the person may have approved it already. */
   let current: Start | null = null;
 
-  const status = h("p", { class: "n133s-status", role: "status", "aria-live": "polite" });
+  // An empty status line and an empty person check take no room (the gate's sheet); the status line stays in the page, so a screen reader hears it.
+  const status = h("p", { class: "n133s-status", role: "status" });
   const check = h("div", { class: "n133s-check" });
   const area = h("div", { class: "n133s-area" });
-  const node = h("div", { class: "n133-signin n133s-view n133-admin-signin" }, h("p", { class: "n133s-lead" }, ADMIN_SIGNIN_INTRO), check, area, status);
+  const node = h("div", { class: "n133s-view n133-admin-signin" }, area, check, status, h("p", { class: "nt-note" }, ADMIN_SIGNIN_INTRO));
 
   const say = (text: string) => (status.textContent = text);
-  const key = (text: string, onclick: () => void, kind: "primary" | "plain" = "plain") => h("button", { class: `n133s-btn n133s-${kind}`, type: "button", onclick }, text);
+  /** A block key: the sun (one a screen), or a plain one. */
+  const key = (text: string, onclick: () => void, main?: boolean) => h("button", { class: main ? "bk bk--main" : "bk", type: "button", strip: text, onclick }, text);
   const focusFirst = () => (area.querySelector<HTMLElement>("h3, button:not([disabled])") ?? area).focus?.({ preventScroll: true });
+  const disable = () => area.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  /** Back to the first step, with the keyboard's focus on its first key. */
+  const back = () => {
+    showTiles();
+    focusFirst();
+  };
 
   function stopWaiting() {
     if (timer) clearTimeout(timer);
@@ -107,53 +133,59 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   function showTiles() {
     stopWaiting();
     const tiles = wallets.map((w) =>
-      h("button", { class: "n133s-tile", type: "button", "data-way": w.way, onclick: () => void choose(w.way) }, h("span", { class: "n133s-mark", "aria-hidden": "true" }, w.mark), h("span", { class: "n133s-name" }, w.name)),
+      h("button", { class: "bk bk--tile adm-wallet n133s-tile", type: "button", "data-way": w.way, strip: w.name, onclick: () => void choose(w.way) }, h("span", { class: `bk-tag nt-tag--${w.tag} adm-mark`, "aria-hidden": "true" }, w.mark), h("b", {}, w.name)),
     );
-    // The owner's linked passkey comes after the wallets: a wallet makes the first admin login, and only it links a passkey.
-    if (passkeysOn) tiles.push(h("button", { class: "n133s-tile", type: "button", "data-way": "passkey", onclick: () => showPasskey() }, h("span", { class: "n133s-mark", "aria-hidden": "true" }, icon("key", 24)), h("span", { class: "n133s-name" }, "Passkey")));
-    area.replaceChildren(h("p", { class: "n133s-or" }, passkeysOn ? "Choose your wallet or your passkey" : "Choose your wallet"), h("div", { class: "n133s-tiles", "data-count": String(tiles.length) }, ...tiles));
-  }
-
-  // ---- the owner's linked passkey ----
-
-  function showPasskey(words = "") {
-    stopWaiting();
-    current = null;
-    const back = h("button", { class: "n133s-back", type: "button", onclick: () => showTiles() }, icon("back", 18), h("span", {}, "Back"));
     area.replaceChildren(
-      back,
-      h("h3", { class: "n133s-step", tabindex: "-1" }, "Passkey"),
-      h("p", { class: "n133s-text" }, "Use a passkey that you linked to the game's address in Settings. Your device asks for Face ID, Touch ID or its PIN."),
-      h("div", { class: "n133s-keys" }, key("Use my passkey", () => void usePasskey(), "primary")),
-      h("p", { class: "n133s-fine" }, "No passkey yet? Sign in with your wallet, then add one in Settings, Owner passkeys."),
+      // The owner's linked passkey first, as the main key: a wallet makes the first admin login (and links a passkey in Settings), the passkey every one after.
+      ...(passkeysOn
+        ? [
+            h(
+              "div",
+              { class: "adm-passrow" },
+              h("button", { class: "bk bk--main adm-wide", type: "button", "data-way": "passkey", strip: "Use my passkey", onclick: () => void usePasskey() }, icon("key", 20), "Use my passkey"),
+              ...tip("passkeys", "Your device asks for Face ID, Touch ID or its PIN. No passkey yet? Sign in with a wallet, then add one in Settings."),
+            ),
+            h("p", { class: "adm-or n133s-or" }, "or a wallet"),
+          ]
+        : []),
+      h("div", { class: "adm-wallets n133s-tiles", "data-count": String(tiles.length) }, ...tiles),
     );
-    say(words);
-    focusFirst();
   }
+
+  /** "Signed in", for the moment before the admin draws. */
+  function signedIn(address: string) {
+    current = null;
+    area.replaceChildren(h("p", { class: "n133s-done" }, icon("check", 22), "Signed in"));
+    say("");
+    options.onSignedIn?.(address);
+  }
+
+  // ---- the owner's linked passkey: the device's prompt at once ----
 
   async function usePasskey() {
     stopWaiting();
-    for (const b of Array.from(area.querySelectorAll("button"))) b.disabled = true;
+    current = null;
+    disable();
     say("Waiting for your passkey…");
     prompt = new AbortController();
     try {
       const turnstile = options.personCheck ? await options.personCheck(check) : undefined;
       const r = await passkeyAdminSignIn({ scheme: options.scheme!, name: options.name!, rpId: options.rpId, base, fetch: options.fetch, turnstile, signal: prompt.signal });
-      if (stopped) return;
-      area.replaceChildren(h("p", { class: "n133s-done" }, icon("check", 22), h("span", {}, `Signed in with your passkey ${shortAddress(r.address)}`)));
-      say("");
-      options.onSignedIn?.(r.address);
+      if (!stopped) signedIn(r.address);
     } catch (e) {
       if (stopped) return;
-      showPasskey(e instanceof ApiError ? e.message : passkeyFaultText(e));
+      back();
+      say(e instanceof ApiError ? e.message : passkeyFaultText(e));
     }
   }
+
+  // ---- a wallet ----
 
   async function choose(way: AdminWay) {
     if (current?.way === way && Date.now() < current.expiresAt) return showWallet(current);
     stopWaiting();
     current = null;
-    for (const b of Array.from(area.querySelectorAll("button"))) b.disabled = true;
+    disable();
     say("Starting…");
     try {
       const turnstile = options.personCheck ? await options.personCheck(check) : undefined;
@@ -170,8 +202,17 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
 
   function showWallet(s: Start) {
     const name = nameOf(s.way);
-    const back = h("button", { class: "n133s-back", type: "button", onclick: () => showTiles() }, icon("back", 18), h("span", {}, "Back"));
-    area.replaceChildren(back, h("h3", { class: "n133s-step", tabindex: "-1" }, name), ...walletSteps(s, name));
+    area.replaceChildren(
+      // Back and the wallet's name on one line; NanChat's warning sits behind the "?" after its name.
+      h(
+        "div",
+        { class: "adm-sumline" },
+        h("button", { class: "bk bk--s", type: "button", strip: "Back", onclick: back }, icon("back", 18), "Back"),
+        h("h3", { class: "n133s-step", tabindex: "-1" }, name),
+        ...(s.way === "nanchat" ? tip("NanChat's sign-in", ADMIN_NANCHAT_NOTE) : []),
+      ),
+      ...walletSteps(s, name),
+    );
     say(`Waiting for ${name}…`);
     focusFirst();
   }
@@ -183,33 +224,31 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
       code.setAttribute("aria-label", `QR code to sign in with ${name}`);
       return h("div", { class: "n133s-qr" }, code);
     } catch {
-      return h("p", { class: "n133s-fine" }, `Open this page on your phone to sign in with ${name}, or `, h("a", { href: text }, `open ${name} on this computer`), ".");
+      return h("p", {}, `Open this page on your phone to sign in with ${name}, or `, h("a", { href: text }, `open ${name} on this computer`), ".");
     }
   }
 
-  /** What the person does with the wallet: on a phone, one key; on a computer, a QR code for the phone. */
+  /** What the person does with the wallet: on a phone, one key that opens it; on a computer, a QR code for the phone and one line. */
   function walletSteps(s: Start, name: string): Node[] {
-    const open = (text: string, href: string, newTab = false) => h("a", { class: "n133s-btn n133s-primary", href, target: newTab ? "_blank" : undefined, rel: newTab ? "noopener" : undefined }, text);
-    const only = h("p", { class: "n133s-fine" }, `Only approve a sign-in that you started yourself, on ${location.host}.`);
-    const comeBack = h("p", { class: "n133s-fine" }, `Approve the sign-in in ${s.way === "berry" ? "your wallet" : name}, then come back to this page.`);
+    // NanChat opens in a new tab: a browser gives a target="_blank" link no opener (rel="noopener" is the default since 2021; this bundle has no room).
+    const open = (href: string, newTab?: boolean, other?: boolean) => {
+      const text = other ? "Another wallet" : `Open ${name}`;
+      return h("a", { class: other ? "bk" : "bk bk--main", href, strip: text, target: newTab ? "_blank" : undefined }, text);
+    };
+    const comeBack = h("p", { class: "nt-note" }, `Approve the sign-in in ${s.way === "berry" ? "your wallet" : name}, then come back to this page.`);
+    const scan = (how: string) => h("p", {}, `Scan this with ${how}, then approve the sign-in${s.way === "nanchat" ? " in NanChat" : ""}.`);
     if (s.way === "nautilus") {
-      const code = h("p", { class: "n133s-text" }, "Check that Nautilus shows the code ", h("strong", { class: "n133s-signcode" }, s.code ?? ""), ".");
-      return touch() ? [code, open("Open Nautilus", s.link), comeBack] : [qrOf(s.link, name), h("p", { class: "n133s-text" }, "Scan this with Nautilus on your phone, then approve the sign-in."), code, only];
+      const code = h("p", {}, "Check that Nautilus shows the code ", h("strong", {}, s.code ?? ""), ".");
+      return touch() ? [code, h("div", { class: "nt-row" }, open(s.link)), comeBack] : [qrOf(s.link, name), scan("Nautilus on your phone"), code];
     }
-    if (s.way === "nanchat") {
-      const note = h("p", { class: "n133s-text n133s-fault" }, ADMIN_NANCHAT_NOTE);
-      const here = h("p", { class: "n133s-fine" }, "On this computer: ", h("a", { href: s.link, target: "_blank", rel: "noopener" }, "open NanChat"), ".");
-      return touch() ? [note, open("Open NanChat", s.link, true), comeBack, only] : [note, qrOf(s.link, name), h("p", { class: "n133s-text" }, "Scan this with your phone's camera, then approve the sign-in in NanChat."), only, here];
-    }
-    const other = h("a", { class: "n133s-btn n133s-plain", href: s.walletLink ?? s.link }, "Another wallet");
-    const here = h("p", { class: "n133s-fine" }, "On this computer: ", h("a", { href: s.walletLink ?? s.link }, "open a wallet"), ".");
-    return touch() ? [open("Open Berry Wallet", s.link), other, comeBack] : [qrOf(s.link, name), h("p", { class: "n133s-text" }, "Scan this with Berry Wallet on your phone, then approve the sign-in."), only, here];
+    if (s.way === "nanchat") return touch() ? [h("div", { class: "nt-row" }, open(s.link, true)), comeBack] : [qrOf(s.link, name), scan("your phone's camera")];
+    return touch() ? [h("div", { class: "nt-row" }, open(s.link), open(s.walletLink ?? s.link, false, true)), comeBack] : [qrOf(s.link, name), scan("Berry Wallet on your phone")];
   }
 
   /** The request ended without a sign-in: say why, and offer a new one. */
   function again(s: Start, words: string) {
     current = null;
-    area.replaceChildren(h("div", { class: "n133s-keys" }, key("Try again", () => void choose(s.way), "primary"), key("Choose another wallet", () => showTiles())));
+    area.replaceChildren(h("div", { class: "nt-row" }, key("Try again", () => void choose(s.way), true), key("Choose another wallet", back)));
     say(words);
   }
 
@@ -219,13 +258,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
     try {
       const r = await api.post<{ status: string; address?: string }>("/check", { id: s.id, way: s.way });
       if (stopped || current !== s) return;
-      if (r.status === "signedin" && r.address) {
-        current = null;
-        area.replaceChildren(h("p", { class: "n133s-done" }, icon("check", 22), h("span", {}, `Signed in as ${shortAddress(r.address)}`)));
-        say("");
-        options.onSignedIn?.(r.address);
-        return;
-      }
+      if (r.status === "signedin" && r.address) return signedIn(r.address);
       if (r.status === "elsewhere" || r.status === "used") return again(s, "This sign-in was used in another browser. Start again.");
       if (r.status === "not_owner") return again(s, "That wallet is not this game's address. Choose the wallet that holds it.");
       if (r.status === "expired") return again(s, "This sign-in expired.");
@@ -252,8 +285,8 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
 }
 
 /**
- * The admin's sign-in for `mountAdmin`'s `signIn(into, done)` hook: it draws the view into `into` and calls `done()` once the owner has signed in. A new
- * call (the gate shows again) stops the view that was drawn before.
+ * The admin's sign-in for `mountAdmin`'s `signIn(into, done)` hook: it draws the view into `into` (the gate's "Sign in" panel) and calls `done()` once the
+ * owner has signed in. A new call (the gate shows again) stops the view that was drawn before.
  *
  *   mountAdmin(el, { looks, signIn: adminSignIn(), signOut: adminSignOut() });
  */

@@ -1,0 +1,48 @@
+/* The block key's tokens, for a game's own page (the first part of keys.css; block-key.css follows it there).
+   block-key.css reads Nanoterra's cel tokens (--dlg-*), which a game's page does not have: without them a key has no face, no
+   foot and the page's own font. Put the class n133-keys on the element that holds the keys (or on <body>), and each key is
+   Nanoterra's key: <button type="button" class="bk bk--s">Play</button>. Each key needs its strip, --bk-strip, made from its
+   name; the kit's panels set it with style.setProperty (a strict CSP refuses a style attribute).
+   The values are Nanoterra's (app/components/dialog/cel-dialog.css :root, origin/main 551172f2). A game changes them through
+   the --n133-key-* inputs, on that element or on any element around it:
+     --n133-key-ink    the outline and the strip's cells        --n133-key-main   the main key and a picked key (the sun)
+     --n133-key-face   a key's face (paper)                     --n133-key-sky    a pressed key's strip, a switch's band
+     --n133-key-band   the band at a key's foot                 --n133-key-ring   the focus ring (the paper's blue; on a
+     --n133-key-words  the words on a key                                         dark ground give it the main colour)
+     --n133-key-hover  a key's face under a mouse               --n133-key-font   the key's words (Inter, then system-ui)
+   :where() gives the rule no weight, so a game's own rule on the same element wins whatever order the sheets load in.
+   The text scale is the page's own (--text-scale, 1 when unset); Nanoterra's is 1.1.
+   The admin panel does not use this part: its themes declare these tokens on its root (admin/style.css). */
+
+/* Inter, the key's face (a variable font: 800 is a true ExtraBold), from the kit's files, served from the game's own origin
+   (font-src 'self'): a game's build follows the url() and copies the file. Latin, and cyrillic-ext for the XNO sign. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../admin/fonts/inter-cyrillic-ext.woff2") format("woff2");
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../admin/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:where(.n133-keys) {
+  --dlg-edge: var(--n133-key-ink, #1b1c3d);
+  --dlg-stroke: 3px;
+  --dlg-stroke-s: 2.5px;
+  --dlg-paper: var(--n133-key-face, #fff6e4);
+  --dlg-paper-shade: var(--n133-key-band, #f3dfb8);
+  --dlg-paper-ink: var(--n133-key-words, #1b1c3d);
+  --dlg-key: var(--n133-key-hover, #fffdf6);
+  --dlg-accent: var(--n133-key-main, #ffd34d);
+  --dlg-sky: var(--n133-key-sky, #1e7fd0);
+  --dlg-focus: var(--n133-key-ring, #1565c0);
+  --dlg-font: var(--n133-key-font, Inter, system-ui, sans-serif);
+}

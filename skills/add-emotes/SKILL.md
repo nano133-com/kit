@@ -1,6 +1,6 @@
 ---
 name: add-emotes
-description: Add emotes to a Nanoterra game with @nano133/nanoterra/emotes - Nano Island's eleven emotes (Wave, Cheer, Clap, Dance, Bow, Shrug, Laugh, Point, Sit, Facepalm, Spin) on the kit's character, an emote wheel of eight that the player picks (tap or hold-and-slide, Edit, B and 1 to 8), the game's own animations on the same wheel, other players' emotes in a multiplayer game, and the admin's "Allow Nanoterra emotes" switch. Use when the user asks for emotes, an emote wheel, dances, waves or gestures in a game made with the Nanoterra kit or the game starter.
+description: Add emotes to a Nanoterra game with @nano133/nanoterra/emotes - Nano Island's eleven emotes (Wave, Cheer, Clap, Dance, Bow, Shrug, Laugh, Point, Sit, Facepalm, Spin) on the kit's character, an emote wheel of eight that the player picks (tap or hold-and-slide, Edit, B and 1 to 8), the game's own animations on the same wheel, other players' emotes in a multiplayer game, and the admin's "Nanoterra emotes" switch. Use when the user asks for emotes, an emote wheel, dances, waves or gestures in a game made with the Nanoterra kit or the game starter.
 ---
 
 # Add emotes

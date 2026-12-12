@@ -1,0 +1,159 @@
+/* ==========================================================================================================================
+   90-gate: the sign-in (views/gate.ts, admin-signin/panel/view.ts). The gate agent owns this file.
+   One paper panel with a hanging sign ("Sign in"), "Use my passkey" as the main key with its "?", "or a wallet", the wallet
+   tiles, the foot line, and the game's own looks standing on the panel's top edge. #n133-gate and the n133s-* hooks stay.
+   From the design work's final.css; the mock is gate.html. The steps no mock draws (a wallet's QR code or its key on a phone,
+   Try again, Signed in) and the no-answer line are drawn here in the same pieces.
+   The sign-in's root (.n133-admin-signin) has no .n133-signin: the player's sheet and a game's own .n133-signin rules stay off it.
+   ========================================================================================================================== */
+
+/* ---- The gate: the sign-in seen every day ------------------------------------------------------------------------------ */
+.n133-admin .adm-gate {
+  display: grid;
+  justify-items: center;
+  padding-top: 56px;
+}
+.n133-admin .adm-gate > .cd-panel {
+  position: relative;
+  width: min(100%, 500px);
+}
+.n133-admin .adm-gate .nt-panel-in {
+  gap: 16px;
+}
+/* The game's sign-in (options.signIn) draws in .gate-signin; the kit's adds its root and its step. Each is a grid with the
+   panel's own gap, so their parts stand as the mock's do, straight in the panel. Inside the admin only the kit's sign-in has
+   n133s-* classes. */
+.n133-admin .gate-signin,
+.n133-admin .n133-admin-signin,
+.n133-admin .n133s-area {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+/* An empty status line or person check takes no room. The status line stays in the page (not display: none), so a screen
+   reader hears its next words. */
+.n133-admin :is(.n133s-status, .n133s-check):empty {
+  position: absolute;
+}
+/* The sign-in's icons (the shared set, drawn at 1.8) at the admin's weight, 2.4. */
+.n133-admin .n133s-view .icon {
+  stroke-width: 2.4;
+}
+/* The shared set's key lies flat; the admin's (the mock's) stands on its ring, its blade up and right. The sign-in bundle has
+   no room for a second key, so the shared one turns. */
+.n133-admin .n133s-view .icon-key {
+  transform: rotate(-45deg);
+}
+.n133-admin .bk.adm-wide {
+  flex: 1 1 auto;
+}
+.n133-admin .adm-passrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 6px;
+}
+.n133-admin .adm-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-or::before,
+.n133-admin .adm-or::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  background: var(--adm-line);
+}
+.n133-admin .adm-wallets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+.n133-admin .bk.adm-wallet {
+  gap: 8px;
+  min-height: 92px;
+}
+.n133-admin .adm-wallet b {
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.15 var(--dlg-font);
+}
+.n133-admin .bk-tag.adm-mark {
+  justify-content: center;
+  min-width: 34px;
+  height: 30px;
+  font: 400 calc(14px * var(--text-scale, 1)) / 1 var(--dlg-display);
+}
+/* The game's own looks stand on the top edge of the sign-in panel: an in-world touch, no words. */
+.n133-admin .adm-crowd {
+  position: absolute;
+  right: 22px;
+  bottom: 100%;
+  display: flex;
+  gap: 2px;
+  margin-bottom: -6px;
+  pointer-events: none;
+}
+.n133-admin .adm-crowd .adm-pic {
+  width: 62px;
+  height: 66px;
+  border: 0;
+  background: none;
+}
+.n133-admin .adm-crowd .adm-pic svg {
+  width: 62px;
+  height: 66px;
+}
+
+/* ---- A wallet's step: Back and its name (NanChat's "?") on one line, a QR code or the key that opens it, one line ---------- */
+.n133-admin .n133s-area > .adm-sumline {
+  gap: 8px 12px;
+}
+.n133-admin .n133s-step {
+  font: 800 calc(17px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+/* The QR code on its white field (qrSvg draws it, quiet zone included), in an ink frame: 4 px a module, a whole number of pixels
+   (a reader can miss modules of 3 and 4 px in turn). Nautilus's link, the longest, is a code of 85 to 101 modules: 340 to 404 px. */
+.n133-admin .n133s-qr {
+  justify-self: center;
+  max-width: 100%;
+  padding: 6px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+}
+.n133-admin .n133s-qr svg {
+  display: block;
+  width: calc(var(--n133-qr-modules, 84) * 4px);
+  max-width: 100%;
+  height: auto;
+}
+.n133-admin .n133s-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---- No answer: one paper line under the header, with "Try again"; the data drawn before stays under it ----------------- */
+.n133-admin .adm-gate.adm-gate--line {
+  padding-top: 0;
+}
+.n133-admin .adm-gate--line > .cd-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: min(100%, 660px);
+  padding: 8px 10px calc(8px + var(--dlg-band)) 14px;
+}
+.n133-admin .adm-gate--line p {
+  flex: 1 1 240px;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-gate {
+    padding-top: 36px;
+  }
+}

@@ -1,8 +1,9 @@
 // The store contract (adapterConformance) run against the memory store, the D1 adapter (on SQLite, with the game starter's tables) and the Firestore adapter
-// (on an in-memory fake of the small interface it uses), plus what is specific to each: the ONLY writes are the two settings.
+// (on an in-memory fake of the small interface it uses), plus what is specific to each: the ONLY writes are the settings and the send-back marks (meta
+// rows "sentback:<order id>": the table every game has, so no migration).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SETTING_KEYS, createMemoryStore, xnoText, RAW_PER_XNO, type OrderRow } from "../src/admin/index.js";
+import { SETTING_KEYS, createMemoryStore, rawOfXno, xnoText, RAW_PER_XNO, type OrderRow } from "../src/admin/index.js";
 import { createD1Store, type D1Like, type D1StatementLike } from "../src/admin/adapters/d1.js";
 import { createFirestoreStore, type FirestoreLike } from "../src/admin/adapters/firestore.js";
 import { adminStoreConformance, type ConformanceCase, type StoreHarness } from "../src/admin/conformance.js";
@@ -206,6 +207,36 @@ else {
     assert.ok(sqls.some((q) => q.includes("SELECT status, expires_at < ? AS past, COUNT(*) AS n FROM orders GROUP BY status, past")));
     assert.ok(sqls.some((q) => q.includes("SELECT status, amount, usd FROM orders WHERE status IN ('paid', 'paid_late')")));
   });
+
+  test("D1 adapter: a send-back mark is one upsert of the meta row sentback:<order id> and nothing else; the marks are one SELECT of that range of keys; an odd row is not a mark", async () => {
+    const h = d1Harness();
+    h.log.length = 0;
+    await h.store.markSentBack!({ id: "a1", sent: true, at: 5.7, by: "owner" });
+    await h.store.markSentBack!({ id: "a1", sent: false, at: 6, by: "owner" });
+    await h.store.markSentBack!({ id: "b2", sent: true, at: 7, by: "chain" });
+    const writes = h.log.filter((l) => !/^\s*SELECT/i.test(l.sql));
+    assert.equal(writes.length, 3);
+    for (const w of writes) assert.match(w.sql, /^INSERT INTO meta \(key, value, at\) VALUES \(\?, \?, \?\) ON CONFLICT \(key\) DO UPDATE SET value = excluded.value, at = excluded.at$/);
+    assert.deepEqual(writes.map((w) => w.args), [["sentback:a1", "owner", 5], ["sentback:a1", "undone", 6], ["sentback:b2", "chain", 7]]);
+    // Rows that sit beside the marks in meta are not marks: another key, a key that only starts alike, an odd value.
+    h.db.exec("INSERT INTO meta (key, value, at) VALUES ('sentbackx', 'owner', 1), ('sentback:c3', 'maybe', 1), ('sentback:', 'owner', 1), ('sentback:d/4', 'owner', 1), ('rate', '{}', 1)");
+    h.log.length = 0;
+    assert.deepEqual(await h.store.sentMarks!(), [{ id: "a1", sent: false, at: 6, by: "owner" }, { id: "b2", sent: true, at: 7, by: "chain" }]);
+    assert.equal(h.log.length, 1);
+    assert.match(h.log[0].sql, /^SELECT key, value, at FROM meta WHERE key >= \? AND key < \?$/);
+    assert.deepEqual(h.log[0].args, ["sentback:", "sentback;"]);
+  });
+
+  test("D1 adapter: the marks work on the game starter's own tables (migrations/0001_init.sql), with no migration, and the late payments are listed from them", async () => {
+    const { readFileSync } = await import("node:fs");
+    const db = new DatabaseSync!(":memory:");
+    db.exec(readFileSync(new URL("./fixtures/starter-0001_init.sql", import.meta.url), "utf8"));
+    db.prepare("INSERT INTO orders (id, player, look_id, usd, rate, amount, status, created_at, expires_at, hold_until, hash, payer, paid_at) VALUES ('L1', 'p', 'mint-cap', '0.25', 1, ?, 'paid_late', 1, 2, 2, 'H', 'q', 3)").run((25n * 10n ** 28n).toString());
+    const store = createD1Store(d1Over(db));
+    await store.markSentBack!({ id: "L1", sent: true, at: 10, by: "owner" });
+    assert.deepEqual(await store.sentMarks!(), [{ id: "L1", sent: true, at: 10, by: "owner" }]);
+    assert.deepEqual((await store.summary(20)).late, [{ orderId: "L1", why: "paid_late", lookId: "mint-cap", player: "p", payer: "q", xno: "0.25", usd: "0.25", paidAt: 3, hash: "H" }]);
+  });
 }
 
 // ---- Firestore, on a fake ----
@@ -287,6 +318,21 @@ test("Firestore adapter: the three collections can be renamed, and nothing else"
   assert.equal(f.cols.has("meta"), false);
   f.col("o").set("x", { player: "p", lookId: "l", usd: "1", amount: "10", status: "paid", createdAt: 1, expiresAt: 2 });
   assert.equal((await store.summary(5)).counts.paid, 1);
+  // The marks of the payments sent back go to the renamed meta collection too.
+  await store.markSentBack!({ id: "x", sent: true, at: 3, by: "owner" });
+  assert.deepEqual(f.col("m").get("sentback:x"), { value: "owner", at: 3 });
+  assert.deepEqual(await store.sentMarks!(), [{ id: "x", sent: true, at: 3, by: "owner" }]);
+  assert.equal(f.cols.has("meta"), false);
+});
+
+test("Firestore adapter: a send-back mark is one write of the document meta/sentback:<order id> and nothing else; an odd document is not a mark", async () => {
+  const h = firestoreHarness();
+  await h.store.markSentBack!({ id: "a1", sent: true, at: 5, by: "chain" });
+  await h.store.markSentBack!({ id: "a1", sent: false, at: 6, by: "owner" });
+  assert.deepEqual(h.writes, [{ path: "meta/sentback:a1", data: { value: "chain", at: 5 } }, { path: "meta/sentback:a1", data: { value: "undone", at: 6 } }]);
+  await h.seed({ rate: { value: "{}", at: 1 } });
+  await h.store.saveSettings({ signin: "none" }, 7);
+  assert.deepEqual(await h.store.sentMarks!(), [{ id: "a1", sent: false, at: 6, by: "owner" }], "the settings and the rate are not marks");
 });
 
 test("a row with bad data (a raw amount that is not digits, a time that is not a number) does not break the summary", async () => {
@@ -306,6 +352,11 @@ test("xnoText writes a raw amount as XNO with every significant digit", () => {
   assert.equal(xnoText("0"), "0");
   assert.equal(xnoText((RAW_PER_XNO * 123n + 5n * 10n ** 28n).toString()), "123.05");
   assert.equal(xnoText("1"), "0.000000000000000000000000000001");
+});
+
+test("rawOfXno is the way back from xnoText, exactly, and null for any other text", () => {
+  for (const raw of ["0", "1", (2512n * 10n ** 26n).toString(), RAW_PER_XNO.toString(), (RAW_PER_XNO * 123n + 5n * 10n ** 28n).toString(), "340282366920938463463374607431768211455"]) assert.equal(rawOfXno(xnoText(raw)), raw, raw);
+  for (const bad of ["", "-1", "1e3", "0x10", "1.", ".5", "1.0000000000000000000000000000001", " 1", 1, null]) assert.equal(rawOfXno(bad), null, String(bad));
 });
 
 // ---- what the security read found ----

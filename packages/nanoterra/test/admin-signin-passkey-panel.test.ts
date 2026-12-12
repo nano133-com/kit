@@ -1,11 +1,14 @@
-// The owner's passkeys in the browser, in a fake DOM (happy-dom), inside the REAL admin panel (mountAdmin) against the REAL routes on the memory store, with
-// a stand-in device (its PRF answer is fixed, so the passkey's address is known): the Passkey tile after the wallets, "Owner passkeys" in Settings (Add only
-// with the wallet, the list, Remove), a linked passkey that opens the admin, and a removed one that does not.
+// The owner's passkey at the gate, in a fake DOM (happy-dom), inside the REAL admin panel (mountAdmin) against the REAL routes on the memory store, with a
+// stand-in device (its PRF answer is fixed, so the passkey's address is known): "Use my passkey" is the gate's main key, before "or a wallet" and the
+// wallets (gate.html), and it opens the device's prompt at once; a passkey that is not linked opens nothing and says so, a linked one opens the admin, and
+// the game with no passkeys shows no passkey key. The gate agent of 0.21.0 owns this file. The Passkeys card in Settings (Add, the list, Remove) is
+// test/admin-passkeys-card.test.ts (the Settings agent's).
 import assert from "node:assert/strict";
 import test, { before, beforeEach } from "node:test";
 import { Window } from "happy-dom";
 import type { Look } from "../src/looks/index.js";
 import type { PasskeyScheme } from "../src/player-signin/index.js";
+import { stripOf } from "../src/keys/strip.js";
 import { ORIGIN, OWNER, makeGame } from "./admin-signin-helpers.js";
 
 const LOOKS: Look[] = [{ id: "classic", name: "Classic", priceUsd: 0, change: { body: "#4aa8ff" } }];
@@ -100,110 +103,140 @@ function page(passkeys = true) {
   return { g, jar, calls, send, root };
 }
 
-test("the whole path in mountAdmin: the wallet signs in, adds a passkey in Settings; the passkey then opens the admin with no Add or Remove; the wallet removes it, and it opens nothing", async () => {
+
+const strip = (el: Element) => (el as HTMLElement).style.getPropertyValue("--bk-strip");
+const TIP = "Your device asks for Face ID, Touch ID or its PIN. No passkey yet? Sign in with a wallet, then add one in Settings.";
+
+test("the gate in mountAdmin: \"Use my passkey\" is the one sun, with its \"?\", then \"or a wallet\" and the wallets; a passkey that is not linked opens nothing; a linked one opens the admin", async () => {
   const p = page();
-  const card = panel.ownerPasskeys({ scheme: SCHEME, name: "Game Test", fetch: p.send });
   const mounted = adminPanel.mountAdmin(p.root, {
     looks: LOOKS,
     fetch: p.send,
     signIn: panel.adminSignIn({ fetch: p.send, touch: true, passkeys: true, scheme: SCHEME, name: "Game Test" }),
     signOut: panel.adminSignOut({ fetch: p.send }),
-    cards: [card],
   });
   await mounted.ready;
   await settle();
-  // The gate: the wallets first (Berry Wallet first), then the passkey.
-  const tiles = Array.from(p.root.querySelectorAll(".n133s-tile"));
-  assert.deepEqual(tiles.map((t) => t.getAttribute("data-way")), ["berry", "nautilus", "passkey"]);
-  assert.equal(p.root.querySelector(".n133s-tiles")!.getAttribute("data-count"), "3");
-  assert.equal(text(p.root.querySelector(".n133s-or")), "Choose your wallet or your passkey");
-  (tiles[0] as HTMLElement).click();
-  await settle();
-  assert.equal((p.root.querySelector("#n133-data") as HTMLElement).hidden, false, "the wallet opened the admin");
+  // gate.html: the passkey row, the divider, the wallets.
+  const area = p.root.querySelector("#n133-gate .n133-admin-signin .n133s-area")!;
+  assert.deepEqual([...area.children].map((c) => `${c.tagName.toLowerCase()}.${c.className}`), ["div.adm-passrow", "p.adm-or n133s-or", "div.adm-wallets n133s-tiles"]);
+  const row = area.querySelector(".adm-passrow")!;
+  const key = row.firstElementChild as HTMLButtonElement;
+  assert.equal(key.className, "bk bk--main adm-wide");
+  assert.equal(key.getAttribute("type"), "button");
+  assert.equal(key.getAttribute("data-way"), "passkey");
+  assert.equal(text(key), "Use my passkey");
+  assert.ok(key.querySelector("svg.icon-key"));
+  assert.equal(strip(key), stripOf("Use my passkey"));
+  assert.equal(p.root.querySelectorAll("#n133-gate .bk--main").length, 1, "one sun on the screen");
+  // Every key of the gate is a block key with its strip; the "?" alone is a round key, marked so.
+  const keys = [...p.root.querySelectorAll<HTMLElement>("#n133-gate button, #n133-gate a")];
+  assert.equal(keys.length, 4, "the passkey, its \"?\", two wallets");
+  for (const b of keys.filter((k) => !k.hasAttribute("data-not-bk"))) assert.ok(b.classList.contains("bk") && strip(b), text(b));
+  // Its "?": the round tip key, then its note ("Add one in Settings" is said there, not on the screen).
+  const ask = key.nextElementSibling as HTMLButtonElement;
+  const note = ask.nextElementSibling!;
+  assert.equal(ask.className, "adm-q");
+  assert.ok(ask.hasAttribute("data-not-bk"), "a round key, not a block key: marked as ui.ts's tip and the mock's are");
+  assert.equal(ask.getAttribute("aria-label"), "About passkeys");
+  assert.equal(ask.getAttribute("aria-controls"), note.id);
+  assert.equal(text(ask), "?");
+  assert.equal(ask.querySelector("span")!.getAttribute("aria-hidden"), "true");
+  assert.equal(note.className, "adm-tip");
+  assert.equal(text(note), TIP);
+  assert.equal(ask.getAttribute("aria-expanded"), "false");
+  ask.click();
+  assert.equal(ask.getAttribute("aria-expanded"), "true");
+  ask.click();
+  assert.equal(ask.getAttribute("aria-expanded"), "false");
+  assert.equal(text(area.querySelector(".adm-or")), "or a wallet");
+  assert.deepEqual(Array.from(area.querySelectorAll(".n133s-tile")).map((t) => t.getAttribute("data-way")), ["berry", "nautilus"], "the wallets: the passkey is not a tile");
+  assert.equal(area.querySelector(".n133s-tiles")!.getAttribute("data-count"), "2");
 
-  // Settings: the card, after the Sign-ins card, with nothing linked yet.
-  assert.equal(card.el.hidden, false);
-  assert.ok(card.el.compareDocumentPosition(p.root.querySelector(".signins")!) & 2, "the card comes after the Sign-ins card");
-  assert.equal(text(card.el.querySelector("h2")), "Owner passkeys");
-  assert.ok(text(card.el).includes("It cannot move money: your money stays in your wallet."));
-  assert.ok(text(card.el).includes("No passkey is linked yet."));
-  click(byText(card.el, "Add a passkey"));
-  assert.ok(byText(card.el, "Use a passkey I have") && byText(card.el, "Cancel"));
-  click(byText(card.el, "Make a new passkey"));
+  // A passkey with no link: one press opens the device's prompt at once (no middle step); the gate says what to do, and opens nothing.
+  key.click();
   await settle();
-  assert.equal(device.created.length, 1);
-  assert.match(device.created[0], /^Game Test admin · /);
-  assert.equal(text(card.el.querySelector(".passkey-status")), "Passkey added. It opens this admin page from now on.");
-  assert.equal(card.el.querySelectorAll(".passkey-row").length, 1);
-  assert.ok(text(card.el.querySelector(".passkey-row")).includes(passkeyAddress.slice(0, 10)));
-  assert.deepEqual((await p.g.adminStore.passkeys!(OWNER.address)).map((x) => x.address), [passkeyAddress], "the server holds the link");
-
-  // Sign out; the passkey signs in.
-  click(Array.from(p.root.querySelectorAll("button")).find((b) => text(b).trim() === "Sign out"));
-  await settle();
-  click(p.root.querySelector('[data-way="passkey"]') ?? undefined);
-  await settle();
-  assert.equal(text(p.root.querySelector(".n133s-step")), "Passkey");
-  click(byText(p.root, "Use my passkey"));
-  await settle();
-  assert.equal((p.root.querySelector("#n133-data") as HTMLElement).hidden, false, "the linked passkey opened the admin");
-  assert.ok(p.calls.includes("/api/admin-signin/passkey"));
-  assert.ok(text(card.el).includes("This passkey"));
-  assert.equal(byText(card.el, "Add a passkey"), undefined, "a passkey's session adds nothing");
-  assert.equal(byText(card.el, "Remove"), undefined, "nor removes");
-  assert.ok(text(card.el).includes("Sign in with your wallet to add or remove a passkey."));
-
-  // The wallet again: Remove, in two presses.
-  click(Array.from(p.root.querySelectorAll("button")).find((b) => text(b).trim() === "Sign out"));
-  await settle();
-  click(p.root.querySelector('[data-way="berry"]') ?? undefined);
-  await settle();
-  click(byText(card.el, "Remove"));
-  assert.ok(text(card.el).includes("Remove this passkey?"));
-  click(byText(card.el, "Yes, remove"));
-  await settle();
-  assert.equal(text(card.el.querySelector(".passkey-status")), "Passkey removed.");
-  assert.ok(text(card.el).includes("No passkey is linked yet."));
-
-  // The removed passkey opens nothing.
-  click(Array.from(p.root.querySelectorAll("button")).find((b) => text(b).trim() === "Sign out"));
-  await settle();
-  click(p.root.querySelector('[data-way="passkey"]') ?? undefined);
-  await settle();
-  click(byText(p.root, "Use my passkey"));
-  await settle();
+  assert.equal(device.gets, 1, "the device's prompt, at once");
   assert.equal(text(p.root.querySelector(".n133s-status")), "This passkey is not linked to the game's address. Sign in with your wallet, then add this passkey in Settings.");
   assert.equal((p.root.querySelector("#n133-data") as HTMLElement).hidden, true);
   assert.equal(p.jar.has("admin"), false);
+  const again = p.root.querySelector('[data-way="passkey"]') as HTMLButtonElement;
+  assert.equal(again.disabled, false, "the keys work again");
+  assert.equal(document.activeElement, again, "the focus is back on the passkey key");
+
+  // The owner links it through the routes (Settings' card does this on screen: admin-passkeys-card.test.ts): the wallet's session and the passkey's
+  // own signature. Then the passkey opens the admin.
+  const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } };
+  const start = await (await p.send("/api/admin-signin/start", { ...JSON_POST, body: JSON.stringify({ way: "berry" }) })).json();
+  await p.send("/api/admin-signin/check", { ...JSON_POST, body: JSON.stringify({ id: start.id, way: "berry" }) });
+  const { schemeVector } = await import("../src/player-signin/index.js");
+  const { signinBody } = await import("@nano133/signin/purse");
+  const { adminLinkDomain } = await import("../src/admin-signin/types.js");
+  const linked = await p.send("/api/admin-signin/passkey/link", { ...JSON_POST, body: JSON.stringify(signinBody(adminLinkDomain(location.host), (await schemeVector(SCHEME, prfHex)).seed)) });
+  assert.equal(linked.status, 200);
+  assert.deepEqual((await p.g.adminStore.passkeys!(OWNER.address)).map((x) => x.address), [passkeyAddress]);
+  await panel.adminSignOut({ fetch: p.send })();
+  await mounted.reload();
+  await settle();
+  click(p.root.querySelector('[data-way="passkey"]') ?? undefined);
+  await settle();
+  assert.equal((p.root.querySelector("#n133-data") as HTMLElement).hidden, false, "the linked passkey opened the admin");
+  assert.ok(p.calls.includes("/api/admin-signin/passkey"));
   mounted.destroy();
 });
 
-test("passkeys off on the game: no Passkey tile, and the Owner passkeys card does not show", async () => {
+test("passkeys off on the game: no passkey key and no \"or a wallet\"; a wallet opens the admin (the card's own test is admin-passkeys-card.test.ts)", async () => {
   const p = page(false);
-  const card = panel.ownerPasskeys({ scheme: SCHEME, name: "Game Test", fetch: p.send });
-  const mounted = adminPanel.mountAdmin(p.root, { looks: LOOKS, fetch: p.send, signIn: panel.adminSignIn({ fetch: p.send, touch: true }), signOut: panel.adminSignOut({ fetch: p.send }), cards: [card] });
+  const mounted = adminPanel.mountAdmin(p.root, { looks: LOOKS, fetch: p.send, signIn: panel.adminSignIn({ fetch: p.send, touch: true }), signOut: panel.adminSignOut({ fetch: p.send }) });
   await mounted.ready;
   await settle();
+  assert.equal(p.root.querySelector('[data-way="passkey"]'), null);
+  assert.equal(p.root.querySelector(".adm-or"), null);
+  assert.equal(p.root.querySelector(".adm-q"), null);
   assert.deepEqual(Array.from(p.root.querySelectorAll(".n133s-tile")).map((t) => t.getAttribute("data-way")), ["berry", "nautilus"]);
   click(p.root.querySelector('[data-way="berry"]') ?? undefined);
   await settle();
   assert.equal((p.root.querySelector("#n133-data") as HTMLElement).hidden, false);
-  assert.equal(card.el.hidden, true);
   mounted.destroy();
 });
 
-test("a passkey prompt the owner closes says so in plain words; the view needs the scheme and the name", async () => {
+test("while the device asks, the keys wait and the gate says so; a prompt the owner closes says so in plain words; the view needs the scheme and the name", async () => {
   const p = page();
-  Object.defineProperty(globalThis.navigator, "credentials", { configurable: true, value: { get: async () => Promise.reject(Object.assign(new Error("closed"), { name: "NotAllowedError" })) } });
+  let refuse: (e: Error) => void = () => undefined;
+  Object.defineProperty(globalThis.navigator, "credentials", { configurable: true, value: { get: () => new Promise((_, no) => (refuse = no)) } });
   const v = panel.adminSigninView({ fetch: p.send, touch: true, passkeys: true, scheme: SCHEME, name: "Game Test" });
   p.root.append(v.node);
   click(v.node.querySelector('[data-way="passkey"]') ?? undefined);
-  click(byText(v.node, "Use my passkey"));
+  await settle();
+  assert.equal(text(v.node.querySelector(".n133s-status")), "Waiting for your passkey…");
+  assert.ok([...v.node.querySelectorAll<HTMLButtonElement>(".n133s-area button")].every((b) => b.disabled), "no second press while the device asks");
+  refuse(Object.assign(new Error("closed"), { name: "NotAllowedError" }));
   await settle();
   assert.equal(text(v.node.querySelector(".n133s-status")), "The passkey was closed. Try again.");
+  assert.equal((v.node.querySelector('[data-way="passkey"]') as HTMLButtonElement).disabled, false);
   assert.equal(p.jar.has("admin"), false);
   v.stop();
   assert.throws(() => panel.adminSigninView({ passkeys: true, name: "Game Test" }));
   assert.throws(() => panel.adminSigninView({ passkeys: true, scheme: SCHEME }));
   assert.throws(() => panel.ownerPasskeys({ scheme: { ...SCHEME, versionByte: 0 }, name: "x" }));
+});
+
+test("a linked passkey outside mountAdmin: \"Signed in\" for a moment, and the hook hears the passkey's address", async () => {
+  const p = page();
+  const heard: string[] = [];
+  const v = panel.adminSigninView({ fetch: p.send, touch: true, passkeys: true, scheme: SCHEME, name: "Game Test", onSignedIn: (a) => heard.push(a) });
+  p.root.append(v.node);
+  // Link the device's passkey through the routes first.
+  const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } };
+  const start = await (await p.send("/api/admin-signin/start", { ...JSON_POST, body: JSON.stringify({ way: "berry" }) })).json();
+  await p.send("/api/admin-signin/check", { ...JSON_POST, body: JSON.stringify({ id: start.id, way: "berry" }) });
+  const { schemeVector } = await import("../src/player-signin/index.js");
+  const { signinBody } = await import("@nano133/signin/purse");
+  const { adminLinkDomain } = await import("../src/admin-signin/types.js");
+  await p.send("/api/admin-signin/passkey/link", { ...JSON_POST, body: JSON.stringify(signinBody(adminLinkDomain(location.host), (await schemeVector(SCHEME, prfHex)).seed)) });
+  click(v.node.querySelector('[data-way="passkey"]') ?? undefined);
+  await settle();
+  assert.equal(heard.length, 1);
+  assert.equal(text(v.node.querySelector(".n133s-done")), "Signed in");
+  v.stop();
 });

@@ -1,6 +1,6 @@
 {
   "name": "@nano133/nanoterra",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "description": "Nanoterra for a creator's game, in one package: the player's sign-in ticket, the player's character (a toon body on the island's skeleton), the looks ladder, the admin and its wallet sign-in, the friends list, an options menu, emotes, the player's sign-in (a passkey or a wallet app), a shop that sells looks for Nano with no key on the server, and Nanoterra connect (a player signed in at nanoterra.party arrives signed in, for a Worker or Node).",
   "type": "module",
   "main": "dist/index.js",
@@ -19,6 +19,7 @@
     "./admin/firestore": { "types": "./dist/admin/adapters/firestore.d.ts", "import": "./dist/admin/adapters/firestore.js" },
     "./admin/panel": { "types": "./dist/admin/panel/index.d.ts", "import": "./dist/admin/panel/index.js" },
     "./admin/style.css": "./src/admin/panel/style.css",
+    "./keys.css": "./src/keys/keys.css",
     "./admin-signin": { "types": "./dist/admin-signin/index.d.ts", "import": "./dist/admin-signin/index.js" },
     "./admin-signin/conformance": { "types": "./dist/admin-signin/conformance.d.ts", "import": "./dist/admin-signin/conformance.js" },
     "./admin-signin/d1": { "types": "./dist/admin-signin/adapters/d1.d.ts", "import": "./dist/admin-signin/adapters/d1.js" },

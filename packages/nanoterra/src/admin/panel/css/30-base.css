@@ -1,0 +1,538 @@
+/* ==========================================================================================================================
+   30-base: the frame and the pieces every tab uses, ported from the design work's final.css (the mocks in final/*.html).
+   The page and its frame, type, the page title, panels with a hanging sign, the "?" tips, lists of rows, folds, filter keys
+   and the sort (decision D5), a look's picture, find, copy boxes and amounts, the confirm step, the select's chevron.
+   Rules kept in every partial:
+   - Every rule is under .n133-admin: nothing here reaches the game's page around the panel.
+   - A block key (.bk) gets layout only: size, padding, gap, font size, grid place. Never border, border-radius, background
+     or box-shadow on a .bk. A clickable that is not a block key on purpose (a "?" tip, a colour swatch, a fold's summary)
+     is drawn here or in its tab's partial, and is still 44 px or more.
+   - Every colour, font, radius and drop comes from a variable of 10-nanoterra or of the theme (20-themes). No raw colour.
+   - The colours of a LOOK (its body and hat) are the game's data, not the theme: the panel sets them on the picture as
+     --look-body, --look-hat and --look-swatch with style.setProperty (style-src 'self' refuses a style attribute).
+   - Text sizes are calc(Npx * var(--text-scale, 1)); nothing under 11 px x scale (12.1 px).
+   ========================================================================================================================== */
+
+/* ---- The page: the panel's root is the page (mountAdmin marks it .n133-admin) ------------------------------------------
+   The root is a container: the layout follows the PANEL's width, not the window's, so a game that gives the panel 900 px of a
+   wide window gets the layout of 900 px. A container query measures the root's inside, its width less its two 16 px gutters,
+   while a mock's breakpoint measured the window, which was its root. So each breakpoint here is the mock's less 32 px: 599
+   is 567, 899 is 867, 1099 is 1067 (min-width 600 is 568, 900 is 868), and a root of 1120 px (the starter's admin page) lays
+   out as the mocks do at 1120 px. The look tiles' step is the one change (see 50-looks). Nothing inside may be position:
+   fixed. The panel keeps the light scheme: its fields and pop-up lists stand on paper in every theme. */
+.n133-admin {
+  container: n133 / inline-size;
+  box-sizing: border-box;
+  min-height: 100vh;
+  /* A page with viewport-fit=cover (every game's admin page) keeps the panel out of a phone's notch and home bar. */
+  padding: max(18px, env(safe-area-inset-top)) max(var(--adm-gutter), env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom))
+    max(var(--adm-gutter), env(safe-area-inset-left));
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+.n133-admin *,
+.n133-admin *::before,
+.n133-admin *::after {
+  box-sizing: border-box;
+}
+.n133-admin :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+}
+/* A sign that is a heading stands inside its panel's top edge (the panels have no top padding): it does not hang. In the design
+   work's sheet the reset above did this, as it came after Nanoterra's .cd-sign--hang with the same weight; scoped under the root,
+   Nanoterra's rule weighs more, so this rule says it again. A sign that is not a heading (the theme editor's preview) still hangs. */
+.n133-admin :is(h1, h2, h3, h4).cd-sign--hang {
+  margin-top: 0;
+}
+/* A part the panel hides (a tab that is not open, a closed confirm) stays hidden, whatever display a rule gives it: the rules
+   below give many parts a display of their own, and that beats the browser's own rule for [hidden] (the 0.20.1 lesson). */
+.n133-admin [hidden] {
+  display: none !important;
+}
+.n133-admin .adm-frame {
+  display: grid;
+  gap: 22px;
+  max-width: var(--frame-wide);
+  margin: 0 auto;
+}
+/* The frame that holds the tabs and the panels (#n133-data) is a grid item of the outer frame: with auto side margins it would
+   shrink to its tab's content and move to the middle, so the tab row's width would change from tab to tab. */
+.n133-admin .adm-frame > .adm-frame {
+  margin: 0;
+}
+.n133-admin .adm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.n133-admin code {
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.4 var(--adm-mono);
+  overflow-wrap: anywhere;
+}
+.n133-admin svg {
+  flex: none;
+}
+.n133-admin .adm-show-s {
+  display: none;
+}
+/* A static picture of a key with the keyboard's focus (the drawn moment of a confirm step). */
+.n133-admin .adm-focus {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+/* A list of short facts on one line: the dot between them is drawn, not written. */
+.n133-admin .adm-and > * + *::before {
+  content: "\00b7" / "";
+  margin: 0 7px;
+  font-weight: 800;
+}
+/* A select: the cel field with an inline ink chevron (the kit's data: arrow is not allowed under img-src 'self'). */
+.n133-admin .adm-select {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+}
+.n133-admin .adm-select > select.nt-field {
+  padding-right: 40px;
+  background-image: none;
+}
+.n133-admin .adm-select > svg {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--dlg-paper-ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* ---- The page title: the one main fact, white Bungee on the ground (home.css .hm-title) -------------------------------- */
+.n133-admin .adm-hero {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 4px;
+}
+.n133-admin .adm-hero .hm-title {
+  max-width: none;
+  color: var(--adm-title);
+}
+.n133-admin .adm-hero .hm-lead {
+  margin: 0;
+  font-weight: 600;
+}
+/* ---- Panels: paper (and the board) with the title on a hanging sign ---------------------------------------------------- */
+.n133-admin .adm-panel {
+  min-width: 0;
+  margin-top: 22px;
+}
+.n133-admin .adm-panel > .nt-panel-in {
+  padding-top: 0;
+}
+.n133-admin .adm-panel .cd-sign--hang {
+  justify-self: start;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+.n133-admin .adm-muted,
+.n133-admin .cd-panel .adm-muted {
+  color: var(--dlg-paper-muted);
+}
+.n133-admin .cd-panel--board .adm-muted {
+  color: var(--dlg-board-muted);
+}
+/* A line under the sign: the panel's one fact, with its "?" at the end. */
+.n133-admin .adm-sumline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.n133-admin .adm-sumline > p:first-child {
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-sumline b {
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* ---- The "?" tip: a round key (not a block key, on purpose), and its words under the row when it is open ----------------- */
+.n133-admin .adm-q {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  color: var(--dlg-paper-ink);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.n133-admin .adm-q > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  background: var(--dlg-paper);
+  box-shadow: 0 2px 0 var(--dlg-edge);
+  color: var(--dlg-paper-ink);
+  font: 800 calc(13px * var(--text-scale, 1)) / 1 var(--dlg-font);
+}
+.n133-admin .adm-q[aria-expanded="true"] > span {
+  background: var(--dlg-accent);
+}
+.n133-admin .adm-q:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+@media (hover: hover) {
+  .n133-admin .adm-q:hover > span {
+    background: var(--dlg-key);
+  }
+  .n133-admin .adm-q[aria-expanded="true"]:hover > span {
+    background: var(--dlg-accent);
+  }
+}
+.n133-admin .adm-tip {
+  display: none;
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  max-width: 62ch;
+  padding: 10px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+  background: var(--dlg-key);
+  box-shadow: 0 3px 0 var(--dlg-edge);
+  color: var(--dlg-paper-ink);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-q[aria-expanded="true"] ~ .adm-tip,
+.n133-admin .adm-q:focus-visible ~ .adm-tip {
+  display: block;
+}
+/* ---- Lists of rows (island-card.css: 56 px rows, 2 px lines at 14% ink) ------------------------------------------------- */
+.n133-admin .adm-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n133-admin .adm-list > li + li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .cd-panel--board .adm-list > li + li {
+  border-top-color: var(--adm-line-board);
+}
+.n133-admin .adm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+}
+.n133-admin .adm-row-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-row-main > b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-row-main > b.nt-mono {
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--adm-mono);
+}
+.n133-admin .adm-row-main > small,
+.n133-admin .adm-row-end > small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .cd-panel--board .adm-row-main > small {
+  color: var(--dlg-board-muted);
+}
+.n133-admin .adm-row-end {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+.n133-admin .adm-row-end > b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-row .bk-tag,
+.n133-admin .adm-cell .bk-tag {
+  padding: 3px 7px;
+}
+/* A look's or a round's small picture at the start of a row (Best sellers). */
+.n133-admin .adm-row > .adm-pic {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-m);
+}
+.n133-admin .adm-row > .adm-pic svg {
+  width: 38px;
+  height: 38px;
+}
+/* ---- Folds: a chevron that turns, a summary with a ring --------------------------------------------------------------- */
+.n133-admin .adm-chev {
+  color: currentColor;
+  transition: transform 0.15s;
+}
+.n133-admin details[open] > summary .adm-chev {
+  transform: rotate(180deg);
+}
+.n133-admin :where(details) > summary:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .n133-admin .adm-chev {
+    transition: none;
+  }
+}
+/* ---- Filter keys and the sort: the line over a list ---------------------------------------------------------------------
+   Filter keys: bk bk--s with aria-pressed and the count in the words ("All 12", "Paid 31"). */
+.n133-admin .adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.n133-admin .adm-filters .bk {
+  padding: 0 12px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.n133-admin .adm-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-sort .nt-field {
+  width: auto;
+  min-width: 168px;
+}
+/* The sort (decision D5): one shared control for every list that sorts (Best sellers, Sales, Send back, Players, Looks,
+   Sign-ins). "Sort", the select of what to sort by (.adm-select), then the direction: a block key with an arrow icon and
+   aria-pressed. The arrow points up (ascending, the key not pressed) and turns down when the key is pressed (descending);
+   the aria-label says the direction ("Sort ascending", "Sort descending"). The holder is not a <label>: a key in a label
+   would press with it. The select carries its own aria-label ("Sort the looks"). */
+/* Pressed, the direction key keeps the plain face: one sun per screen (README section 1), and the turned arrow says the
+   direction. It sets the key's variables, never its background. */
+.n133-admin .adm-sort .bk.adm-sort-dir {
+  flex: none;
+  --bk-face: var(--dlg-paper);
+  --bk-band: var(--dlg-paper-shade);
+}
+@media (hover: hover) {
+  .n133-admin .adm-sort .bk.adm-sort-dir:hover:not(:disabled) {
+    --bk-face: var(--dlg-key);
+  }
+}
+.n133-admin .adm-sort-dir svg {
+  transition: transform 0.15s;
+}
+.n133-admin .adm-sort-dir[aria-pressed="true"] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .n133-admin .adm-sort-dir svg {
+    transition: none;
+  }
+}
+/* On paper (Sales, Players, Home's Best sellers, Sign-ins) the word "Sort" takes the paper's quiet ink. */
+.n133-admin .cd-panel .adm-sort {
+  color: var(--dlg-paper-muted);
+}
+/* The line over a list in a panel: the filter keys at the left, the sort at the right; they wrap on a narrow panel. The Looks
+   tab has its own head (.adm-shop-head, 50-looks). */
+.n133-admin .adm-listhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+/* ---- A look's picture (Home's Best sellers, the look tiles and sheet, the gate's crowd) ----------------------------------
+   The look's picture: a flat field in its own colour (no gradient), the ink outline, the look's own colours. */
+.n133-admin .adm-pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 70px;
+  height: 70px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--look-body, var(--dlg-paper-shade)) var(--adm-pic-tint), var(--dlg-paper));
+}
+.n133-admin .adm-pic.is-item {
+  background: var(--dlg-paper-shade);
+}
+.n133-admin .adm-pic svg {
+  width: 68px;
+  height: 68px;
+}
+.n133-admin .adm-pic--l {
+  width: 104px;
+  height: 104px;
+}
+.n133-admin .adm-pic--l svg {
+  width: 84px;
+  height: 84px;
+}
+.n133-admin .adm-pic .p-body,
+.n133-admin .adm-pic .p-skin,
+.n133-admin .adm-pic .p-hat,
+.n133-admin .adm-pic .p-wing,
+.n133-admin .adm-pic .p-item {
+  stroke: var(--dlg-edge);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.n133-admin .adm-pic .p-body {
+  fill: var(--look-body, var(--dlg-paper));
+}
+.n133-admin .adm-pic .p-skin {
+  fill: var(--adm-skin);
+}
+.n133-admin .adm-pic .p-hat,
+.n133-admin .adm-pic .p-wing {
+  fill: var(--look-hat, var(--dlg-edge));
+}
+.n133-admin .adm-pic .p-item {
+  fill: var(--dlg-key);
+}
+.n133-admin .adm-pic .p-eye {
+  fill: var(--dlg-edge);
+}
+/* ---- Find: a search field with its icon inside (Sales, Players) -------------------------------------------------------- */
+.n133-admin .adm-search {
+  position: relative;
+  display: block;
+}
+.n133-admin .adm-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--dlg-paper-ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.n133-admin .adm-search .nt-field {
+  padding-left: 44px;
+}
+/* ---- Copy boxes and amounts --------------------------------------------------------------------------------------------
+   A copy box: an exact amount or a full address, monospace, with its own Copy key (bk bk--icon, or bk bk--s with "Copy").
+   Where an amount is copied or sent it is exact (the raw value the payer must send). Everywhere else an XNO amount shows 4
+   decimals (decision D4): .adm-exact keeps the columns in line with tabular figures. .adm-usd is the "≈ $" after it. */
+.n133-admin .adm-copy {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 3px 4px 3px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+  box-shadow: inset 0 3px 0 var(--adm-field-in);
+}
+.n133-admin .adm-copy > .nt-mono {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(13.5px * var(--text-scale, 1));
+}
+.n133-admin .adm-copy > .bk {
+  margin-left: auto;
+}
+.n133-admin .adm-exact {
+  font: 700 calc(16px * var(--text-scale, 1)) / 1.2 var(--adm-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.n133-admin .adm-usd {
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  white-space: nowrap;
+}
+/* ---- The confirm step: a key that destroys or cannot be undone asks first ---------------------------------------------
+   The question, one line, then the answers: the safe one first and focused (bk bk--s), the one that acts as the danger key
+   (bk bk--s bk--main nt-key--danger). Drawn: Maintenance On. The same for "Sign out everywhere", a passkey's "Remove", the
+   Draft's "Start over" and "I confirm" for paid rounds. */
+/* Its box is a key's face (light in every theme), so its words are the paper's, on the ground and on the board alike. */
+.n133-admin .adm-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+  color: var(--dlg-paper-ink);
+}
+.n133-admin .adm-confirm h3 {
+  font: 800 calc(17px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-confirm p {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-confirm .nt-row {
+  gap: 12px;
+}
+/* ---- A phone ----------------------------------------------------------------------------------------------------------- */
+/* The root's own room is the window's, not the panel's: a container cannot ask about its own width. [data-theme]: a theme
+   block (20-themes) declares the 16 px gutter on the root; this phone value must win over it. */
+@media (max-width: 599px) {
+  .n133-admin[data-theme],
+  .n133-admin:not([data-theme]) {
+    --adm-gutter: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+}
+/* A panel as narrow as a phone: the frame's gaps, the words for a phone, the filter keys in one row that scrolls under the
+   thumb (edge to edge; the page never scrolls sideways). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-frame {
+    gap: 16px;
+  }
+  .n133-admin .adm-show-s {
+    display: inline;
+  }
+  .n133-admin .adm-hide-s {
+    display: none;
+  }
+  .n133-admin .adm-filters {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    margin: 0 calc(-1 * var(--adm-gutter));
+    padding: 2px var(--adm-gutter) 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .n133-admin .adm-filters .bk {
+    flex: none;
+  }
+  .n133-admin .adm-sort {
+    margin-left: 0;
+  }
+}

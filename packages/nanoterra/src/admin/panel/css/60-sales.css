@@ -1,0 +1,218 @@
+/* ==========================================================================================================================
+   60-sales: the Sales tab (views/sales.ts, orders.ts, unmatched.ts). The next step's sales agent owns this file.
+   Send back (each payment with its exact amount and the full address in copy boxes, and "I sent it"), the sales as rows that
+   fold open (the player, the block), find and filters, and "Payment with no sale". From the design work's final.css; the
+   mock is sales.html. Copy boxes, amounts and find are shared pieces (30-base). No mock draws "Sent back" (the payments marked
+   sent, each with Undo), the lines that say a state (a find with no match, a check's answer, a press the server refused) or
+   the tab without "Payment with no sale": their rules are at the end of each part.
+   ========================================================================================================================== */
+
+/* ---- Sales ------------------------------------------------------------------------------------------------------------ */
+.n133-admin .adm-sales {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas:
+  "back back"
+  "list stray";
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-sales > .adm-sendback {
+  grid-area: back;
+}
+.n133-admin .adm-sales > .adm-salelist {
+  grid-area: list;
+}
+.n133-admin .adm-sales > .adm-stray {
+  grid-area: stray;
+}
+/* A game that gives no read of the payments with no sale: the sales take the whole width (no empty column). */
+.n133-admin .adm-sales--wide > .adm-salelist {
+  grid-column: 1 / -1;
+}
+/* A link from another tab lands on a panel (it takes the focus): the ring shows for the keyboard only. */
+.n133-admin .adm-sales > .adm-panel:focus {
+  outline: none;
+}
+.n133-admin .adm-sales > .adm-panel:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+/* A line that says a state: a find with no match, no sale yet, a check's answer. */
+.n133-admin .adm-found,
+.n133-admin .adm-none,
+.n133-admin .adm-said {
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A payment to send back: the name and why, then the exact amount and the full address, each in a copy box with its key. */
+.n133-admin .adm-sb {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) auto;
+  grid-template-areas:
+  "head head done"
+  "amt  to   to";
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0 14px;
+}
+.n133-admin .adm-sb-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.n133-admin .adm-sb-head b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-sb-head small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-sb-done {
+  grid-area: done;
+  justify-self: end;
+}
+.n133-admin .adm-sb > .adm-copy--amt {
+  grid-area: amt;
+}
+.n133-admin .adm-sb > .adm-copy--to,
+.n133-admin .adm-sb > .adm-sb-to {
+  grid-area: to;
+}
+/* The server's words when a press of "I sent it" or "Undo" did not go through. */
+.n133-admin .adm-sb-say {
+  grid-column: 1 / -1;
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-sent > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-sent > summary::-webkit-details-marker {
+  display: none;
+}
+/* "Sent back": a fold under the payments to send back, closed to its count; each row has its amount and Undo. */
+.n133-admin .adm-sent {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-sent > summary > .adm-chev {
+  margin-left: auto;
+}
+.n133-admin .adm-sent > .adm-list > .adm-row {
+  flex-wrap: wrap;
+}
+/* A sale or a payment as a fold: the row, and its details (player, block) under it. */
+.n133-admin .adm-fold-row > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 58px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.n133-admin .adm-fold-row > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-fold-row--3 > summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+.n133-admin .adm-cell {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.n133-admin .adm-cell > b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-cell > b.adm-exact {
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.25 var(--adm-mono);
+}
+.n133-admin .adm-cell > small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-cell .nt-mono {
+  font-size: calc(12.5px * var(--text-scale, 1));
+}
+.n133-admin .adm-more {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 6px 8px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+}
+.n133-admin .adm-more > p {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+}
+.n133-admin .adm-more .nt-mono {
+  min-width: 0;
+}
+.n133-admin .adm-k {
+  grid-column: 1 / -1;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-sales {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "back" "list" "stray";
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-sb {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "amt" "to" "done";
+  }
+  .n133-admin .adm-sb-done {
+    justify-self: start;
+  }
+  .n133-admin .adm-fold-row > summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-cell--who {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-cell--amt {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    justify-items: end;
+    text-align: right;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-chev {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .n133-admin .adm-fold-row--3 > summary > .adm-cell--amt {
+    grid-column: 1;
+    grid-row: 1;
+    justify-items: start;
+    text-align: left;
+  }
+}

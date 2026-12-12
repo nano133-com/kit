@@ -39,13 +39,21 @@ export type UnmatchedPayment = {
 };
 
 /**
+ * One send FROM the creator's address in the entries read: to whom (nano_), how much (raw), when the node saw it (ms; null when it keeps no time), and
+ * whether the read paired it with an unmatched payment (`sentBack` of that one). The admin's handler reads these for its automatic mark of a payment
+ * sent back ("chain") and never gives them to the panel.
+ */
+export type UnmatchedSend = { to: string; amountRaw: string; at: number | null; paired: boolean };
+
+/**
  * What a check found. `read: false`: the address could not be read, and nothing is listed. Else the payments, newest first; `since`: the oldest order's
  * time that bounds the list (null: the shop has no order yet, and nothing was read); `entries`: how many entries of the history were read; `more`: the
  * history goes on past them and the read did not reach `since`, so an older payment may not be listed; `waiting`: receives whose amount a held order
- * holds (the payment check decides them).
+ * holds (the payment check decides them); `sends`: the address's own sends in those entries (absent when the history was not read: the shop has
+ * no order yet, or the node does not know the address).
  */
 export type UnmatchedResult =
-  | { read: true; payments: UnmatchedPayment[]; since: number | null; entries: number; more: boolean; waiting: number }
+  | { read: true; payments: UnmatchedPayment[]; since: number | null; entries: number; more: boolean; waiting: number; sends?: UnmatchedSend[] }
   | { read: false; error: string };
 
 export type UnmatchedOptions = {
@@ -85,7 +93,7 @@ export async function findUnmatched(store: Pick<ShopStore, "usedHashes" | "held"
     const floor = since - CLOCK_SLACK_MS;
     type Receive = { index: number; hash: string; sender: string | null; amountRaw: string; at: number };
     const receives: Receive[] = [];
-    const sends: { index: number; to: string; amountRaw: string }[] = [];
+    const sends: { index: number; to: string; amountRaw: string; at: number | null }[] = [];
     let reached = false;
     for (let index = 0; index < list.length; index++) {
       const e = list[index] as Record<string, unknown> | null;
@@ -102,7 +110,7 @@ export async function findUnmatched(store: Pick<ShopStore, "usedHashes" | "held"
       // In a history, a send's `account` is where it went, and a receive's is where it came from.
       const other = typeof e.account === "string" && ADDRESS.test(e.account) ? nanoPrefix(e.account) : null;
       if (kind === "send") {
-        if (amountRaw && other) sends.push({ index, to: other, amountRaw });
+        if (amountRaw && other) sends.push({ index, to: other, amountRaw, at: timed ? at : null });
         continue;
       }
       if (kind !== "receive" && kind !== "open") continue;
@@ -142,7 +150,7 @@ export async function findUnmatched(store: Pick<ShopStore, "usedHashes" | "held"
 
     const more = !reached && (all.length >= UNMATCHED_ENTRIES || (typeof answer.previous === "string" && answer.previous !== ""));
     const payments = open.map((r): UnmatchedPayment => ({ hash: r.hash, sender: r.sender, amountRaw: r.amountRaw, xno: xnoText(r.amountRaw), at: r.at, sentBack: back.has(r.index) }));
-    return { read: true, payments, since, entries: list.length, more, waiting };
+    return { read: true, payments, since, entries: list.length, more, waiting, sends: sends.map((s) => ({ to: s.to, amountRaw: s.amountRaw, at: s.at, paired: paired.has(s.index) })) };
   } catch (e) {
     // Fail closed: a list that could not be read is never shown as an empty one.
     return { read: false, error: e instanceof Error ? e.message : String(e) };

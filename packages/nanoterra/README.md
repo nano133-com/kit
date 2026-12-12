@@ -10,12 +10,12 @@ themselves. This package gives your game these things:
 - **The player's character** (`/character`): the same toon body that the player has on the island, drawn with Three.js. Six bases, faces, hair, clothes, sizes and colours.
 - **The looks ladder** (`/looks`): the rules of `looks.json`, the price steps, and what a change does to the players who own a look.
 - **Held input that does not stick** (`/input`, since 0.3.1): lets go of the keys and the stick when the player leaves the page, so the character never walks on by itself, and pauses a free round.
-- **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a Nanoterra window), or a full friends list of the game's own players on the game's own database, as the admin's Game card chooses.
+- **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a Nanoterra window), or a full friends list of the game's own players on the game's own database, as the admin's Game switches choose.
 - **An options menu** (`/options`, since 0.8.0): the game's settings as data, with defaults for each device, kept in the player's browser, and a ready Options key and panel (one page: the Advanced rows behind one row that opens them); common settings to opt into, and a section another module adds.
 - **The player's sign-in** (`/player-signin`, since 0.9.0): a passkey (Face ID, Touch ID or the device PIN) or a wallet app (Berry Wallet, NanChat, Nautilus), the sessions and a ready sign-in sheet, for a game with a server. It needs `@nano133/signin` (an optional peer).
 - **Emotes** (`/emotes`, since 0.8.0): Nano Island's eleven emotes on the player's character (the Wave, Cheer, Clap, Dance and seven more, made in Blender), and the emote wheel of eight that the player picks, which also plays a game's own animations.
 - **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
-- **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's Legal card in /admin.
+- **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's rules for paid rounds in /admin.
 
 It replaces `@nano133/character` 0.1.0, `@nano133/ticket` 0.1.0 and `@nano133/looks` 0.1.0
 (see "Moving from the three old packages"). The signature checks, checkout and late returns stay in their own packages
@@ -71,13 +71,14 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/character` | the builder and `createCharacter` (it includes the record), with the three sockets | yes | 21.8 kB (all, with the sockets and `createLookPreview` of 0.3.0; 20.4 kB on 0.2.0), 17.8 kB (`createCharacter` alone, measured on 0.2.0) |
 | `@nano133/nanoterra/model` | the 3D model check: a `.glb` against the island's limits or a cosmetic's (since 0.3.0) | no | 8.8 kB |
 | `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0) | no | 0.5 kB, 1.0 kB more with the zoom |
-| `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 3.7 kB |
-| `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 1.5 kB each |
-| `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0) | no | 18.9 kB with the tabbed layout (10.6 kB on 0.3.0, 8.5 kB on 0.2.0) + 5.9 kB of CSS (minified) |
+| `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 12.2 kB (9.9 kB on 0.20.1, 3.7 kB on 0.2.0) |
+| `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 3.4 kB, 2.9 kB (1.5 kB each on 0.2.0) |
+| `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.6 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
+| `@nano133/nanoterra/keys.css` | Nanoterra's block key for a game's own page: the class `n133-keys` and its `--n133-key-*` inputs (since 0.21.0; see "The block key on your own page") | no | 1.8 kB of CSS (gzip; 6.3 kB minified) + the Inter font file |
 | `@nano133/nanoterra/admin/conformance` | test cases that a game runs against its own admin (a dev dependency in practice; since 0.2.0) | no | n/a |
 | `@nano133/nanoterra/admin-signin` | the admin's wallet sign-in on one fixed route, `/api/admin-signin`: the routes, `session(request)` for the admin handler, "Sign out everywhere", the sign-in list, a memory store, and (since 0.12.0, `passkeys: true`) the owner's linked passkeys (server code; it needs `@nano133/signin`; since 0.11.0) | no | 6.9 kB without `@nano133/signin` |
 | `@nano133/nanoterra/admin-signin/d1`, `/admin-signin/firestore` | its store on D1 (the starter's own tables; a new game adds `/admin-signin/d1.sql`) or Firestore (a small interface, no Firebase dependency) (since 0.11.0) | no | 1.9 kB, 2.2 kB |
-| `@nano133/nanoterra/admin-signin/panel` | the admin's sign-in in the browser, for `mountAdmin`'s `signIn` and `signOut`: `adminSignIn()`, `adminSignOut()`, with its own QR code, and (since 0.12.0) the Passkey tile and the `ownerPasskeys()` card (the passkey code loads only at a passkey's use); its stylesheet `@nano133/nanoterra/admin-signin/style.css` is the player sheet's (since 0.11.0) | no | 9.8 kB (the QR code's 40 versions since 0.17.1) |
+| `@nano133/nanoterra/admin-signin/panel` | the admin's sign-in in the browser, for `mountAdmin`'s `signIn` and `signOut`: `adminSignIn()`, `adminSignOut()`, with its own QR code, and (since 0.12.0) "Use my passkey" and the `ownerPasskeys()` card (the passkey code loads only at a passkey's use) (since 0.11.0); since 0.21.0 the admin's own sheet (`/admin/style.css`) styles it in the admin's gate, and `@nano133/nanoterra/admin-signin/style.css` (the player sheet's) no longer reaches it | no | 9.9 kB (the QR code's 40 versions since 0.17.1) |
 | `@nano133/nanoterra/admin-signin/conformance` | the store's rules as test cases, for a store a game writes itself (since 0.11.0) | no | n/a |
 | `@nano133/nanoterra/friends` | the game's own friends list: the handler, the rules, a memory store (server code; since 0.6.0) | no | 3.7 kB |
 | `@nano133/nanoterra/friends/d1`, `/friends/firestore` | the friends store for D1 (with the migration `/friends/d1.sql`) or Firestore (a small interface, no Firebase dependency): `createD1Friends`, `createFirestoreFriends` (since 0.6.0) | no | 3.0 kB each |
@@ -105,7 +106,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/connect/style.css` | the screens' stylesheet on the `--n133-*` tokens (since 0.17.0) | no | 8.4 kB of CSS (not minified) |
 | `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nano133.com, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
 
-Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
+Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
 All four paths together: 23.6 kB. A test of the package proves that the record, the ticket, the looks and the small part import no package at all.
 
 ## The character
@@ -423,7 +424,7 @@ A player who has not agreed, or who plays as a guest, arrives with no ticket.
 
 ## The looks ladder
 
-`@nano133/nanoterra/looks` is the code behind the **Shelf** screen in the game starter's `/admin`. Use it in any game that sells looks for Nano (XNO).
+`@nano133/nanoterra/looks` is the code behind the **Looks** tab (the Shelf before 0.21.0) in the game starter's `/admin`. Use it in any game that sells looks for Nano (XNO).
 It has no dependencies, runs in a Worker, a browser and Node, and never makes a network call. **It never takes part in a sale:** nothing here sends a price, a sale or a
 player to Nanoterra. Your game is the seller.
 
@@ -467,12 +468,12 @@ what it is from its id or its `slots`:
   look's own line. `wearOf(look)` gives the slot (`OUTFIT` for an outfit); `isOutfit(look)` tells an outfit (with its `change`) from an item.
 - **Players own a look by its id, so the wear slot of a look that a player owns must not change:** a shovel that a player owns stays a shovel. `removalProblems` reports it with the
   field `"wear"`; `diffLooks` lists it as `"wear"`.
-- The Shelf shows an item's slot on its card ("Worn in the shovel slot") and a tag in place of the character picture (give the Shelf your own `picture` to draw the real item), and
-  its editor has a **Wear slot** field (locked for an owned look and the last free outfit) in place of the body and hat of an outfit.
+- The admin's Looks tab draws an item as a small mark (a spade, a clover, a star or a tag) in place of the character picture (give the panel your own `lookPicture` to draw the real
+  item), and the look's sheet has a **Worn as** field (locked for an owned look and the last free outfit) in place of the body and hat of an outfit.
 - What a player wears in each slot is your game's to keep (the starter keeps the outfit in the browser); ownership stays by id, as before.
 
 A file of outfits only reads and writes exactly as it did. `change` is optional in the type now: read an outfit's colours after `isOutfit(look)` (or `look.change?.body`). This is a
-minor change (0.5.0); a game on 0.4 or before drops `wear`, so a game with items must move to the new version in the game, the server and the Shelf.
+minor change (0.5.0); a game on 0.4 or before drops `wear`, so a game with items must move to the new version in the game, the server and the admin.
 
 ### Slots: what your game defines on a look
 
@@ -493,12 +494,12 @@ A game with its own parts (a pair of wings, a trail colour) needs a place for th
   look's own line, in your order of names. `diffLooks` lists a change as the field `"slots"` (the same names and values in any order are not a change; a colour in upper or lower case is the same).
 - **Players own a look by its id, so the slots of a look that a player owns must not change:** the game reads the slots of the id, and a new slot would change what they own. `removalProblems`
   reports a changed slot on an owned look as a mistake with the field `"slots"` ("Add a new look with the new slots"), as it reports a removed owned id. A price, a name, a body colour or a hat of an
-  owned look may still change. The free look is every player's and no order owns it, so its slots may change; a look that nobody owns may change its slots too. The Shelf never gives an id that a
+  owned look may still change. The free look is every player's and no order owns it, so its slots may change; a look that nobody owns may change its slots too. The Looks tab never gives an id that a
   player owns to a NEW look (when an owned look is no longer in the file, a new look named like it gets the next free id, such as `mint-cap-2`).
-- The Shelf (`/admin/panel`) keeps the slots in its draft, shows them on the look's card, and has a "Slots" editor on each look: rows of a name and a value, Add and Remove, with the count of 8.
-  A name used twice, a bad name and a bad value are shown before anything can be copied.
+- The Looks tab (`/admin/panel`) keeps the slots in its draft, and each look's sheet has a "Slots" fold (only for a game with slots): rows of a name and a value, "Add a slot" and
+  Remove, with the count of 8. A name used twice, a bad name and a bad value are shown before anything can be copied.
 
-A game on version 0.1.0 of this package drops `slots` when it checks a file: use the version that has them (a minor change, 0.2.0) in the game, the server and the Shelf.
+A game on version 0.1.0 of this package drops `slots` when it checks a file: use the version that has them (a minor change, 0.2.0) in the game, the server and the admin.
 
 The rules (the same as the starter's `AGENTS.md`):
 
@@ -551,12 +552,31 @@ const admin = createAdminHandler({
   lookName: (id) => looks.find((l) => l.id === id)?.name,
   check: (now) => checkPayments(now),      // optional: the payment check
   plays,                                   // optional (since 0.15.0): plays.json, for the plays' numbers (see "Plays: charge for a round")
-  unmatched: shop.unmatched,               // optional (since 0.15.0): the "Unmatched payments" card (the Worker shop's, or findUnmatched)
+  unmatched: shop.unmatched,               // optional (since 0.15.0): Sales > "Payment with no sale" (the Worker shop's, or findUnmatched)
 });
 
 const answer = await admin.handle(request);   // null when the request is not for /api/admin
 if (answer) return answer;
 ```
+
+**The status and the setup facts** (since 0.21.0). `status` may also say `turnstile`, `nodeKey` (payments are checked on more than the public nodes:
+a `NODE_API_KEY`, or the game's own nodes) and `nanoterraId` (the game has its id on Nanoterra), each a boolean. The summary (`GET {base}/summary`) gives them
+as **`setup`**: `{ testMode, turnstile, nodeKey, nanoterraId }`, the facts that Home's setup steps read. A fact the status gives wins; one it leaves out is read
+from the kit's own warning lines, so a game that passes the shop's `status()` changes nothing. The summary also gives **`notes`**: `warnings` as data, in the
+same order and word for word, `{ code?, text }[]`. A line the kit wrote, or that the game starter wrote and every game copied, has a `code` (`KIT_NOTES`):
+
+| `code` | The line | Where the panel says it |
+|---|---|---|
+| `test_mode` | "Test mode is on (TEST_MODE). …" | the header's tag "Test mode", the step "Go live" |
+| `no_address` | "Test mode: no receive address is set." | the step "Owner address" |
+| `no_turnstile` | "Turnstile is OFF: …" (both of the kit's lines) | the step "Bot check" |
+| `no_node_key` | "No NODE_API_KEY: …" | the step "Node key" (Advised) |
+| `no_nanoterra_id` | the starter's "Friends list: add "nanoterraId" to game.config.json …" | the step "Nanoterra id" |
+| `paid_late`, `rounds_back` | the starter's "N payments came late. …" and "N paid rounds go back …" | none: the To do says it, from the marks |
+| (none) | a line of the game's own | the closed fold "Notes from your game", word for word |
+
+The panel reads the codes and the facts, never the English of `warnings`, which stays as it was. A game may stop sending its late and rounds-back lines, or
+keep them: the panel drops them by their codes. `notesOf(warnings)` and `setupOf(status, notes)` are exported from `/admin`.
 
 **The guard** is `adminAccess({ owner, session, now, maxAgeMs? })`, one pure function with the same five checks as the game starter's `adminGuard`, in the same order: the
 game has a real owner address; there is a login; it was made with a wallet signature (a sign-in from Nanoterra names an address but proves no key, so it never opens the
@@ -572,12 +592,12 @@ neither header (curl) and the browser's own address bar (`Sec-Fetch-Site: none`)
 **The handler** sends every request under the base path (`/api/admin` by default) through the guard first, before the route is looked up: a visitor who is not the owner
 gets 401 or 403 for any path, so nothing about the routes leaks. A POST must come from the game's own page (`Origin`, else `Sec-Fetch-Site: same-origin`). It sets no CORS
 header, always sends `Cache-Control: no-store`, reads at most 2048 bytes of a press (512 before 0.15.0), and limits presses to 30 a minute. A fault in your store gives a plain 500 that shows
-nothing of the fault (`onError` hears it). The only writes are the settings, the Game card's five and (since 0.15.0) the Legal card's five (and, when the game turns on the sign-in list, the deletion of the admin sessions), **never a look, a play, a price, an order or a credit**: a change of looks or plays stays a change of your repository.
+nothing of the fault (`onError` hears it). The only writes are the settings, the Game switches' five and (since 0.15.0) the five rules of Paid rounds, (since 0.21.0) the marks of the payments sent back (the owner's note beside an order, never a change of it: see "I sent it") (and, when the game turns on the sign-in list, the deletion of the admin sessions), **never a look, a play, a price, an order or a credit**: a change of looks or plays stays a change of your repository.
 
 **Your own routes read the switches** with `loadGameSettings(store, defaults)` (for the listing file's `signin` and `freePlay` words, the character, the friends list and the emotes): the stored word, else your default,
 and your defaults when the store fails.
 
-**Free play** (since 0.14.0). The Game card's switch "Free play" is On by default. Off says that the game has no free play: a player must pay in the game to play. The switch only
+**Free play** (since 0.14.0). The switch "Free play" (Settings > Game switches) is On by default. Off says that the game has no free play: a player must pay in the game to play. The switch only
 says so, and your game asks for the payment. Your listing file carries it as `"freePlay": freePlayOn(settings)` (`true` or `false`; a file without it is a free game), and
 Nanoterra's listing then says "Paid" in place of "Free to play". Like the sign-in word, a change of a listed game's file waits for Nanoterra's review. Your paid game, its prices
 and its risk are yours, and every payment goes to a wallet that you hold the key for.
@@ -634,17 +654,20 @@ the package's own sign-in, `/admin-signin`, passes it): only a wallet signature 
 
 ### The store (an adapter for your database)
 
-`createAdminHandler` needs a store: three calls, `readSettings()`, `saveSettings(patch, now)` and `summary(now, options?)`. Two adapters come with the package, and **both write only the settings** (the Game card's five, and since 0.15.0 the Legal card's five: `SETTING_KEYS`) (the D1 store also deletes the admin sessions, but only when the game turns on the sign-in list: see below)
-(`setting:character`, `setting:signin`, `setting:friends`, `setting:emotes` and `setting:freePlay`); every other call they make is a read. Both must pass the same **store contract**, `adminStoreConformance(make)` in
+`createAdminHandler` needs a store: three calls, `readSettings()`, `saveSettings(patch, now)` and `summary(now, options?)`. Two adapters come with the package, and **both write only the settings** (the Game switches' five, and since 0.15.0 the five rules of Paid rounds: `SETTING_KEYS`) (the D1 store also deletes the admin sessions, but only when the game turns on the sign-in list: see below)
+(`setting:character`, `setting:signin`, `setting:friends`, `setting:emotes` and `setting:freePlay`) and (since 0.21.0) the marks of the payments sent back (one row `sentback:<order id>` each, in
+the same meta table or collection: see "I sent it"); every other call they make is a read. Both must pass the same **store contract**, `adminStoreConformance(make)` in
 `@nano133/nanoterra/admin/conformance`: the settings are kept and accumulate, saving changes no order, no owned look and no other row, an open order past its expiry counts as expired,
-the money is totalled right, the newest 500 orders come first, and a bad rate row is ignored. A game with another database writes its own store and runs the same contract.
+the money is totalled right, the newest 500 orders come first (and, since 0.21.0, a late payment older than all of them is still in `late`), a bad rate row is ignored, and (since 0.21.0, for a
+store that keeps the marks) one mark per id is read back with its time and its maker, the owner's Undo is kept as not sent, 120 marks are all read, and a mark changes no order, no owned look,
+no credit, no rate and no setting. A game with another database writes its own store and runs the same contract.
 
 ```ts
 import { createD1Store } from "@nano133/nanoterra/admin/d1";            // the game starter's tables: meta, orders, owned (migrations/0001_init.sql)
 const store = createD1Store(env.DB);                                      // Cloudflare's D1Database fits; { plays: true } reads the plays too (the shop's d1-plays.sql)
 
 import { createFirestoreStore } from "@nano133/nanoterra/admin/firestore";   // Firestore (the Admin SDK's `Firestore` fits the small interface)
-const store = createFirestoreStore(db);                                   // meta/{key}, orders/{id}, owned/{player__lookId}, credits/{orderId}; the four names can be changed
+const store = createFirestoreStore(db);                                   // meta/{key} (also meta/sentback:<order id>, since 0.21.0), orders/{id}, owned/{player__lookId}, credits/{orderId}; the four names can be changed
 ```
 
 The D1 adapter uses the starter's own queries (the counts and the totals over all orders; the list is the newest 500). The Firestore adapter reads the newest 5000 orders and every owned look,
@@ -654,14 +677,15 @@ was tested on SQLite with the starter's tables, not on Cloudflare's D1.
 ### Who signed in, and "Sign out everywhere" (optional)
 
 A creator can see who opened the admin lately, and end every admin login at once. Both are optional: they exist only when the game's store has `recentLogins(limit)` and `signOutEverywhere()`.
-With them the panel has a **Sign-ins** card (the last 10 admin sign-ins, newest first: the time, the rough country and a short browser name such as "Chrome on macOS") and a **Sign out
-everywhere** button (two presses: "This ends every admin sign-in, in every browser, this one too"). The handler gets the route `POST {base}/signout-all` (behind the same guard, the same
+With them the panel has **Sign-ins** in Settings > Sometimes (the last 10 admin sign-ins, newest first, three at first and then "Show 7 more", with the sort by time: the time, the
+rough country, or "Country unknown", and a short browser name such as "Chrome on macOS") and a **Sign out everywhere** danger key, which asks first ("This ends every admin sign-in, in every
+browser, this one too. You will sign in again.", with "Stay signed in" first). The handler gets the route `POST {base}/signout-all` (behind the same guard, the same
 origin rule and a limit of 5 a minute). It deletes the admin sessions and **no player session**, and says how many.
 
 **What is kept, and for how long.** For each admin sign-in the game keeps three things: the **time**, the **country** that the request's country header gave (two letters, or none) and a **short
 browser name** that the game makes from the browser text (a family and a system from fixed lists: "Chrome on macOS"). It keeps **no address, no IP and no browser text**. The handler sends only those
-three things to the page, whatever the store gives. How long the game keeps them is the game's choice: **30 days is the suggestion**, and the game's `loginsNote` option says it on the card
-(the starter deletes a row older than 30 days). The package cannot write a sign-in: the game writes one when it makes an admin login.
+three things to the page, whatever the store gives. How long the game keeps them is the game's choice: **30 days is the suggestion**, and the game's `loginsNote` option says it in the "?" tip
+beside Sign-ins (the starter deletes a row older than 30 days). The package cannot write a sign-in: the game writes one when it makes an admin login.
 
 With D1: `createD1Store(db, { logins: true })` needs the table `admin_logins (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, country TEXT, browser TEXT NOT NULL)`, a `scope` column on
 `sessions` (`'admin'` for an admin login) and a `scope` column and a `delivered` column on `signin_requests` ("Sign out everywhere" also marks every admin request that was started and not delivered as
@@ -670,10 +694,51 @@ a store gives, such as a raw browser text or an address, is shown as "Unknown br
 The Firestore store does not have them yet (a game's sessions are its own): a game with Firestore gives it the admin sign-in's (`store.recentLogins = signin.recentLogins;
 store.signOutEverywhere = signin.signOutEverywhere`, see "The admin's sign-in"), or writes its own.
 
+### "I sent it": the payments sent back (since 0.21.0)
+
+The kit holds no key, so the owner sends each payment back by hand (see "Refunds, late payments and "Delete my data""). Since 0.21.0 the owner marks it
+after the send: Sales > Send back > **I sent it**. The row moves to the fold **Sent back**, with **Undo**. Home's To do and `totals.sendBack` count only
+what is still to send back, so the To do empties when every payment went back. The route exists only when the store keeps the marks: `sentMarks()` and
+`markSentBack(mark)`, both or neither (the kit's memory, D1 and Firestore stores have both).
+
+| Route | What it does |
+|---|---|
+| `POST {base}/sendback` `{ id, sent }` | `id` is the `orderId` of a payment of `late` or `sendBack`; `sent: true` is "I sent it", `sent: false` is "Undo"; no other key, 512 bytes at most. 200 `{ id, sent, sentAt, sentBy, summary }`: the payment's state now and the whole new summary (draw from it). 400 for a body that is not that; 404 "No payment to send back has this id. Reload the page." (a sale, an unknown id, a payment no longer to send back); 405 for a GET; 413 over 512 bytes; 429 "Too many presses. Wait a minute." after 30 a minute (`ADMIN_LIMITS.sendBack`, a count of its own) |
+
+It is behind the same guard and the same origin rule as every route. A press of the state the payment already has writes nothing: the first mark and its
+time stay. An Undo is kept as the owner's word (`"undone"`), and the owner can press "I sent it" again.
+
+**The chain's mark.** When the owner presses "Check the address" (`POST {base}/unmatched`) and the read sees the game's own send to a payer, the handler
+marks that payment sent, by `"chain"`, only when all of these are true: the payment has no mark at all (the chain never changes the owner's mark or Undo);
+exactly ONE order is a payment of that amount by that payer (two, such as a late payment and a sale of the same amount, make the send ambiguous, so none
+is marked and the owner's key decides); the send is of exactly that amount, to that payer, at or after the payment, with both times known; and the read
+did not pair that send with a payment with no sale. The answer then also has `marked: ["<orderId>", …]`, and the panel reads the summary again; with
+nothing marked the answer is `{ unmatched }`, as before. The read gives the sends since 0.21.0 (`findUnmatched`'s `sends`, type `UnmatchedSend`: `to`,
+`amountRaw`, `at`, `paired`); the handler reads them and never sends them to the page. In Sent back a chain's mark says "Seen on the chain", and it has
+its own Undo (the chain can be wrong).
+
+**The summary** (`GET {base}/summary`):
+
+- **`late`** (new): every late payment (status `paid_late`), oldest payment first, with no cap (`orders` still holds the newest 500). Each has `orderId`,
+  `why: "paid_late"`, `lookId` (with `kind: "play"`, the id of a play), `name`, `player`, `payer`, `xno`, `usd`, `paidAt` and `hash`.
+- **`sendBack`**: the paid rounds to send back, as before. Each item of both lists has **`sent`**, **`sentAt`** (the press, or the send on the chain)
+  and **`sentBy`** (`"owner"` or `"chain"`); not sent, they are `false`, `null` and `null`. Build one list from `[...late, ...sendBack]`.
+- **`totals.sendBack`** counts only the payments NOT marked sent (before 0.21.0: all of them). **`totals.sentBack`** (new) counts the sent ones.
+  `totals.paidLate` and `counts.paid_late` stay all-time (the Sales filter "Paid late 3").
+- **`canSendBack`**: true when the route exists. The panel shows "I sent it" and "Undo" only then; without it every item reads `sent: false`.
+
+**The store.** D1 keeps a mark as the `meta` row `sentback:<order id>` (value `owner`, `chain` or `undone`; `at` is the mark's time), Firestore as the
+document `meta/sentback:<order id>` `{ value, at }`, the memory store in a `Map`. **No migration:** every game has the meta table (the starter's
+`0001_init.sql`). A mark is not a setting, so `SETTING_KEYS` still has 13 keys. A store of your own adds `sentMarks(): Promise<SentMark[]>` and
+`markSentBack(mark): Promise<void>` (`SentMark` is `{ id, sent, at, by: "owner" | "chain" }`, one per id, a new one in place of the old), and gives
+`late` in its summary if it can (one that does not gets the late orders of its `orders`, the newest 500 only). `adminStoreConformance` holds the marks,
+and `adminConformance` the route (a GET is 405 for the owner too, a bad body 400, an unknown id 404). A game test that pins the list of admin routes adds
+`POST /api/admin/sendback`.
+
 ### Later ideas (not built)
 
-- **A second signature for a write.** The only server write the admin makes is the sign-in switch (and the Shelf never writes), so asking the owner to sign again for each press adds friction for
-  little gain. A later version could ask for it if the admin ever writes more.
+- **A second signature for a write.** The admin's server writes are only settings and the marks of payments sent back (and the Looks tab never writes), so asking the owner to sign again for
+  each press adds friction for little gain. A later version could ask for it if the admin ever writes more.
 - **An optional passkey for the admin, bound to the domain.** Built in 0.12.0: see "A passkey for the owner" under "The admin's sign-in". A passkey (WebAuthn) belongs to the domain it was
   made for, so a sign-in request that a stranger relays to the owner from another page cannot be answered with it. The owner's wallet stays the way to make the first admin login, to link a
   passkey and to recover.
@@ -685,42 +750,67 @@ import { mountAdmin } from "@nano133/nanoterra/admin/panel";
 import "@nano133/nanoterra/admin/style.css";
 
 mountAdmin(document.getElementById("admin")!, {
-  looks,                                        // your looks.json as the game has it now: the Shelf starts from it
+  looks,                                        // your looks.json as the game has it now: the Looks tab starts from it
   signIn: (into, done) => showWalletSignIn(into, done),   // YOUR wallet sign-in for the ADMIN login; call done() when the owner has signed in
   signOut: () => signOutOfAdmin(),              // sign out of the ADMIN login only (the game's own login stays)
+  header: { name: "Hive Run", back: "/" },      // since 0.21.0: the game's name on a sign, and "Back to the game"
+  theme: "kiln",                                // since 0.21.0: the theme until the owner picks one (see "Themes")
   defaultsFile: "game.config.json",             // optional: where your switches' defaults are written
 });
 ```
 
-The panel draws, from the top: a bar with who is signed in (the short address and a copy key), Live or Test mode, the bot check and Sign out; what is still off (the
-status warnings, one banner); four numbers (Earned, Open now, To send back, Players: a press opens the list behind each); then five tabs. **Overview**: the best-selling
-looks (and rounds) with their share of the money, "To send back" and "Unmatched payments" (see "Plays: charge for a round"), the last five orders, the switches as On or Off (and the friends list's choice) and the shelf in numbers (a game with no order yet gets three first steps).
-**Cosmetics**: the **Shelf** (below), and with plays a "Looks / Rounds" switch. **Orders**: a filter by status with its count, a search (a look, an address or a block), "Check payments now" when the game gave a
-check, "Paid late" with the address to send the money back to, 20 orders at a time; a card each on a phone, a table on a wide panel. **Players**: each player who owns a
-look, with their looks. **Settings**: the **Game** card (the character and sign-in switches, the friends list's three-way choice, "Allow Nanoterra emotes" and "Free play"), the **Legal** card (since 0.15.0: the rules of paid rounds), the Sign-ins card and the facts (the address, the mode, the nodes, the last price). The tabs are
-real tabs (the arrow keys, Home and End work); every tab is made once, so a draft, a search and a switch keep their state, and the panel never writes the page's address.
-A visitor who is signed out gets the game's sign-in; a wrong wallet, a Nanoterra sign-in and a missing owner address each get their own screen and see no data (a sign-out
-takes the drawn data off the page). Options: `api` (the handler's base path), `noAddressHelp`, `lookPicture(look)` (your own picture of a look for the Shelf), `repoHelp`,
-`loginsNote`, `playerPasskeys` (the game offers its players a passkey: on `*.workers.dev` the banner says that passkeys turn on with the game's own
-domain), `cards` (since 0.12.0: cards of the game's own for Settings, after Sign-ins, `{ el, refresh? }`; `refresh()` runs at each sign-in; the owner's passkeys
-card is one) `plays` (since 0.15.0: plays.json) and `fetch`.
+Since 0.21.0 the panel has Nanoterra's look: its paper panels and green board, its block keys, its fonts (see "The fonts") and ten themes. It draws,
+from the top, the **header** (below), then five tabs. Their words changed in 0.21.0; their ids (`TabId`, and the element ids `n133-tab-<id>` and
+`n133-panel-<id>`) did not:
 
-**The Shelf** shows the looks your game sells now in a grid of cards: a big picture on a soft tint of the look's colour, the price with its step on the ladder ("25¢ ·
-statement"), what it has sold and its share of the sales, its slots as chips; filters (All, For sale, Free, Not sold yet) and a sort (Best selling, price, name, the
-file's order). **Edit the shelf** opens the draft: one card at a time opens with its fields in groups (the name; the price, with the ladder's seven steps as keys; the
-look: body colour swatches and any colour, the hat as pictures, the hat colour; the slots), and each card says "New", "Changed", "Owned" or how many problems it has.
-A bar at the bottom of the screen holds the state of the draft and the two copy keys ("Copy looks.json", "Copy for my AI"); under the cards are the full list of
-problems, GitHub, Start over, what changed and the new file. A removed look can be put back. The pure helpers are exported for a game's own page: `shelfFilter`,
-`shelfSort`, `bestSellers`, `orderMatches`, `playerMatches`.
+| Tab | id | What it holds |
+|---|---|---|
+| **Home** (Overview before 0.21.0) | `overview` | Two modes. **Setup**, while a needed step is not done and no payment came yet: "No sales yet" and the numbered steps, each "Done" or with "How to fix" (what to set, and "Deploy again"), "Open Looks" or "I confirm": 1 Owner address, 2 Looks for sale, 3 Bot check, 4 Node key (Advised: it never keeps Home in setup), 5 Go live, 6 Nanoterra id, and 7 Paid round rules for a game that sells rounds. **Run**: the money as the page title ("9.7252 XNO earned", then "≈ $10.31 · 31 sales · 24 players"), one **To do** ("2 payments to send back" with their reasons and "Send them back"; the paid-round rules to confirm; a step that is no longer done), the **Latest sales** (five, and "All sales") and the **Best sellers** (three, with a sort). The game's own lines of `warnings` stay word for word in the closed fold "Notes from your game" (see "The status and the setup facts"). |
+| **Looks** (Cosmetics before 0.21.0; its Shelf) | `cosmetics` | The looks as tiles, a look's sheet, the rounds under the tiles and one Draft bar: see "The Looks tab". |
+| **Sales** (Orders before 0.21.0) | `orders` | **Send back** across the top, while a payment is to send back or was sent back: each row with its reason ("Paid late"; "Not used in time", "No longer sold", "Player deleted their data"), when it was paid, the exact amount and the full address in copy boxes, and "I sent it"; under them the fold "Sent back", each with Undo, and "Nothing left to send back" once every one went (see ""I sent it": the payments sent back"). Then **Sales**: the filter keys Paid, Paid late, Waiting and Expired with their counts, "Find a sale" (a look, an address or a block), the sort, 6 rows and "Show 25 more" (25 more at each press), each row a fold (the player, the block, a round's state), and "Check payments" when the game gave a check. Beside it **Payment with no sale** when the handler has `unmatched` ("Check the address", then "Check again"; each payment a fold with From and Block; the tag "Sent back" when the game's own send paid it back). |
+| **Players** | `players` | "Find a player", the filter keys All, Own a look and Round ready, the sort, 12 players and "Show 12 more", each with the looks they own and a Copy key for the full address. |
+| **Settings** | `settings` | **Sometimes** (on paper): the Maintenance switch (see "Maintenance"), **Sign-ins** (see "Who signed in") and **Theme** (see "Themes"). **Set once** (on the board): folds that close to a state tag. **Game switches** (the five switches; the fold's tag says "Set here" when any switch was set in /admin, else "From defaults"), **Paid rounds** (only for a game that sells rounds: see "Plays: charge for a round"), the game's own `cards` (each a fold titled by its heading; the owner's passkeys card is the fold "Passkeys") and **Game details** (the owner address with a Copy key, the nodes payments are checked on, the last price). |
 
-**The Shelf's pictures on the real character** (since 0.3.0). The panel has no Three.js, so it takes the pictures from you, lazily:
+A "?" beside a title opens its tip; a press outside or Escape closes it. The tabs are real tabs (the arrow keys, Home and End work); every tab is made
+once, so a draft, a search, a sort and an open fold keep their state, and the panel never writes the page's address. A visitor who is signed out gets
+the gate (`#n133-gate`): one panel, "Sign in", up to three of the game's looks standing on its top edge, "Only the owner of this game's Nano address can
+sign in." and the game's sign-in. A wrong wallet ("This wallet is not the owner"), a Nanoterra sign-in ("Use your wallet"), a missing owner address
+("No owner address yet"), a refusal ("This page is closed to you") and a fault ("Something went wrong") each get their own screen and see no data (a
+sign-out takes the drawn data off the page). A server that does not answer gets one line, "The game's server did not answer. Try again.", and the data
+drawn before stays under it. Options: `api` (the handler's base path), `header` and `theme` (since 0.21.0, below), `noAddressHelp`, `lookPicture(look)`
+(your own picture of a look for the Looks tab and the Best sellers), `repoHelp` (what the Draft bar's "?" says when the status gives no repository),
+`loginsNote`, `playerPasskeys` (the game offers its players a passkey: on `*.workers.dev`, "Notes from your game" and the Passkeys fold say that
+passkeys turn on with the game's own domain), `cards` (since 0.12.0: cards of the game's own for Settings, `{ el, refresh? }`, each a fold of "Set once"
+titled by its `h2` or `h3`; `refresh()` runs at each sign-in; the owner's passkeys card is one), `plays` (since 0.15.0: plays.json) and `fetch`.
+
+**The header** (since 0.21.0). With `header: { name, back? }`, the panel draws the game's name on a sign, the tag **Live** or **Test mode**, and at the
+right "Back to the game" (a link to `back`, default `/`; "Game" on a phone) and "Sign out". While maintenance is on, one line takes the tag's place on
+every tab: "Maintenance", "Players see "Back soon".", since when, "Nanoterra is told." or "Nanoterra not told yet." with **Tell again**, and **Turn
+off**. Without `header` the game's own heading stays above the panel (an admin page of 0.20 works unchanged), and the header keeps only the tag, the
+Maintenance line and "Sign out". On the gate the header shows only the sign and "Back to the game", and nothing at all without `header`.
+
+**The Looks tab** (the Shelf before 0.21.0) shows the looks your game sells now as tiles, each drawn as the game draws it (`lookPicture`, or a flat
+picture on a tint of the look's colour), with its name, its price and what it sold; the filter keys All, For sale, Free and Not sold yet with their
+counts, and the sort. There is no edit mode: a press on a tile opens its **sheet** beside the tiles (in their place on a phone) with the name, the
+price (the ladder's steps as keys, and Other), for an outfit the body colour, the hat and its colour, "Worn as" (the outfit, or an item's slot of
+wear), the fold "Slots" for a game with slots
+("Add a slot"; a slot used twice is "Used twice"), and Done, Duplicate and Remove. A look that players own ("Owned by 5 players") cannot be removed
+("Players own it, so it stays."), nor can the last free outfit. Each change goes into the draft at once: the tile gets the tag "Changed" or "New", and
+a removed look leaves a dashed "Removed" tile with "Put back". The game's rounds stand under the tiles when the game passes `plays`, also an empty one ("Your game sells no
+rounds." and "Add a round"); a game that passes no `plays` has no Rounds panel. **One Draft bar**, once the draft differs from the game's files, holds its state: the tag Draft, "2 changes" and what
+they are, its "?", "Fix these first" while a change breaks a rule, **Start over** (it asks first: "Keep my changes"), "Copy for my AI", "Open on
+GitHub", "Copy plays.json" when the rounds changed and **Copy looks.json** (the main key, last) when the looks changed. The pure helpers are exported
+for a game's own page: `shelfFilter`, `shelfSort` (the 0.20 Shelf's orders), `bestSellers`, `orderMatches`, `playerMatches`, `playerFilter`,
+`playerSort`.
+
+**The pictures on the real character** (since 0.3.0). The panel has no Three.js, so it takes the pictures from you, lazily:
 
 ```ts
 // admin.ts
 import { mountAdmin, previewPicture } from "@nano133/nanoterra/admin/panel";
 mountAdmin(el, { looks, signIn, signOut, lookPicture: previewPicture(() => import("./lookPreview").then((m) => m.render)) });
 
-// lookPreview.ts (loaded only when the Shelf shows a look)
+// lookPreview.ts (loaded only when the Looks tab shows a look)
 import { createLookPreview } from "@nano133/nanoterra/character";
 const preview = createLookPreview({ body: () => yourDressedCharacter() }); // left out: the package's character, its shirt in the look's colour
 export const render = (look) => preview.render(look);
@@ -728,51 +818,222 @@ export const render = (look) => preview.render(look);
 
 `previewPicture(load)` shows the flat picture at once and puts the drawn one in its place when it is ready; with no WebGL, or when `load` fails, the
 flat picture stays. `createLookPreview({ size?, body?, record?, background?, key? })` draws each look once with ONE shared offscreen WebGL renderer
-(one context for the whole Shelf; a page may have about 16), one picture at a time, and keeps each picture (a PNG data URL) by the look's text.
+(one context for the whole Looks tab; a page may have about 16), one picture at a time, and keeps each picture (a PNG data URL) by the look's text.
 `body()` gives `{ object, dress(look), dispose() }`: your own character dressed in the look (a hat, a model that loads: `dress` may return a promise).
 `dispose()` frees the renderer and its context. The page's Content-Security-Policy must allow `img-src data:`.
 
-**The Shelf never writes.** It edits a draft in the owner's browser and gives text to copy (`looks.json`, or a message for an AI assistant): there is no call in the panel that
-changes a look, a price or an order, and a test proves that editing the Shelf sends no request. A change of looks is a change of your repository. The **Game** card writes only the
-five settings. The stylesheet is scoped under `.n133-admin`, so it cannot leak into your page; to theme it set `--n133-ink`, `--n133-ink-soft`, `--n133-paper`, `--n133-line`,
-`--n133-gem`, `--n133-gem-dark`, `--n133-gem-text` (since 0.17.1: the marks in the gem colour; see "The colour tokens of the panels"), `--n133-sea`, `--n133-radius`, `--n133-font`, `--n133-ground` (the wells inside a card), `--n133-warn`, `--n133-bad` or `--n133-shadow` on the
-element that holds it. Every key, tab, filter key, copy key, input, switch, swatch and price step is 44 px high or more (`test/panel-css.test.ts`), and a card the page scrolls to stops under the sticky tabs (`--tabs-room`). The layout follows the panel's own
-width (a container query), not the window's: on a phone two cards a row and the five tabs as icons over their words; three cards a row and the orders as a table from
-760 px; four cards from 1000 px. The panel can be up to 1200 px wide: the page that holds it sets the width (the starter's admin page is 900 px).
+**The Looks tab never writes.** It edits a draft in the owner's browser and gives text to copy (`looks.json`, `plays.json`, or a message for an AI
+assistant): there is no call in the panel that changes a look, a price or an order, and a test proves that editing the looks sends no request. A
+change of looks is a change of your repository. The **Game switches** write only the five settings. The stylesheet is scoped under `.n133-admin`, so
+it cannot leak into your page. **Since 0.21.0 the admin reads none of the `--n133-*` colour tokens** (`--n133-ink`, `--n133-paper`, `--n133-gem` and
+the others, and their `--n133-dark-*` twins): a game that set them on the admin passes `theme` instead (below). The player-facing panels (the shop,
+the sign-in, friends, options, emotes) keep them. Every key, tab, "?" tip, swatch, colour field, tile, fold and field is 44 px high or more, in every
+layout (`test/panel-css.test.ts`). The layout follows the panel's own width (a container query), not the window's: under 568 px the phone's layout
+(the five tabs as equal cells with the icon over the word, the sheet in the tiles' place, the filter keys in one row that scrolls); the panel's frame
+is at most 1120 px wide (the starter's admin page gives it 1120 px).
 
 The panel never signs anyone in: `signIn` draws the sign-in. Since 0.11.0 the package has one, `adminSignIn()` from `@nano133/nanoterra/admin-signin/panel` (see "The admin's
 sign-in"); a game with its own keeps giving its own.
 
-**Light and dark** (since 0.7.0). The top bar has a theme key (44 px, a half circle, a sun or a moon; its name says the choice: "Theme: Dark", "Theme: Device (dark
-now)"). A press opens a menu of three: **Device** (the default: it follows the device's setting, `prefers-color-scheme`, and a live change of it), **Light** and **Dark**.
-The signed-out screen has the same key. The choice is kept in this browser only, in `localStorage` under `n133-admin-theme`: no server call and no admin setting. A
-browser that refuses storage (some private windows) reads Device, and a choice there holds for the page.
+**Themes** (since 0.21.0; before it, Light and dark). Settings > Theme has a tile for each theme, each a small picture in its own colours:
 
-The panel gets `data-theme="light"` or `"dark"` on its root element and sets `color-scheme` to match (form controls, scroll bars, the colour picker). Every colour of the
-stylesheet is a variable with a hook: `--n133-<name>` sets the light value, as before, and its twin `--n133-dark-<name>` sets the dark value. The names: `ink`,
-`ink-soft`, `paper`, `ground`, `line`, `gem`, `gem-dark` (the green of text and marks), `on-gem` (text on a green fill), `sea` (links and the focus ring), `warn`, `bad`,
-`ok-bg`, `ok-ink`, `info`, `info-bg`, `info-ink`, `warn-bg`, `bad-bg`, `bad-ink`, `neutral-bg`, `neutral-ink` (the badges and chips), `note-bg`, `note-line`, `note-ink`
-(the "Check these" banner and the draft note), `alarm-bg`, `alarm-ink` (a late payment, a card's problems, Sign out everywhere), `quiet`, `violet`, `changed` (the accents
-of the numbers and of a changed look), `stage` (the backdrop of a look's picture), `tint-empty`, `swatch-empty`, `swatch-edge`, `code-bg`, `code-ink`, and `shadow`
-(`--n133-dark-shadow`). The dark defaults keep body text at 4.5:1 or more on the dark paper (most pairs are 7:1 or more).
+| id | Name | Ground |
+|---|---|---|
+| `nanoterra` | Nanoterra (the default) | dark |
+| `kiln` | Kiln | dark |
+| `low-tide` | Low Tide | dark |
+| `grape-soda` | Grape Soda | dark |
+| `coal` | Coal | dark |
+| `sunroom` | Sunroom | light |
+| `frost` | Frost | light |
+| `sorbet` | Sorbet | light |
+| `newsprint` | Newsprint | light |
+| `cyanotype` | Cyanotype | dark |
 
-**The page around the panel.** While the panel is mounted, `mountAdmin` also sets `data-n133-theme="light" | "dark"` on the page's `<html>`, so your page can follow it
-with CSS alone. `destroy()` (on what `mountAdmin` returns) stops following the device and takes the attribute off. `theme` on the same object reads and sets the choice
-(`theme.choice`, `theme.resolved`, `theme.set("dark")`, `theme.onChange(fn)`). The starter's `src/client/admin.css`:
+Every one passes the contrast checks below. A game's own themes (the option `theme`) come first, and the owner's own theme ("Your theme", `own`) last.
+**Make my own** ("Change my theme" once there is one) puts the theme editor in the Settings tab's place: Name, "Start from" (one of the ten), six
+colours, the fold "More colours" (six more and the title font: Bungee, Serif, Mono or Heavy), "Copy as JSON", **Use this theme**, and a small admin drawn
+in the theme being made. The theme is one JSON object of 2 KB at most (`OWN_THEME_MAX_BYTES`):
 
-```css
-html[data-n133-theme="dark"]:has(.admin-page) {
-  --ink: #e7edf5; --ink-soft: #a9b5c5; --paper: #171f2b; --line: #303c4e; --gem-dark: #3fd8b6; --sea: #62bcec;
-  color-scheme: dark;
-}
-html[data-n133-theme="dark"]:has(.admin-page),
-html[data-n133-theme="dark"] body.admin-page {
-  background: #0f151e;
+```json
+{
+  "format": "n133-admin-theme/1",
+  "name": "Hive Run night",
+  "base": "kiln",
+  "titleFont": "bungee",
+  "colours": { "ground": "#1f1405", "words": "#b0975b", "panel": "#fff3d1", "ink": "#2a1a03", "board": "#4a3208", "mainKey": "#ffb51f" }
 }
 ```
 
-The pictures: a look's flat picture and the character previews (`createLookPreview` draws with a clear background) stand on the `stage` colour, which is a mid grey
-blue in dark, so a dark outfit and the outlines still show. The panel draws no QR code.
+`name` is 1 to 32 characters (plain text on the tile), `base` one of the ten, `titleFont` one of `bungee`, `serif`, `mono` and `heavy` (left out: the
+base's), and `colours` any of the twelve (`OWN_COLOURS`), each `#rrggbb`; a colour left out is the base's:
+
+| Colour | What it paints |
+|---|---|
+| `ground`, `words` | the page behind the panels, and the words on it |
+| `panel`, `panelWords` | the paper panels (a plain key's face too), and their words |
+| `ink` | every outline and every drop |
+| `board`, `boardWords` | the board ("Set once"), and its words |
+| `mainKey` | the main key, a picked key and price tags (see "The main key") |
+| `focus` | the ring round a key you reach with the keyboard |
+| `good`, `warning`, `danger` | the tags; `danger` is also the face of a key that cannot be undone |
+
+The editor runs every check at each change (`checkTheme(theme)` gives the failures), WCAG 2 contrast ratios: 4.5:1 for words (on the ground, the panel,
+the board, a key, the main key, the danger key and each tag), 3:1 for an outline, a key on the ground or the board, and the focus ring. A colour that
+fails gets its ratio and one line on its row, and **Fix** (`fixColour`) moves its lightness until every check it is in passes. "Use this theme" stays off
+until nothing fails: the panel never uses a theme that fails. A kept theme that fails a check of a later version draws its base, and Settings says
+"Your theme failed a new check. Open it to fix it."
+
+**The main key** (since 0.21.0). Under the tiles, the owner picks the main key's colour over any theme: a colour wheel, a field that takes `#ffd34d`,
+`ffd34d` or `rgb(255, 211, 77)`, and **Reset** (the theme's own). It paints the main key, a picked key, a picked tab, filter key and tile, and the
+price tags (`--dlg-accent`). The words on it turn to the theme's panel words or its paper, whichever reads 4.5:1 or more (else black or white). A
+colour is never refused; Settings says what it does: **under 3:1 on the ground** ("Faint on the ground": the key keeps its ink outline, the focus ring
+there stays the theme's own), **under 3:1 on the board** ("Faint on the board"), and **like the paper** (a CIEDE2000 distance under 10 from the paper,
+the face of every plain key: "The main key and a picked key look like plain keys"). `checkMainKey(colour)` gives `{ colour, words, wordsContrast,
+groundContrast, faint, boardContrast, faintOnBoard, paperDistance, likePaper }` on the theme drawn now. Nanoterra's own sun, `#ffd34d`, is 22.4 from
+its paper (with only 1.3:1 of luminance: a ratio says nothing here) and nothing is flagged; `#fff6dc` is like the paper; `#6e6e6e` is faint on
+Nanoterra's board.
+
+Everything is kept in this browser only, in `localStorage`: the pick under `n133-admin-theme` (`THEME_KEY`: one of the ten, `own` or a game theme's
+id), the owner's theme under `n133-admin-own-theme` (`OWN_THEME_KEY`) and the main key under `n133-admin-main-key` (`MAIN_KEY_KEY`; `none` after Reset
+over a game's default). No server call and no admin setting. The 0.20 values `device`, `light` and `dark` read as no pick. A browser that refuses
+storage (some private windows) reads the default, and a pick there holds for the page.
+
+**A game's own theme.** The option `theme` is one of the ten ids (`theme: "sunroom"`) or `{ default?, themes?, mainKey? }`. Which wins: the pick
+stored in this browser, then `default`, then `nanoterra`. `mainKey` is the main key's colour when this browser has none:
+
+```ts
+mountAdmin(document.getElementById("admin")!, {
+  looks, signIn, signOut,
+  header: { name: "Hive Run", back: "/" },
+  theme: {
+    default: "hive-run",
+    themes: [
+      {
+        id: "hive-run",
+        name: "Hive Run",
+        base: "kiln",
+        titleFont: "bungee",
+        colours: { ground: "#1f1405", words: "#e8d6a8", panel: "#fff3d1", ink: "#2a1a03", board: "#4a3208", mainKey: "#ffb51f" },
+      },
+    ],
+  },
+});
+```
+
+A game theme is an owner's theme with an `id` (lowercase letters, digits and `-`, 40 at most: `GAME_THEME_ID`; not one of the ten and not `own`);
+its `format` may be left out. The panel checks each one at mount: one that fails is left out, with a console line that names the failing pairs
+(`[nanoterra admin] The game theme "hive-run" fails …: it is left out.`), and a `default` that names no theme the panel has is Nanoterra. Call
+`checkTheme` on it in your tests, so a bad colour fails in CI and not on the live admin:
+
+```ts
+import { checkTheme, parseOwnTheme } from "@nano133/nanoterra/admin/panel";
+assert.deepEqual(checkTheme(parseOwnTheme({ format: "n133-admin-theme/1", ...hiveRun })!), []);
+```
+
+The theme API, all from `/admin/panel`: `THEME_IDS`, `ThemeId`, `THEMES` (each `{ id, name, ground }`), `DEFAULT_THEME`, `ThemeChoice` (one of the
+ten, `own` or a game theme's id), `THEME_KEY`, `OWN_THEME_KEY`, `MAIN_KEY_KEY`, `OWN_COLOURS`, `TITLE_FONTS`, `OWN_THEME_FORMAT`, `OwnTheme`,
+`OWN_THEME_MAX_BYTES`, `THEME_COLOURS`, `THEME_TITLE_FONTS`, `THEME_RINGS`, `GAME_THEME_ID`, `GameTheme`, `CheckedGameTheme`, `ThemeOption`,
+`parseColour(text)` (`#rrggbb` or null), `contrastRatio(a, b)`, `parseOwnTheme(value)`, `themeColours(theme)`, `baseTheme(id)`, `checkTheme(theme)`
+(`ThemeFailure[]`: `{ check, colour, ratio, needs, line }`), `fixColour(theme, colour)`, `MainKeyCheck`, `PAPER_DISTANCE_MIN` (10),
+`readThemeChoice(storage?, gameIds?)` and `createTheme(root, option?, { storage?, host? })`, which gives the `ThemeControl`: `choice()`, `drawn()`,
+`set(choice)`, `gameThemes()`, `own()`, `setOwn(theme)`, `mainKey()`, `setMainKey(colour)`, `checkMainKey(colour)`, `resolved()` (the ground,
+`"dark"` or `"light"`), `onChange(fn)` (`fn` gets no arguments: it reads `choice()` and `resolved()`) and `destroy()`. Gone in 0.21.0: `THEME_CHOICES`, `resolveTheme`, `themeKey`, `themeLabel` and the type `Theme`;
+the `data-theme` of the panel's root is now the theme's id (or `own`), not `light` or `dark`.
+
+**The page around the panel.** While the panel is mounted, `mountAdmin` also sets `data-n133-theme="light" | "dark"` on the page's `<html>`: the
+ground of the theme in use (dark for Nanoterra, Kiln, Low Tide, Grape Soda, Coal and Cyanotype; light for Sunroom, Frost, Sorbet and Newsprint), so your
+page can follow it with CSS alone, and the sheet sets the page's `color-scheme` to match. Nanoterra is dark, so since 0.21.0 a game's dark rules apply
+by default. `destroy()` (on what `mountAdmin` returns) takes the attribute off. `theme` on the same object reads and sets the pick (`theme.choice()`,
+`theme.resolved()`, `theme.set("frost")`, `theme.onChange(fn)`). Since 0.21.0 the panel's root is the page: it paints the theme's ground, is at
+least the window's height and centres its frame (1,120 px at most), so the page needs no box and no ground of its own (inside the 0.20 starter's
+`.admin` box of 1,120 px the frame gets 1,056 px, and the page's own ground shows around it). An admin page that loads the game page's `style.css`
+(the starter's, which locks `html` and `body`) needs only this in its `src/client/admin.css`, so that the page scrolls:
+
+```css
+html:has(.admin-page),
+body.admin-page {
+  height: auto;
+  overscroll-behavior: auto;
+}
+html:has(.admin-page) {
+  overflow: auto;
+}
+body.admin-page {
+  overflow: visible;
+}
+```
+
+A page with no game sheet on it needs only `body.admin-page { margin: 0; }`.
+
+The pictures: a look's flat picture and the character previews (`createLookPreview` draws with a clear background) stand on a tint of the look's own
+colour over the paper, so a dark outfit and the outlines still show. The panel draws no QR code.
+
+**The fonts** (since 0.21.0). The sheet draws the signs and the page titles in **Bungee** and every word and key in **Inter** (a variable font: a key's
+800 is a true ExtraBold), Nanoterra's own faces, served from the game's own origin: a game serves the admin under `font-src 'self'`, so a font host
+would be refused. The files ship in the package, in `src/admin/fonts/`, with their licences beside them (the SIL Open Font License 1.1: `OFL-Bungee.txt`,
+Copyright 2023 The Bungee Project Authors; `OFL-Inter.txt`, Copyright 2020 The Inter Project Authors):
+
+| File | Bytes | Drawn for |
+|---|---:|---|
+| `bungee-latin.woff2` | 14,296 | the signs and titles |
+| `inter-latin.woff2` | 73,016 | every word and key |
+| `inter-cyrillic-ext.woff2` | 41,372 | the XNO sign (U+04FE), which the admin does not draw |
+
+Each face has its `unicode-range`, so a browser loads a file only when the page draws a letter in its range, and `font-display: swap` shows the words
+at once in the fallback face. `style.css` names them as `url("../fonts/<file>.woff2")`. **Vite** follows the `url()`, copies the files and serves them
+from `'self'`: nothing to do. **Plain esbuild** refuses them (`No loader is configured for ".woff2" files`): give it `loader: { ".woff2": "file" }`, and
+it copies them next to the bundle. A page that links `style.css` by hand serves `src/admin/fonts/` at `../fonts/` from the sheet.
+
+**Amounts** (since 0.21.0). The panel writes an XNO amount with 4 decimals, rounded half up as text ("0.058" is "0.0580", "9.725183" is "9.7252"):
+`xno(amount)`. A copy box shows the exact amount, padded to 4 decimals and never rounded (`padXno`: "0.5" shows "0.5000"; an amount with more decimals
+stays whole), and copies the exact text the summary gives. `exactXno(raw)` writes a raw amount as the exact XNO (it throws a `RangeError` on text
+that is not a raw amount), `rawXno(raw)` with 4 decimals; `usd(amount)` writes "$10.31", "$0.005". The dates: `time`, `day` ("Today", "Yesterday",
+"Dec 9"), `dayTime`, `date`, `timeAgo`, each with an optional `Clock` (`{ now?, timeZone? }`) for a test.
+
+**Sorting** (since 0.21.0). Six lists have the word "Sort", a select of fields and a direction key (an arrow; pressed while descending; its label says
+"Sort ascending" or "Sort descending"): the Best sellers (XNO earned, Number sold, Name), the Looks (Best selling, Price, Name, Newest), Send back
+(Date paid, Amount), Sales (Time, Amount, Name), the Players (Looks owned, Address) and the Sign-ins (Time). A new field starts in its own direction
+(a name ascending, money and time descending). With fewer than 2 rows, the sort of Send back, Sales, Players and Sign-ins hides. The direction key
+keeps the plain key's face when pressed (one sun on a screen); only its arrow turns. `sortControl({ label, fields, field, dir, onChange })` and
+`sortRows(rows, keyOf, dir)` (stable; amounts as decimal text, exactly; "Look 2" before "Look 10"; a row with no key last) are exported.
+
+**The shared pieces** (since 0.21.0), for a card of the game's own (`cards`) that should look like the rest: `key(label, options)` (a block key; it
+sets its strip), `dangerKey`, `copyKey`, `copyIconKey`, `copyBox`, `confirmStep`, `filterKeys`, `fold`, `panel`, `listRow`, `rowFold`, `cell`,
+`chevron`, `searchField`, `selectBox`, `stateTag`, `switchKey`, `tip`, `adminIcon` and `ADMIN_ICONS`, with their types; `GameHub`, `GateState`,
+`GateView`, `PanelCtx` and `TabView`; and the Settings tab's words, so a game's test can pin them (`SWITCH_WORDS`, `ROUNDS_WORDS`, `SIGNINS_WORDS`,
+`MAINTENANCE_ROW`, `THEME_WORDS`, `EDITOR_WORDS`, `COLOUR_WORDS`, `DETAILS_WORDS`). Changed in 0.21.0: `ordersView(api, onSummary)` and
+`playersView()` take no `colourOf`; `unmatchedCard(api, onMarked?)`; `bestSellers(summary, looks)` needs only the summary's `orders` and gives every
+look and round that sold, `{ id, name, sold, xno, usd, round }`, best first (the money as exact XNO text). Gone: `overviewView` and `OverviewView`
+(Home is drawn inside `mountAdmin`).
+
+**The block key on your own page** (`@nano133/nanoterra/keys.css`, since 0.21.0). Nanoterra's block key for a page of the game's own, without the
+admin: import the sheet, put the class `n133-keys` on the element that holds the keys (or on `<body>`), and write each key as
+`<button type="button" class="bk bk--s">Play</button>`:
+
+```ts
+import "@nano133/nanoterra/keys.css";
+import { key } from "@nano133/nanoterra/admin/panel";
+document.querySelector(".menu")!.classList.add("n133-keys");
+document.querySelector(".menu")!.append(key("Play", { variant: "main" }));
+```
+
+The sizes and faces: `bk` (52 px), `bk--s` (44 px), `bk--big` (68 px), `bk--icon` (44 x 44, no words), `bk--tile` (a picture over a word),
+`bk--switch` (On/Off) and `bk--main` (the main key), and the tag `bk-tag`. Each key needs its strip, `--bk-strip`, made from its name; `key()` sets it
+(with `style.setProperty`, so a strict CSP allows it), and a key you write by hand has no strip until you set one. A game changes the key through the
+inputs `--n133-key-ink`, `-face`, `-band`, `-words`, `-hover`, `-main`, `-sky`, `-ring` and `-font`, on that element or any element around it; the
+defaults are Nanoterra's. The rule that reads the inputs is in `:where()`, so a game's own rule on that element wins whatever order the sheets load
+in. The key's own rules (`.bk`, `.bk--s`, …) are plain class rules: a game's rule of the same weight wins only when its sheet loads later. The
+sheet loads Inter from `../admin/fonts/` (the build follows it, as above). The admin does not need this file: `admin/style.css` has the key and its
+themes.
+
+**Moving a game's admin to 0.21.0.** Update to `^0.21.0` (the caret of `^0.20.0` does not take it). If the page draws its own heading and back link
+over the panel (the starter's `<header class="admin-head">`), take them out and pass `header`. Serve the fonts (Vite does; plain esbuild needs the
+loader above). In your `admin.css`, take out the `.admin` width box and its padding (the starter's `width: min(1120px, 100%)`; Sunk Cost's
+900 px), the `.admin-head` rules and the page's background rules, and keep only what lets the page scroll (see "The page around the panel"): the
+panel's root paints the ground and centres its own frame. `<html>` now has `data-n133-theme="dark"` by default. A game that set the admin's `--n133-*` tokens passes
+`theme` instead. A page that imported `/admin-signin/style.css` for the admin's sign-in no longer needs it (see "The admin's sign-in"). A test that
+pins the list of admin routes adds `POST /api/admin/sendback`.
 
 ## The admin's sign-in (`/admin-signin`; since 0.11.0)
 
@@ -795,7 +1056,7 @@ const adminSignin = createAdminSignin({
   personCheck: (token, req) => turnstileCheck(env, token, req.headers.get("CF-Connecting-IP")),   // optional (Turnstile)
 });
 const admin = createAdminHandler({
-  store: createD1Store(env.DB, { logins: true }),   // the Sign-ins card and "Sign out everywhere", on the same tables
+  store: createD1Store(env.DB, { logins: true }),   // Sign-ins and "Sign out everywhere", on the same tables
   defaults, owner: receiveAddress(env),
   session: (req, now) => adminSignin.session(req, now),   // the ADMIN cookie only
   status, lookName, check,
@@ -806,8 +1067,7 @@ const answer = (await adminSignin.handle(request)) ?? (await admin.handle(reques
 // The admin page
 import { mountAdmin } from "@nano133/nanoterra/admin/panel";
 import { adminSignIn, adminSignOut } from "@nano133/nanoterra/admin-signin/panel";
-import "@nano133/nanoterra/admin/style.css";
-import "@nano133/nanoterra/admin-signin/style.css";
+import "@nano133/nanoterra/admin/style.css";   // since 0.21.0 it styles the sign-in too: admin-signin/style.css is not needed here
 mountAdmin(el, { looks, signIn: adminSignIn({ personCheck }), signOut: adminSignOut() });
 ```
 
@@ -846,7 +1106,7 @@ wallet makes an admin login, and the wallet (Berry Wallet or Nautilus, on a phon
 passkey opens /admin only after a wallet login linked it. So:
 
 - **In a test,** give `createAdminHandler` your own `session` hook (`session: async () => ({ address: owner, createdAt, via: "wallet" })`), as the
-  kit's `test/admin-panel.test.ts` does, or sign with a key made in the test (the kit's `test/admin-signin-helpers.ts`, the starter's
+  kit's `test/admin-panel-harness.ts` does, or sign with a key made in the test (the kit's `test/admin-signin-helpers.ts`, the starter's
   `test/helpers.ts`: `berryAnswer`, `nautilusAnswer`). Never ship such a hook: in the deployed Worker, `session` is `adminSignin.session`.
 - **To see the real panel,** deploy a preview (`*.workers.dev`) with your own address as `RECEIVE_ADDRESS` and `TEST_MODE` on, open `/admin` there
   and sign in with Berry Wallet or Nautilus. A preview offers no passkey (`previewHost`).
@@ -866,8 +1126,12 @@ passkey opens /admin only after a wallet login linked it. So:
 **The rest:** `base` (keep the default), `page` (default `/admin`), `domain` (the host every text names; a call to another host is refused), `cookies`
 (default `{ session: "admin", starter: "starter-admin" }`), `now`, `onError`. Starts: 20 in 10 minutes per visitor (the player's key: one count for both);
 checks 90 a minute and the wallets' calls 30 a minute per IP address. **The panel** (`adminSignIn(options)`, `adminSigninView(options)`, `adminSignOut(options)`): the
-wallets as tiles, on a phone one key that opens the app, on a computer a QR code (the package's own; since 0.17.1 it holds Nautilus's link too; a `qr` hook that throws shows the link), the
-check every 2 seconds, and `done()` once the owner has signed in. Options: `base`, `nanchat`, `personCheck(box)`, `qr(text)`, `touch`, `fetch`. Text 16 px, keys 48 px.
+wallets as tiles (Berry Wallet first), on a phone one key that opens the app, on a computer a QR code (the package's own; since 0.17.1 it holds Nautilus's link too; a `qr` hook that throws shows the link), the
+check every 2 seconds, and `done()` once the owner has signed in. Options: `base`, `nanchat`, `personCheck(box)`, `qr(text)`, `touch`, `fetch`. **Since 0.21.0** it is drawn in the
+admin's gate (the "Sign in" panel) with Nanoterra's block keys, 44 px or more: "Use my passkey" first when passkeys are on, the divider "or a wallet", the tiles and the foot
+line (`ADMIN_SIGNIN_INTRO`, new words: "No password and no payment: your wallet signs a short message. Sign only what you started here."). The admin's sheet
+(`/admin/style.css`) styles it. Its root has no `.n133-signin` now, so `/admin-signin/style.css` (the player sheet's) and a game's own `.n133-signin .n133s-*` rules
+no longer reach it; the `n133s-*` classes stay as hooks. Its keys get their strips from the admin's painter, so a view drawn outside `mountAdmin` has keys with no strip.
 
 **Moving the game starter onto it:** use `createD1AdminSignin(env.DB)` (no migration), answer `adminSignin.handle(request)` before the player's sign-in, give the admin handler
 `session: adminSignin.session`, and in `admin.ts` `signIn: adminSignIn(...)`, `signOut: adminSignOut()`. The player's sign-in then needs no `sharedPaths`, and
@@ -895,7 +1159,7 @@ the wallet. **A passkey is only a key to /admin: the money stays in the owner's 
 // The Worker: the same createAdminSignin, with passkeys on
 const adminSignin = createAdminSignin({ store: createD1AdminSignin(env.DB), owner: receiveAddress(env), passkeys: true, limit, visitor, personCheck });
 
-// The admin page: the Passkey tile in the sign-in, and the "Owner passkeys" card in Settings
+// The admin page: "Use my passkey" in the gate, and the owner's passkeys card (the fold "Passkeys" in Settings > Set once)
 import { mountAdmin } from "@nano133/nanoterra/admin/panel";
 import { adminSignIn, adminSignOut, ownerPasskeys } from "@nano133/nanoterra/admin-signin/panel";
 import { SCHEME } from "./scheme";   // the game's FROZEN passkey scheme: the same one the player sheet takes
@@ -918,10 +1182,12 @@ All four are POSTs from the game's own page (`Origin` checked) and are not route
 per IP address; a link and a passkey sign-in also count with the starts (`limit`, 20 in 10 minutes per visitor). A refusal of a link from a passkey's session has
 `reason: "wallet_only"`. "Sign out everywhere" ends the passkeys' sessions too, and keeps the links (Remove ends one).
 
-**The panel.** `adminSignIn({ passkeys: true, scheme, name })` adds a **Passkey** tile after the wallets ("Use my passkey"). `ownerPasskeys({ scheme, name })` is
-a card for `mountAdmin`'s new `cards` option (cards of the game's own in Settings, after Sign-ins; each one's `refresh()` runs at every sign-in): the list, **Add a
-passkey** ("Make a new passkey" or "Use a passkey I have") and **Remove** (two presses), both shown only with a wallet session; a passkey's session sees "Sign in
-with your wallet to add or remove a passkey." The passkey code and the purse load only when a passkey is used. Text 16 px, keys 48 px. The passkey comes from the
+**The panel.** `adminSignIn({ passkeys: true, scheme, name })` adds **Use my passkey**, since 0.21.0 the gate's main key, first, before "or a wallet" (it was a
+Passkey tile after the wallets). `ownerPasskeys({ scheme, name })` is a card for `mountAdmin`'s `cards` option (since 0.21.0 the fold **Passkeys** of Settings >
+Set once, with the count of its passkeys; its `refresh()` runs at every sign-in): the list (each passkey named by the day it was added, and "This passkey"), **Add a
+passkey** ("Make a new passkey" or "Use a passkey I have") and **Remove**, a danger key that asks first ("Remove this passkey?", with **Keep it** first), both shown
+only with a wallet session; a passkey's session sees "You signed in with a passkey. Sign in with your wallet to add or remove a passkey." The passkey code and the purse load only when a passkey
+is used. Keys 44 px or more. The passkey comes from the
 game's frozen scheme (the player sheet's), so a passkey the owner also uses to play may be linked too: its PLAYER signature still opens nothing here.
 
 **The store** needs the passkey methods (`createSession`, `linkPasskey`, `unlinkPasskey`, `passkeys`, `linked`, `useOnce`; the package's three stores have them, and
@@ -948,12 +1214,12 @@ deleteAt }`: add it to the TTL policy). Other names: `createD1AdminSignin(db, { 
 
 ## The friends list (`/friends`; since 0.6.0)
 
-A Friends key for the game, and a list behind it. The admin's **Game** card chooses which list (`friends` in the settings; Nanoterra by default):
+A Friends key for the game, and a list behind it. The admin's **Game switches** (Settings > Set once) choose which list, under "Friends list" (`friends` in the settings; Nanoterra by default):
 
 | Choice | The word | What the player gets |
 |---|---|---|
 | Nanoterra | `"nanoterra"` | their **Nanoterra friends**, in a small Nanoterra window in the game. Friends on Nanoterra see "Playing <game>" with Join. The friends stay on Nanoterra: the game gets none of them. |
-| The game's own | `"own"` | a friends list of **the game's own players**, on the game's own database (this package's handler and stores). Nanoterra friends do not show. |
+| Your own ("The game's own" before 0.21.0) | `"own"` | a friends list of **the game's own players**, on the game's own database (this package's handler and stores). Nanoterra friends do not show. |
 | Off | `"off"` | nothing. |
 
 ```ts
@@ -972,7 +1238,7 @@ friends.setWhere("Level 2");       // when the player moves; null for no place
 ```
 
 The key is 44 px, with a badge (the requests, or else the friends online). The panel is a sheet from the bottom on a phone held upright and from the right on a wide or sideways screen,
-over a scrim (since 0.15.0); Escape, its close key and a press on the scrim close it. Theme it with the same `--n133-*` properties as the admin panel, and `--n133-friends-z` for its z-index (default 1000).
+over a scrim (since 0.15.0); Escape, its close key and a press on the scrim close it. Theme it with the `--n133-*` properties (see "The colour tokens of the panels"; since 0.21.0 the admin panel no longer reads them), and `--n133-friends-z` for its z-index (default 1000).
 `--n133-scrim` (a colour, since 0.15.1; default `rgb(16 24 40 / 0.4)`) is the dim over the game; the options panel reads it too, so one value sets both.
 
 ### The Nanoterra window (contract v1 with the site)
@@ -1196,7 +1462,7 @@ const wheel = mountEmotes(document.getElementById("emotes")!, {
   game: "my-game",                       // the wheel's places are kept per game, in this browser
   onPlay: (id) => emotes.play(id),       // the player picked one
   onOpen: () => void loadEmotes(),       // the clips load when the wheel first opens, not with the game
-  nanoterraEmotes: settings.emotes,      // the admin's "Allow Nanoterra emotes": "on" (the default) or "off"
+  nanoterraEmotes: settings.emotes,      // the admin's switch "Nanoterra emotes": "on" (the default) or "off"
 });
 // Each frame: nothing new. hero.update(dt, motion) plays the emote over the walk.
 // Another player's emote, from your network:
@@ -1262,7 +1528,7 @@ screen's short side) and 92 px a tile.
   `keyLabel: (code) => words` gives your own words; an empty answer or a fault gives the kit's.
 - The places and Edit's tiles grow to the longest name. The measure reads each box's own padding and edges, so a tile with a 3 px edge of yours stays
   whole (since 0.15.1).
-- Theme it with the same `--n133-*` properties as the admin panel (and their `--n133-dark-*` twins), and `--n133-emotes-z` for its z-index (default 1000).
+- Theme it with the `--n133-*` properties (and their `--n133-dark-*` twins; see "The colour tokens of the panels"), and `--n133-emotes-z` for its z-index (default 1000).
   The **Emotes key alone** has its own, so it can look like your other keys while the wheel stays as it is: `--n133e-key-edge` (the edge's width, 1px),
   `--n133e-key-edge-color` (`--n133-line`'s colour), `--n133e-key-radius` (999px), `--n133e-key-shadow` (none), `--n133e-key-font` (`--n133-font`) and
   `--n133e-key-weight` (650). Set them on the element that holds the key or a parent: they are inherited, so they win whichever stylesheet loads last (the wheel's
@@ -1270,7 +1536,7 @@ screen's short side) and 92 px a tile.
 
 The clips and the icons are nano133's own work, made in Blender for Nano Island, and are part of the package under its MIT licence.
 
-**The admin's switch.** The Game card has **"Allow Nanoterra emotes"** (`emotes` in the settings: `"on"`, the default, or `"off"`). Read it with
+**The admin's switch.** Settings > Game switches has **"Nanoterra emotes"** ("Allow Nanoterra emotes" before 0.21.0; `emotes` in the settings: `"on"`, the default, or `"off"`). Read it with
 `loadGameSettings` and pass it to the wheel as `nanoterraEmotes`. When it is off, also do not call `playRemote` and do not send the player's emotes: the game shows no
 Nanoterra emote. Your own emotes may still use the wheel.
 
@@ -1321,8 +1587,8 @@ server keeps no credential and checks no assertion: the proof is the signature, 
   Run it once to read the seed and the address, write them into the test, and never change them. The kit gives no default scheme on purpose.
 - **A passkey belongs to one domain** (its relying party id: the page's host, or `rpId`). Moving the game to another domain gives every player another
   account. Choose the domain before the first player. So the sheet offers **no passkey on a preview address** (`*.workers.dev`, `previewHost`), where the game
-  starter runs first: the wallet apps only, until the game has its own domain (`passkey: true` offers it there anyway). The admin says so in its "Check these"
-  banner when `mountAdmin` gets `playerPasskeys: true`: "Passkeys turn on when your game has its own domain."
+  starter runs first: the wallet apps only, until the game has its own domain (`passkey: true` offers it there anyway). The admin says so when `mountAdmin`
+  gets `playerPasskeys: true` (since 0.21.0 in Home's fold "Notes from your game" and in the Passkeys fold of Settings): "Passkeys turn on when your game has its own domain."
 - **It needs PRF** in the browser and in the passkey's provider. Where the browser says it has none, the passkey shows last ("Not on this browser"); where a
   passkey gives no PRF answer, the sheet says so in plain words and offers the wallet apps. As known in 2026-11, not tested here on each device (the sheet
   asks the browser, `getClientCapabilities`, and never guesses):
@@ -1487,8 +1753,8 @@ async scheduled(_event, env, ctx) { ctx.waitUntil(createShop(env, opts).scan());
 `createShop` reads the starter's settings: `RECEIVE_ADDRESS` (the creator's address), `TEST_MODE`, `NODE_API_KEY` (a secret, optional),
 `NANO_NODES` (optional), `TURNSTILE_SITE_KEY` and the secret `TURNSTILE_SECRET` (both, or no person check). `"none"`, `"skip"`, `"off"` and
 `"-"` mean "not set". It also gives `shop.owned(player)` (for the game's `/api/me`), `shop.config()` (`{ testMode, turnstileSiteKey }`, for
-the game's `/api/config`), `shop.status()` (the address, test mode, the nodes and the warnings, for the admin's Status card) and `shop.scan()`
-(the admin's "Check payments now": `createAdminHandler({ ..., check: (at) => shop.scan(at) })`).
+the game's `/api/config`), `shop.status()` (the address, test mode, the bot check, the nodes and the warnings, for the admin's Home steps and Game
+details) and `shop.scan()` (the admin's "Check payments" in Sales: `createAdminHandler({ ..., check: (at) => shop.scan(at) })`).
 
 On any other server, use the handler and a store:
 
@@ -1907,7 +2173,7 @@ A file beside `looks.json`, checked with `checkPlays` (from `@nano133/nanoterra/
 | `id` | 1 to 40 lowercase letters, digits or dashes. Never the id of a look (plays and looks share one id space: an order keeps either id). Never change it after a sale. |
 | `name` | what the player reads, 1 to 40 characters |
 | `priceUsd` | above 0, at most 1000, at most 4 decimals (the looks' rule). A free play is not a play. |
-| `use` | one of `"round"`, `"level"`, `"life"`, `"continue"` (`PLAY_USES`, a closed list). The shop sells a `"life"` or a `"continue"` only while the Legal card's "Sell an extra life or a continue" is on. |
+| `use` | one of `"round"`, `"level"`, `"life"`, `"continue"` (`PLAY_USES`, a closed list). The shop sells a `"life"` or a `"continue"` only while the admin's "Sell lives and continues" (Settings > Paid rounds) is on. |
 | `useWithinDays` | optional: how long a credit waits for its use, a whole number from 1 to 365. Default 30 (`PLAY_WAIT_DAYS`). |
 
 `checkPlays` is stricter than `checkLooks`. **A field it does not know is a mistake**, never dropped. The fields of a prize, a draw or a reward
@@ -1926,7 +2192,7 @@ const listing = { nanoGame: 1, /* name, line, play, art, creator, ... */ signin:
 A listing file without `paidRounds` says that the game sells no paid rounds. Nanoterra's listing reads the word: that part is Nanoterra's, not the
 kit's. Like the other words, a change of a listed game's file waits for Nanoterra's review.
 
-#### The server: plays.json, the Legal card and the admin
+#### The server: plays.json, Paid rounds and the admin
 
 ```ts
 import { createShop } from "@nano133/nanoterra/shop/worker";
@@ -1939,14 +2205,14 @@ const adminStore = createD1Store(env.DB, { plays: true });   // the admin reads 
 const shop = createShop(env, {
   catalogue: looks,
   plays,                                                     // checked with checkPlays: a bad file throws here, before any sale
-  legal: () => loadLegal(adminStore),                        // the creator's Legal card, read at each order of a play
+  legal: () => loadLegal(adminStore),                        // the creator's Paid rounds rules, read at each order of a play
   player: async () => session?.address ?? null,
 });
 const admin = createAdminHandler({
   store: adminStore, defaults, owner, session,               // as in "The admin"
   plays,                                                     // names the play orders and lists every play
   check: (at) => shop.scan(at),
-  unmatched: shop.unmatched,                                 // optional: the "Unmatched payments" card
+  unmatched: shop.unmatched,                                 // optional: Sales > "Payment with no sale"
 });
 ```
 
@@ -1969,8 +2235,8 @@ admin's login), and every POST must come from the game's own page.
 The refusals of a play's order, before anything is counted or written (no order, no held amount, no limit used):
 
 - 403 `{ reason: "owner" }`: outside test mode, the owner has not confirmed "You are responsible for the laws where you sell." yet.
-- 403 `{ reason: "not_for_sale" }`: a life or a continue while "Sell an extra life or a continue" is off. Credits paid before stay usable.
-- 403 `{ needs: "age" }`: "Paid rounds for 18 and up only" is on and the player has not said yes. The panel then shows the "18 or older" step.
+- 403 `{ reason: "not_for_sale" }`: a life or a continue while "Sell lives and continues" is off. Credits paid before stay usable.
+- 403 `{ needs: "age" }`: "18+ only" is on and the player has not said yes. The panel then shows the "18 or older" step.
 - 409: the player has 5 ready credits of the play, or ready credits and open orders of it that make 5 (`MAX_READY_PER_PLAY`). This keeps the
   money that waits in credits small. The check is not one step: orders made at the same instant can pass it together.
 - The other refusals are a look's (400, 429, 503).
@@ -1998,8 +2264,8 @@ for each round, and start the round only after the answer says `used`.
   belongs to **the order's player**, whoever paid. A `"paid_late"` order gives no credit, as a late look gives no look.
 - Looks and plays share the reservation: a look's order and a play's order never hold one amount.
 - **A play's order holds its amount 15 minutes, then 60 minutes more**, as a look's does (`PLAY_LATE_HOLD_MS`, equal to `LATE_HOLD_MS`). A payment
-  in that hour is "paid late" (no credit; it is in "To send back"). A payment later than that is not this order's: a newer order of the same
-  amount may take it, or it shows in "Unmatched payments" (below).
+  in that hour is "paid late" (no credit; it is in Sales > "Send back"). A payment later than that is not this order's: a newer order of the same
+  amount may take it, or it shows in "Payment with no sale" (below).
 - A use takes the player's oldest ready credit of the play, **exactly once**, in ONE step. Twenty uses with twenty refs and three credits use
   exactly three.
 - **Each credit keeps its own end**, fixed when it is paid: the time the payment is recorded plus the play's `useWithinDays` when the order was made. A later
@@ -2060,44 +2326,49 @@ async function startPaidRound(playId: string) {
   `playPrice` and `useWord` make the price and the use word. A play's sheets keep at most 30 of the kit's words (the creator's refund words are
   counted apart) and no sentence over 10 (`test/panel-words.test.ts`).
 
-#### The Legal card (the admin's Settings tab)
+#### Paid rounds (the admin's Settings tab; the Legal card before 0.21.0)
 
-The creator decides the rules of paid rounds in /admin, in a **Legal** card after the Game card (no sixth tab). The card shows only for a game with
-plays: `mountAdmin({ plays })` has one, or the store has a play's orders (a play that left `plays.json`). A game that sells no play sees no Legal
-card (since 0.15.1). A press saves at once
-(the admin's `POST /api/admin/game`, the same press as the Game card's), and the shop reads the card at each order of a play.
+The creator decides the rules of paid rounds in /admin, in the fold **Paid rounds** of Settings > Set once, after Game switches (no sixth tab). The fold
+shows only for a game with plays: `mountAdmin({ plays })` has one, or the store has a play's orders (a play that left `plays.json`). A game that sells no
+play sees no Paid rounds (since 0.15.1). A switch saves at once and the refund rule with **Save** (the admin's `POST /api/admin/game`, the same press
+as the Game switches'), and the shop reads the rules at each order of a play. The fold closes to a tag: "Confirmed Nov 20" or "Not confirmed".
 
 | Setting | Default | What the kit does |
 |---|---|---|
-| Paid rounds for 18 and up only (`adultsOnly`) | **On** | before a player's first paid play: the "I am 18 or older" step, kept for the player |
-| Sell an extra life or a continue (`sellLives`) | **Off** | an order of a play whose use is `"life"` or `"continue"` is refused (403 `not_for_sale`); credits already paid stay usable |
-| The refund rule (`refundDays`, `refundWords`) | 14 days, "Not used? Ask for your money back within {days} days. Write to the game's owner." | the pay sheet of a play shows the words before any step (`{days}` stands for the days; 0 to 365 days; 1 to 280 characters of plain text on one line, never `<` or `>`) |
-| The owner's confirmation (`confirmLaws: true`) | none | "You are responsible for the laws where you sell." Pressed once; the store keeps the time of the first press. **Until then a live game sells no plays** (403 `owner`); test mode is not affected, and looks are never affected. |
+| 18+ only (`adultsOnly`; "Paid rounds for 18 and up only" before 0.21.0) | **On** | before a player's first paid play: the "I am 18 or older" step, kept for the player |
+| Sell lives and continues (`sellLives`; "Sell an extra life or a continue" before 0.21.0) | **Off** | an order of a play whose use is `"life"` or `"continue"` is refused (403 `not_for_sale`); credits already paid stay usable |
+| Refund days and Refund words (`refundDays`, `refundWords`) | 14 days, "Not used? Ask for your money back within {days} days. Write to the game's owner." | the pay sheet of a play shows the words before any step (`{days}` stands for the days; 0 to 365 days; 1 to 280 characters of plain text on one line, never `<` or `>`); "Players read:" shows them as a player will |
+| The owner's confirmation (`confirmLaws: true`) | none | "You are responsible for the laws where you sell." **I confirm** asks first ("Confirm it once?", with "Not now" first), and Home's step 7 and the To do have the same key. Pressed once; the store keeps the time of the first press. **Until then a live game sells no plays** (403 `owner`); test mode is not affected, and looks are never affected. |
 
-The card also lists what the kit holds fixed, with no switch: no cash prize, no prize of value, nothing random is bought, no credit is converted
-or moved. A setting that allowed them would make the kit a tool for gambling games. The store keeps the five Legal settings beside the Game
-card's five (`SETTING_KEYS`); `loadLegal(store)` reads them alone, and a fault gives the defaults.
+The fold also says what the kit holds fixed, with no switch: no cash prize, no prize of value, nothing random is bought, no round is converted or
+moved. A setting that allowed them would make the kit a tool for gambling games. The store keeps the five settings of Paid rounds beside the five
+Game switches (`SETTING_KEYS`); `loadLegal(store)` reads them alone, and a fault gives the defaults. The long words stay in `LEGAL_WORDS` (from
+`/admin`); the fold's short words are `ROUNDS_WORDS` (from `/admin/panel`).
 
-#### The admin: Rounds, To send back, Unmatched payments
+#### The admin: Rounds, Send back, Payment with no sale
 
 `mountAdmin(el, { ...options, plays })` with the same `plays.json`:
 
-- **Cosmetics:** a "Looks / Rounds" switch at the top. Rounds is a card for each play: its name, price, use and wait; sold, used, ready, not used
-  in time and paid late. Edit opens a draft like the Shelf's, which makes `plays.json` text and a message for an AI to copy. The draft offers a
-  life or a continue as a use only while the Legal card's "Sell an extra life or a continue" is on; a play that has one keeps it, with a note that
-  it is not sold while the switch is off. **The admin never writes a play or a price**: a change of plays is a change of your repository.
-- **Orders:** a play's order shows its name and a "Round" mark. **Players:** each player's ready rounds.
-- **Overview, "To send back":** every payment to send back by hand, with its payer, its amount and why: a late payment ("Paid after the order
-  ended"), a credit not used in time, a credit of a play no longer sold, and the unused credit of a player who used "Delete my data". The number
-  at the top counts them all. With only late payments to send back, the card stays hidden and the number opens the Orders tab's "Paid late".
-- **Overview, "Unmatched payments"** (only with the handler's `unmatched` option: `shop.unmatched` on a Worker, or `findUnmatched` from `/shop`):
-  the receives on the game's address that **no order recorded**. A second payment of an amount after its order was paid, a wrong amount, a
-  payment with no order, or a play's payment after its hold. The card reads nothing until the owner presses "Check the address" (`POST
-  {base}/unmatched`, at most 6 a minute). One read asks the game's own nodes for the newest 200 entries of the address (`UNMATCHED_ENTRIES`),
-  and lists only receives the node saw since the oldest order that the summary lists (the newest 500 orders). It leaves out receives smaller than
-  0.0001 XNO, receives with no time, and receives whose amount an open order still holds (the payment check decides them). "Looks sent back" is a
-  guess: a later send of the same amount went back to that address. **A read that fails lists nothing** ("Could not read your address"), never an
-  empty list that looks true. The address may get other payments too: **check each one before you send it back.**
+- **Looks:** the Rounds stand under the look tiles (since 0.21.0 also with an empty `plays.json`: the game sees "Your game sells no rounds." and "Add a round").
+  Each round shows its name and price, "6 sold · 2 ready" and its wait when it is not the default; "Change" opens its sheet in the same draft as the looks, and the Draft bar
+  gives "Copy plays.json" and a message for an AI to copy. The draft offers a life or a continue as a use only while "Sell lives and continues" is
+  on; a play that has one keeps it, with a note that it is not sold while the switch is off. **The admin never writes a play or a price**: a change
+  of plays is a change of your repository.
+- **Sales:** a play's sale shows its name and, in its fold, the rounds still ready (Round: "1 ready"). **Players:** each player's ready rounds, and the
+  filter "Round ready".
+- **Sales, "Send back"** (Overview's "To send back" before 0.21.0): every payment to send back by hand, with its payer, its exact amount and why: a
+  late payment ("Paid late"), a credit not used in time ("Not used in time"), a credit of a play no longer sold ("No longer sold"), and the unused
+  credit of a player who used "Delete my data" ("Player deleted their data"). After the send, the owner presses "I sent it" (see ""I sent it": the
+  payments sent back"); the chain's mark may do it for them. Home's To do counts only those still to send back.
+- **Sales, "Payment with no sale"** (Overview's "Unmatched payments" before 0.21.0; only with the handler's `unmatched` option: `shop.unmatched` on a
+  Worker, or `findUnmatched` from `/shop`): the receives on the game's address that **no order recorded**. A second payment of an amount after its
+  order was paid, a wrong amount, a payment with no order, or a play's payment after its hold. The panel reads nothing until the owner presses "Check
+  the address" (`POST {base}/unmatched`, at most 6 a minute; then "Check again"). One read asks the game's own nodes for the newest 200 entries of
+  the address (`UNMATCHED_ENTRIES`), and lists only receives the node saw since the oldest order that the summary lists (the newest 500 orders). It
+  leaves out receives smaller than 0.0001 XNO, receives with no time, and receives whose amount an open order still holds (the payment check decides
+  them). The tag "Sent back" is a guess: a later send of the same amount went back to that address. The same read marks the payments to send back that
+  the game's own send paid back (`marked` in the answer). **A read that fails lists nothing** ("Could not read your address"), never an empty list
+  that looks true. The address may get other payments too: **check each one before you send it back.**
 
 #### Refunds, late payments and "Delete my data"
 
@@ -2136,10 +2407,10 @@ sees" is a question for your lawyer.
 | No prize of value (an item to trade, tickets, tokens, crypto, a gift card) | `checkPlays` refuses `prize`, `reward`, `tickets`, `tokens`, `cash` and `bonus` fields | what your round gives at its end | a round gives nothing of value | yes |
 | Nothing bought is random | a play has no odds, chance or random field; the pay sheet names the one play and its price before any step | the chance inside your round | the round's chance comes only from a public seed, a committed seed or the player's input | yes |
 | Nothing bought changes the odds | the answer of a use carries only `used` and `again`: no number, no difficulty, no bonus | what your game does with a paid life or continue | a paid life or continue keeps the same rules | yes |
-| A paid life or continue counts for nothing | the Legal card: a life or a continue is on sale only while "Sell an extra life or a continue" is on (off by default) | see the round | **a round that used a paid life or continue posts no board score and earns nothing** | yes |
+| A paid life or continue counts for nothing | Paid rounds: a life or a continue is on sale only while "Sell lives and continues" is on (off by default) | see the round | **a round that used a paid life or continue posts no board score and earns nothing** | yes |
 | Tickets and prizes are never bought; a credit never turns into anything | no route converts, moves, gives or sells back a credit; a credit belongs to the order's player | — | — | yes |
 | A credit has no cash value and is not transferable | the same as the row above | — | your game's terms say it | yes |
-| Age | with "Paid rounds for 18 and up only" on (the default), an order needs the player's "I am 18 or older", kept once | know a player's real age: **the yes is the player's own statement** | nano133.com sells its own paid rounds to players 18 and up only | yes |
+| Age | with "18+ only" on (the default), an order needs the player's "I am 18 or older", kept once | know a player's real age: **the yes is the player's own statement** | nano133.com sells its own paid rounds to players 18 and up only | yes |
 | A kids page never sells a play | — | know which page is for children | never put a Play key on a page for children (nano133.com's kids pages have no money at all) | yes |
 | A round that could not start costs nothing | the use comes at the round's start, never at the buy | — | — | yes |
 | An unused credit goes back | the refund words before any step; the admin lists each payment to send back, with its payer | send money: the kit holds no key | the creator sends each refund by hand | yes |
@@ -2446,7 +2717,8 @@ the whole check passed (the types, 381 tests, the build), and Nanoterra's own `p
 
 ## Maintenance (`/maintenance`; since 0.19.0)
 
-The owner puts the game under maintenance from `/admin` (the Maintenance card, first in Settings: one switch, "Under maintenance"). Wes,
+The owner puts the game under maintenance from `/admin` (since 0.21.0 the switch "Maintenance", first in Settings > Sometimes; On asks first:
+"Close <game> to players?", with "Keep it open" first and "Close the game"; Off saves at once). Wes,
 2026-11-17: "our nanoterra kit (/admin page for gamers) should have a button to put a game into maintenance mode". While it is on:
 
 - **Players see "Back soon"** on the game's own site: a short page with the game's name and one line, in the game's own look (its stylesheets),
@@ -2462,8 +2734,8 @@ The owner puts the game under maintenance from `/admin` (the Maintenance card, f
 import { createAdminHandler, loadMaintenance } from "@nano133/nanoterra/admin";
 import { backSoonPage, maintenanceGate, nanoterraTeller } from "@nano133/nanoterra/maintenance";
 
-// The Maintenance card, and nanoterra.party told at each press (`tell` is null while the game has no Nanoterra client id and secret).
-// Give the option only with the gate below: without it there is no card.
+// The Maintenance switch, and nanoterra.party told at each press (`tell` is null while the game has no Nanoterra client id and secret).
+// Give the option only with the gate below: without it there is no switch.
 const admin = createAdminHandler({ ...options, maintenance: { tell: nanoterraTeller({ clientId: env.NANOTERRA_CLIENT_ID, secret: env.NANOTERRA_SECRET }) } });
 
 // The router asks the gate FIRST, for every request.
@@ -2481,10 +2753,11 @@ with `{ client_id, on, at, sig }`. Nanoterra refuses a time more than five minut
 kept for the game (a request sent again changes nothing), an unknown client id, a wrong signature, a game whose sign-in Nanoterra stopped and a game
 that is not listed. The handler makes each press's time later than the last, even when the clock goes back. The secret never leaves the server.
 
-**Nanoterra not told yet.** The switch is saved first, so the game's own site follows it at once. When Nanoterra does not answer or refuses, the
-card says "Nanoterra not told yet" with the reason, tells it again by itself every 30 seconds while the page is open (10 times at most), and "Tell
-Nanoterra again" does it now (a press of the state the game already has). A game with no Nanoterra secret says that Nanoterra is not told, and its own
-site still shows "Back soon".
+**Nanoterra not told yet.** The switch is saved first, so the game's own site follows it at once. While maintenance is on, the admin's header shows
+one line on every tab: "Players see "Back soon".", since when, "Nanoterra is told." or "Nanoterra not told yet.", and **Turn off** (since 0.21.0).
+When Nanoterra does not answer or refuses, the line says "Nanoterra not told yet." (the reason is under the switch in Settings), the panel tells it
+again by itself every 30 seconds while the page is open (10 times at most), and **Tell again** in the header does it now (a press of the state the game
+already has). A game with no Nanoterra secret says that Nanoterra is not told, and its own site still shows "Back soon".
 
 The settings are three rows of the admin store (`setting:maintenance`, `setting:maintenanceAt`, `setting:maintenanceToldAt`): the D1 and Firestore
 adapters keep them with no change of tables, and `adminStoreConformance` holds them. There is no note ("Back at 3 PM") in this first version: one
@@ -2493,24 +2766,25 @@ short label, the same words everywhere.
 ## The colour tokens of the panels (since 0.17.1)
 
 Every sheet and panel of the package reads the same `--n133-*` tokens (each list above names its own), each with a `--n133-dark-*` twin for the dark
-theme. The dark gem colour has two jobs, and since 0.17.1 each job has a token of its own, so a light sheet can pass 4.5:1 both ways. A game that sets
+theme. **The admin panel is the one exception since 0.21.0:** it reads none of them (its themes and its main key replace them: see "Themes"), and the
+admin's sign-in, drawn in its gate, reads none either. The dark gem colour has two jobs, and since 0.17.1 each job has a token of its own, so a light sheet can pass 4.5:1 both ways. A game that sets
 neither of the new tokens sees no change: each defaults to the value it had.
 
 | Token | What it paints | Default |
 |---|---|---|
 | `--n133-gem-dark` | a FILL (the passkey's row, the main keys, a chosen Settings key), and the edges, the focus rings, a switch, a slider and the pay sheet's time bar | `#0e8a72` (dark `#3fd8b6`) |
 | `--n133-on-gem-dark` | the TEXT on a `--n133-gem-dark` fill | `--n133-on-gem` (the friends panel: `#ffffff`, as before) |
-| `--n133-gem-text` | the gem colour as TEXT on the paper or the ground: a link, "Signed in as", the worn ✓, the friends' invite line, the admin's marks | `--n133-gem-dark` |
-| `--n133-on-gem` | the text on a `--n133-gem` fill (the shop's and the admin's main keys, the emote wheel's chosen place) | per sheet, as before |
+| `--n133-gem-text` | the gem colour as TEXT on the paper or the ground: a link, "Signed in as", the worn ✓, the friends' invite line | `--n133-gem-dark` |
+| `--n133-on-gem` | the text on a `--n133-gem` fill (the shop's main keys, the emote wheel's chosen place) | per sheet, as before |
 
 Where each new token is used:
 
-- `--n133-on-gem-dark`: the player's sign-in sheet and the admin's sign-in (`.n133s-pk`, the passkey's row; `.n133s-primary`, the main keys; in the light
+- `--n133-on-gem-dark`: the player's sign-in sheet (`.n133s-pk`, the passkey's row; `.n133s-primary`, the main keys; in the light
   theme only: the dark theme fills them with `--n133-dark-gem` and writes `--n133-dark-on-gem`); the options panel (`.n133o-seg-key[aria-checked="true"]`,
   a chosen choice; `.n133o-keycap[aria-pressed="true"]`, a key being set; `.n133o-primary`); the friends panel (`.n133f-primary`; `.n133f-badge.is-online`).
-- `--n133-gem-text`: the sign-in sheets (`a:not(.n133s-btn)`: "open a wallet", "open Nautilus on this computer" and the other links; `.n133s-done`, "Signed in
-  as nano_…"); the shop (`.n133s-look-worn` ✓); the friends panel (`.n133f-invite`); the admin panel (`.gate-icon`, `.who-mark`, the chosen theme's icon,
-  `.start-icon`, `.shelf-add-tile:hover`, and the KPI tiles' icons, `--accent` of `.kpi`).
+- `--n133-gem-text`: the player's sign-in sheet (`a:not(.n133s-btn)`: "open a wallet", "open Nautilus on this computer" and the other links; `.n133s-done`,
+  "Signed in as nano_…"); the shop (`.n133s-look-worn` ✓); the friends panel (`.n133f-invite`). (The admin panel's marks and the admin's sign-in read it
+  from 0.17.1 to 0.20.1.)
 - Unchanged, on `--n133-gem-dark`: every edge, focus ring and outline; the options' switch, slider and key-cap edges; the shop's time bar; the connect
   screens (their main key is a `--n133-gem` fill with `--n133-on-gem` text, and `--n133-gem-dark` is only its edge and the focus ring); the emote wheel.
 

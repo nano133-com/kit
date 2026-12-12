@@ -2,7 +2,7 @@
 // real adapters (./summary.ts), so it is the reference for what a summary says.
 
 import { summarize, type CreditRow, type OrderRow } from "./summary.js";
-import { SETTING_KEYS, settingRows, type AdminLogin, type AdminStore, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "./store.js";
+import { SETTING_KEYS, settingRows, type AdminLogin, type AdminStore, type SentMark, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "./store.js";
 import type { GamePatch } from "./switches.js";
 
 export type MemoryStore = AdminStore & {
@@ -14,6 +14,8 @@ export type MemoryStore = AdminStore & {
   owned: { player: string; lookId: string; at: number }[];
   /** The credits of paid plays (the shop's), for the plays' numbers. */
   credits: CreditRow[];
+  /** The marks of the payments sent back, by order id (an adapter keeps them in its meta table). */
+  readonly marks: Map<string, SentMark>;
   rate: StoreSummary["rate"];
   /** The admin sign-ins and the count of admin sessions, when the store was made with `logins: true`. */
   logins: (AdminLogin & Record<string, unknown>)[];
@@ -31,6 +33,7 @@ export function createMemoryStore(seed: { orders?: OrderRow[]; owned?: { player:
     orders: seed.orders ?? [],
     owned: seed.owned ?? [],
     credits: seed.credits ?? [],
+    marks: new Map(),
     rate: seed.rate ?? null,
     logins: [],
     adminSessions: 0,
@@ -48,6 +51,13 @@ export function createMemoryStore(seed: { orders?: OrderRow[]; owned?: { player:
     },
     async summary(now: number, options?: SummaryOptions): Promise<StoreSummary> {
       return summarize(store.orders, store.owned, store.rate, now, store.credits, options);
+    },
+    async sentMarks() {
+      return [...store.marks.values()].map((m) => ({ ...m }));
+    },
+    async markSentBack(mark: SentMark) {
+      store.marks.set(mark.id, { id: mark.id, sent: mark.sent, at: mark.at, by: mark.by });
+      store.writes++;
     },
   };
   if (seed.logins) {

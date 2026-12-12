@@ -1,23 +1,20 @@
 // The Friends key and panel in a fake DOM (happy-dom): the Nanoterra window's contract (v1) and the game's own list against the REAL handler and the
-// memory store. Also the admin Game card's friends choice.
+// memory store. (The admin's friends choice, in Settings, is test/admin-game-card.test.ts.)
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { Window } from "happy-dom";
 import { createFriendsHandler, createMemoryFriends, type PlayerDirectory } from "../src/friends/index.js";
 import { readWindowMessage, whereText, windowUrl } from "../src/friends/panel/window.js";
-import { DEFAULT_LEGAL, type GameState } from "../src/admin/index.js";
 
 const ORIGIN = "https://game.example";
 const NANO = "https://nanoterra.party";
 let mountFriends: typeof import("../src/friends/panel/index.js").mountFriends;
-let gameCard: typeof import("../src/admin/panel/index.js").gameCard;
 let win: Window;
 
 before(async () => {
   win = new Window({ url: ORIGIN });
   Object.assign(globalThis, { document: win.document, window: win, HTMLElement: win.HTMLElement, Node: win.Node, Event: win.Event, KeyboardEvent: win.KeyboardEvent });
   ({ mountFriends } = await import("../src/friends/panel/index.js"));
-  ({ gameCard } = await import("../src/admin/panel/index.js"));
 });
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -410,40 +407,6 @@ test("own: the show-online choice is saved", async () => {
   await settle();
   assert.equal(store.prefs.get("uid-ann"), false);
   f.destroy();
-});
-
-// ---- the admin Game card's friends choice ----
-
-test("the Game card has a three-way friends choice: a radio group, saved at once, with its sentence", async () => {
-  let state: GameState = { character: "nanoterra", signin: "exchange", friends: "nanoterra", emotes: "on", freePlay: "on", fromAdmin: { character: false, signin: false, friends: false, emotes: false, freePlay: false }, legal: DEFAULT_LEGAL };
-  const posts: unknown[] = [];
-  const api = {
-    get: async <T>() => state as T,
-    post: async <T>(_path: string, body?: unknown) => {
-      posts.push(body);
-      state = { ...state, ...(body as object), fromAdmin: { ...state.fromAdmin, friends: true } };
-      return state as T;
-    },
-  };
-  const card = gameCard(api, state);
-  document.body.append(card);
-  const group = card.querySelector('[role="radiogroup"]')!;
-  const keys = [...group.querySelectorAll('[role="radio"]')] as HTMLButtonElement[];
-  assert.deepEqual(keys.map((k) => k.textContent), ["Nanoterra", "The game's own", "Off"]);
-  assert.deepEqual(keys.map((k) => k.getAttribute("aria-checked")), ["true", "false", "false"]);
-  assert.deepEqual(keys.map((k) => k.tabIndex), [0, -1, -1]);
-  assert.match(card.textContent!, /Friends list/);
-  assert.match(card.textContent!, /Five choices about your game/);
-  keys[1].click();
-  await settle();
-  assert.deepEqual(posts, [{ friends: "own" }]);
-  assert.deepEqual(keys.map((k) => k.getAttribute("aria-checked")), ["false", "true", "false"]);
-  assert.match(card.querySelector("#switch-friends-note")!.textContent!, /^The game's own:/);
-  keys[1].dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowRight" }) as unknown as Event);
-  await settle();
-  assert.deepEqual(posts.at(-1), { friends: "off" });
-  assert.equal(keys[2].getAttribute("aria-checked"), "true");
-  card.remove();
 });
 
 test("one dim for both panels: the friends scrim and the options scrim read --n133-scrim (the options' dark theme --n133-dark-scrim first), with today's dims as the defaults", async () => {

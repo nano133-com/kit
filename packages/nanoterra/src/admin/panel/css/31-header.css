@@ -1,0 +1,92 @@
+/* ==========================================================================================================================
+   31-header: the header (header.ts), the site's pattern. At the left the game's name on a sign (.cd-sign) and its mode tag
+   ("Live" or "Test mode", a bk-tag); at the right the way out ("Back to the game", "Sign out", bk bk--s); no box around it.
+   With maintenance on, one paper line in the header on every page (.adm-state: the "Maintenance" tag, "Players see “Back
+   soon”.", "Turn off"). From the design work's final.css; the markup is final/build/pages.mjs `chrome()`.
+   Without the mount option `header` the panel draws no header, and the game's own admin-head stays above the panel.
+   ========================================================================================================================== */
+
+/* ---- The header: the site's pattern. The game's sign and its mode at the left, the way out at the right, no box ------- */
+.n133-admin .adm-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 12px;
+}
+.n133-admin .adm-id {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+/* Only while the Maintenance line shows: header.ts keeps it in the page, [hidden], when maintenance is off. */
+.n133-admin .adm-top > .adm-state:not([hidden]) + .adm-top-keys,
+.n133-admin .adm-id:has(+ .adm-state:not([hidden])) {
+  flex: none;
+}
+.n133-admin .adm-id .cd-sign {
+  font-size: calc(18px * var(--text-scale, 1));
+}
+.n133-admin .adm-top-keys {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+/* ---- The state line: maintenance is on. One paper line under the header on every page (not Settings: its switch says it) */
+.n133-admin .adm-state {
+  display: flex;
+  flex: 1 1 520px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 8px 10px calc(8px + var(--dlg-band)) 12px;
+}
+.n133-admin .adm-state-words {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-state-words b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-state-words small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+}
+/* A panel under 1100 px: the maintenance line leaves the header's row and takes the whole width under it. */
+@container n133 (max-width: 1067px) {
+  .n133-admin .adm-state {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-id .cd-sign {
+    font-size: calc(15px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-top-keys {
+    gap: 6px;
+  }
+  .n133-admin .adm-top-keys .bk {
+    padding: 0 10px;
+  }
+  .n133-admin .adm-top-keys .bk.adm-out {
+    width: 44px;
+    padding: 0;
+  }
+  .n133-admin .adm-state > .bk {
+    margin-left: auto;
+  }
+  .n133-admin .adm-state-words {
+    flex-basis: 100%;
+    order: 3;
+  }
+}

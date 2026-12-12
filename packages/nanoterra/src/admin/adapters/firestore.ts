@@ -1,19 +1,22 @@
 // The admin store for a game on Firestore (the Admin SDK). The package has no Firebase dependency: the adapter uses the small interface below, which the
-// Admin SDK's `Firestore` fits. It writes ONLY the thirteen settings (SETTING_KEYS); everything else it does is a read.
+// Admin SDK's `Firestore` fits. It writes ONLY the thirteen settings (SETTING_KEYS) and the marks of the payments sent back (meta/sentback:<order id>);
+// everything else it does is a read.
 //
 // The data model (the names a game must have; only the four collection names can be changed):
 //   meta/{key}          { value: string, at: number }          keys "setting:character", "setting:signin", "setting:friends", "setting:emotes", "setting:freePlay", the Legal card's
 //                                                              "setting:adultsOnly", "setting:sellLives", "setting:refundDays", "setting:refundWords", "setting:lawsConfirmedAt", the Maintenance card's
-//                                                              "setting:maintenance", "setting:maintenanceAt", "setting:maintenanceToldAt", and "rate" (value is JSON { usd, sources })
+//                                                              "setting:maintenance", "setting:maintenanceAt", "setting:maintenanceToldAt", "rate" (value is JSON { usd, sources }),
+//                                                              and "sentback:<order id>" (value "owner", "chain" or "undone": a payment sent back, or the owner's Undo)
 //   orders/{id}         { player, lookId, usd, amount, status, createdAt, expiresAt, paidAt, payer, hash }   `amount` is the raw amount as text
 //   owned/{player__lookId}  { player, lookId, orderId, grantedAt }
 //   credits/{orderId}   { player, playId, grantedAt, expiresAt, usedAt }   the shop's credits of paid plays (read for the plays' numbers; none when the game sells no plays)
 //   (an order's `kind` is "play" for a play's order; a missing kind reads as a look's)
 //
 // The summary reads the newest 5000 orders (the counts and the totals are over those), every owned look and every credit: for a small game. A big game should keep running totals.
+// The marks are read with the whole meta collection (a few settings and one document per payment sent back): one query.
 
 import { parseRate, summarize, type CreditRow, type OrderRow } from "../summary.js";
-import { SETTING_KEYS, settingRows, type AdminStore, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
+import { SENT_BACK_PREFIX, SETTING_KEYS, sentMarkOf, sentMarkValue, settingRows, type AdminStore, type SentMark, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
 import type { GamePatch } from "../switches.js";
 
 export interface FirestoreDocLike {
@@ -89,6 +92,17 @@ export function createFirestoreStore(db: FirestoreLike, collections: { meta?: st
         return { orderId: d.id, player: text(c.player), playId: text(c.playId), grantedAt: num(c.grantedAt), expiresAt: num(c.expiresAt, -Infinity), usedAt: typeof c.usedAt === "number" ? c.usedAt : null };
       });
       return summarize(rows, list, parseRate(rate?.value, rate?.at), now, paid, options);
+    },
+
+    async sentMarks(): Promise<SentMark[]> {
+      const docs = (await db.collection(meta).get()).docs.filter((d) => d.id.startsWith(SENT_BACK_PREFIX));
+      return docs.map((d) => sentMarkOf(d.id, d.data().value, d.data().at)).filter((m): m is SentMark => m !== null);
+    },
+
+    async markSentBack(mark: SentMark) {
+      const batch = db.batch();
+      batch.set(db.collection(meta).doc(`${SENT_BACK_PREFIX}${mark.id}`), { value: sentMarkValue(mark), at: Math.floor(mark.at) });
+      await batch.commit();
     },
   };
 }

@@ -11,7 +11,7 @@
 import type { AdminRoute } from "./handler.js";
 import { DEFAULT_LEGAL } from "./legal.js";
 import { mergeLegal } from "./legalRules.js";
-import { SETTING_KEYS, type AdminStore, type SettingName, type StoredSettings } from "./store.js";
+import { SETTING_KEYS, type AdminStore, type SentMark, type SettingName, type StoredSettings } from "./store.js";
 import { ORDERS_SHOWN, type CreditRow, type OrderRow } from "./summary.js";
 import { mergeMaintenance } from "./switches.js";
 
@@ -325,9 +325,22 @@ export function adminConformance(host: ConformanceHost): ConformanceCase[] {
 
   add("a body that is far too big is refused and changes nothing", async () => {
     const big = JSON.stringify({ character: "own", pad: "x".repeat(100_000) });
-    for (const route of host.routes.filter((r) => r.method === "POST" && r.path.endsWith("/game"))) {
+    for (const route of host.routes.filter((r) => r.method === "POST" && (r.path.endsWith("/game") || r.path.endsWith("/sendback")))) {
       const got = await read(await send("owner", { method: "POST", path: route.path, headers: good(), body: big }));
       check(got.status === 413 || got.status === 400, `POST ${route.path} with 100 KB: expected 413 or 400, got ${got.status}`);
+    }
+  });
+
+  add("(when the admin has \"I sent it\") a send-back press is a POST of { id, sent } only: a GET is refused for the owner too, a body that is not that is 400, and an id that is no payment to send back is 404", async () => {
+    for (const route of host.routes.filter((r) => r.method === "POST" && r.path.endsWith("/sendback"))) {
+      const get = await read(await send("owner", { method: "GET", path: route.path, headers: good() }));
+      check(get.status === 405, `GET ${route.path} as owner: expected 405, got ${get.status}`);
+      for (const bad of ["{}", "[]", "not json", JSON.stringify({ id: "x", sent: "yes" }), JSON.stringify({ id: "../x", sent: true }), JSON.stringify({ id: "x", sent: true, by: "chain" })]) {
+        const got = await read(await send("owner", { method: "POST", path: route.path, headers: good(), body: bad }));
+        check(got.status === 400 && typeof got.json?.error === "string", `POST ${route.path} with ${bad}: expected 400 with an error, got ${got.status} ${got.text.slice(0, 120)}`);
+      }
+      const none = await read(await send("owner", { method: "POST", path: route.path, headers: good(), body: JSON.stringify({ id: "no-such-payment-0", sent: true }) }));
+      check(none.status === 404 && typeof none.json?.error === "string", `POST ${route.path} with an id that is no payment to send back: expected 404 with an error, got ${none.status} ${none.text.slice(0, 120)}`);
     }
   });
 
@@ -503,8 +516,14 @@ export function adminStoreConformance(make: () => Promise<StoreHarness>): Confor
   add(`the summary lists the newest ${ORDERS_SHOWN} orders, newest first, and still counts them all`, async ({ store, seed }) => {
     const rows: OrderRow[] = [];
     for (let i = 0; i < ORDERS_SHOWN + 5; i++) rows.push(order(`o${String(i).padStart(4, "0")}`, { createdAt: NOW - 100_000 + i, status: "paid", hash: `H${i}` }));
+    // The oldest order of all is a late payment: past the list's cap, it is still a payment to send back.
+    rows.push(order("late-0", { createdAt: NOW - 200_000, expiresAt: NOW - 199_000, paidAt: NOW - 150_000, status: "paid_late", payer: B, hash: "HL" }));
     await seed({ orders: rows });
     const s = await store.summary(NOW);
+    if (s.late !== undefined) {
+      const late = JSON.stringify(s.late);
+      check(s.late.length === 1 && s.late[0].orderId === "late-0" && s.late[0].why === "paid_late" && s.late[0].payer === B && s.late[0].xno === "0.25" && s.late[0].usd === "0.25" && s.late[0].paidAt === NOW - 150_000, `the late payments list every one, past the cap of the orders' list too: ${late.slice(0, 300)}`);
+    }
     check(s.orders.length === ORDERS_SHOWN, `expected ${ORDERS_SHOWN} orders, got ${s.orders.length}`);
     check(s.orders[0].id === `o${String(ORDERS_SHOWN + 4).padStart(4, "0")}`, `the first order must be the newest, got ${s.orders[0].id}`);
     check(s.orders.every((o, i, all) => i === 0 || all[i - 1].createdAt >= o.createdAt), "the orders are not newest first");
@@ -585,6 +604,37 @@ export function adminStoreConformance(make: () => Promise<StoreHarness>): Confor
     check(before.includes("o1") && before.includes(String(NOW - 40 * DAY)), "the snapshot must hold the credits");
     await h.store.saveSettings({ freePlay: "off", adultsOnly: "off", sellLives: "on", refundDays: 3, refundWords: "Ask me.", confirmLaws: true }, NOW + 1);
     check((await h.snapshot()) === before, "saving the settings changed a credit or an order");
+  });
+
+  add("(when the store keeps the marks of payments sent back) one mark per order id, read back with its time and who made it; the owner's Undo is kept as not sent; a mark changes no order, no owned look, no credit, no rate and no setting", async (h) => {
+    const { store } = h;
+    if (!store.sentMarks && !store.markSentBack) return;
+    check(Boolean(store.sentMarks && store.markSentBack), "a store with one of sentMarks and markSentBack needs both");
+    await h.seed({
+      orders: [order("late-a", { status: "paid_late" }), order("late-ab", { status: "paid_late", payer: B, paidAt: NOW - 400 }), order("sale-1", {})],
+      owned: [{ player: A, lookId: "mint-cap", at: NOW }],
+      rate: { value: JSON.stringify({ usd: 1.2, sources: ["x"] }), at: NOW },
+    });
+    await store.saveSettings({ signin: "none", freePlay: "off" }, NOW);
+    const marks = async () => (await store.sentMarks!()).map((m) => ({ id: m.id, sent: m.sent, at: m.at, by: m.by })).sort((a, b) => (a.id < b.id ? -1 : 1));
+    check((await marks()).length === 0, "a new store has no marks");
+    const summary = JSON.stringify(await store.summary(NOW));
+    const settings = JSON.stringify(await store.readSettings());
+    const want = (list: SentMark[]) => JSON.stringify(list.sort((a, b) => (a.id < b.id ? -1 : 1)));
+    await store.markSentBack!({ id: "late-a", sent: true, at: NOW + 1, by: "owner" });
+    await store.markSentBack!({ id: "late-ab", sent: true, at: NOW + 2, by: "chain" });
+    check(JSON.stringify(await marks()) === want([{ id: "late-a", sent: true, at: NOW + 1, by: "owner" }, { id: "late-ab", sent: true, at: NOW + 2, by: "chain" }]), `the two marks read back: ${JSON.stringify(await marks())}`);
+    // The owner's Undo is kept (not sent, by the owner), and one id has one mark: a new one replaces the old.
+    await store.markSentBack!({ id: "late-ab", sent: false, at: NOW + 3, by: "owner" });
+    await store.markSentBack!({ id: "late-a", sent: true, at: NOW + 4, by: "owner" });
+    check(JSON.stringify(await marks()) === want([{ id: "late-a", sent: true, at: NOW + 4, by: "owner" }, { id: "late-ab", sent: false, at: NOW + 3, by: "owner" }]), `after the Undo and a second press: ${JSON.stringify(await marks())}`);
+    check(JSON.stringify(await store.summary(NOW)) === summary, "a mark changed the summary: an order, an owned look, a credit or the rate");
+    check(JSON.stringify(await store.readSettings()) === settings, "a mark changed a setting");
+    // Many marks are all read (a store that reads them by a list of ids must not stop at a limit of bound values), and an id is read whole.
+    for (let i = 0; i < 120; i++) await store.markSentBack!({ id: `m${i}`, sent: true, at: NOW + 10 + i, by: "owner" });
+    const all = await marks();
+    check(all.length === 122 && all.filter((m) => m.id.startsWith("m")).every((m) => m.at === NOW + 10 + Number(m.id.slice(1))), `expected 122 marks, got ${all.length}`);
+    check(JSON.stringify(await store.summary(NOW)) === summary, "the marks changed the summary");
   });
 
   // The sign-in list and "sign out everywhere" are optional: a store that has them must pass these cases (a store that has not skips them).

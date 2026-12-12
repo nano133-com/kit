@@ -1,11 +1,23 @@
 // The numbers of the summary from the rows of the orders, the same for every adapter: the counts by status, the totals and the shape of an order; and
 // the plays' numbers from the play orders and the credits (`playsSummary`). An adapter reads its rows; this file turns them into a `StoreSummary`.
+// The handler's parts that are pure live here too: what went back of the payments to send back (the marks, the totals, the chain's match) and the
+// status's warnings as data (the notes and the setup facts).
 
 import { FORGOTTEN } from "../shop/store.js";
-import { isRawText, usdDecimals, xnoText } from "./amount.js";
-import type { AdminOrder, Money, PlayStats, SendBack, StoreSummary, SummaryOptions } from "./store.js";
+import { RAW_PER_XNO, isRawText, usdDecimals, xnoText } from "./amount.js";
+import type { AdminNote, AdminOrder, AdminStatus, LateBack, Money, NoteCode, PlayStats, SendBack, SentMark, SentState, SetupFacts, StoreSummary, SummaryOptions } from "./store.js";
 
 export { parseRate } from "./rate.js";
+
+/**
+ * The raw amount of an XNO text as `xnoText` writes it ("0.2512", "3"), or null for any other text. The summary keeps amounts as that text, so this is
+ * the way back to raw for a sum: exact, because `xnoText` keeps every significant digit.
+ * It lives here and not in amount.ts: amount.ts is in the shop's, the wheel's and the sign-in's bundles, and only the server needs this.
+ */
+export function rawOfXno(xno: unknown): string | null {
+  const m = typeof xno === "string" ? /^(\d{1,12})(?:\.(\d{1,30}))?$/.exec(xno) : null;
+  return m ? (BigInt(m[1]) * RAW_PER_XNO + BigInt((m[2] ?? "").padEnd(30, "0"))).toString() : null;
+}
 
 /** An order as an adapter reads it: the amount is the raw amount (digits), the times are ms. */
 export type OrderRow = {
@@ -144,6 +156,25 @@ export function addPlays(base: StoreSummary, lateRows: readonly { amountRaw: str
   };
 }
 
+/** The late payments to send back: every row paid after its order ended (status "paid_late"), oldest payment first. Pure. */
+export function lateBack(rows: readonly OrderRow[]): LateBack[] {
+  return rows
+    .filter((o) => o.status === "paid_late")
+    .map((o): LateBack => ({
+      orderId: o.id,
+      why: "paid_late",
+      lookId: o.lookId,
+      ...(o.kind === "play" ? { kind: "play" as const } : {}),
+      player: o.player,
+      payer: o.payer,
+      xno: isRawText(o.amountRaw) ? xnoText(o.amountRaw) : "0",
+      usd: o.usd,
+      paidAt: o.paidAt,
+      hash: o.hash,
+    }))
+    .sort((a, b) => (a.paidAt ?? 0) - (b.paidAt ?? 0) || (a.orderId < b.orderId ? -1 : 1));
+}
+
 /** The whole summary from ALL the rows (for a store that reads the rows itself: Firestore, memory), with the credits when the game sells plays. */
 export function summarize(rows: readonly OrderRow[], owned: readonly { player: string; lookId: string; at: number }[], rate: StoreSummary["rate"], now: number, credits: readonly CreditRow[] = [], options: SummaryOptions = {}): StoreSummary {
   const counts = { open: 0, paid: 0, expired: 0, paid_late: 0 };
@@ -158,6 +189,136 @@ export function summarize(rows: readonly OrderRow[], owned: readonly { player: s
     orders: shapeOrders(rows, now),
     players: shapePlayers(owned),
     rate,
+    late: lateBack(late),
   };
   return addPlays(base, late, rows.filter((o) => o.kind === "play" && (o.status === "paid" || o.status === "paid_late")), credits, now, options);
+}
+
+// ---- the payments sent back ("I sent it", and the chain) ----
+
+/** A payment to send back with no mark, or with the owner's Undo: not sent. */
+export const NOT_SENT: SentState = { sent: false, sentAt: null, sentBy: null };
+
+/** The state of one payment to send back, from the store's marks by id. */
+export const sentStateOf = (marks: ReadonlyMap<string, SentMark>, id: string): SentState => {
+  const m = marks.get(id);
+  return m?.sent ? { sent: true, sentAt: m.at, sentBy: m.by } : NOT_SENT;
+};
+
+/** Money minus money, never below zero: the count, the raw amount (from the XNO text, which is exact) and the dollars in whole $0.0001 steps. */
+function minus(a: Money, b: Money): Money {
+  const raw = BigInt(rawOfXno(a.xno) ?? "0") - BigInt(rawOfXno(b.xno) ?? "0");
+  const steps = toSteps(a.usd) - toSteps(b.usd);
+  return { count: Math.max(0, a.count - b.count), xno: xnoText((raw > 0n ? raw : 0n).toString()), usd: usdDecimals(Math.max(0, steps) / 10_000) };
+}
+
+/**
+ * "To send back" and "Sent back": `total` is the store's own sum of every payment to send back (the late payments and the paid plays); `sent` are the
+ * ones marked sent. What is still to send back is the total less those, so a store's sum over every late payment stays the base (the list of orders
+ * has a cap; the sum has none). Pure.
+ */
+export function sendBackTotals(total: Money, sent: readonly { xno: string; usd: string }[]): { sendBack: Money; sentBack: Money } {
+  const sentBack = moneyOf(sent.map((x) => ({ amountRaw: rawOfXno(x.xno) ?? "0", usd: x.usd })));
+  return { sendBack: minus(total, sentBack), sentBack };
+}
+
+/** A send FROM the game's own address that the unmatched read saw on the chain: to whom, how much (raw), when the node saw it, and whether the read paired it with an unmatched payment (it answers that one). */
+export type ChainSend = { to: string; amountRaw: string; at: number | null; paired?: boolean };
+
+const ADDRESS = /^(?:nano|xrb)_[13][13456789abcdefghijkmnopqrstuwxyz]{59}$/;
+
+/** The sends of an unmatched read's answer (`sends`), the good ones only: an address, a raw amount that is not 0, a time or null. Anything else is dropped. */
+export function chainSends(answer: unknown): ChainSend[] {
+  const list = answer && typeof answer === "object" && (answer as { read?: unknown }).read === true ? (answer as { sends?: unknown }).sends : undefined;
+  if (!Array.isArray(list)) return [];
+  const out: ChainSend[] = [];
+  for (const s of list as Record<string, unknown>[]) {
+    if (!s || typeof s !== "object" || typeof s.to !== "string" || !ADDRESS.test(s.to) || !isRawText(s.amountRaw) || BigInt(s.amountRaw) === 0n) continue;
+    const at = typeof s.at === "number" && Number.isFinite(s.at) && s.at > 0 ? s.at : null;
+    out.push({ to: s.to.replace(/^xrb_/, "nano_"), amountRaw: s.amountRaw, at, paired: s.paired === true });
+  }
+  return out;
+}
+
+/**
+ * The payments to send back that the chain shows as sent, for the automatic mark (by "chain"). Only when the data makes it safe:
+ *  - the payment has no mark at all (a payment the owner marked, or undid, is the owner's: the chain never changes it);
+ *  - exactly ONE order is a payment of that amount by that payer: the payment itself. Two (two late payments of one amount, or a late payment and a sale
+ *    of the same amount, which the owner may have refunded) make any send ambiguous, so none of them is marked: the owner's key decides. So one send
+ *    can never mark two payments;
+ *  - a send from the game's address to that payer, of exactly that amount, seen at or after the payment (both times known), and not one that the read
+ *    paired with an unmatched payment (that send answered the unmatched one).
+ * `orders` are the other orders that could be the one a send answers (the summary's list: paid and paid late). Returns the ids to mark and the time of
+ * the first such send. Pure.
+ */
+export function chainSent(
+  items: readonly { orderId: string; payer: string | null; xno: string; paidAt: number | null }[],
+  orders: readonly { id: string; status: string; payer: string | null; xno: string }[],
+  marks: ReadonlyMap<string, SentMark>,
+  sends: readonly ChainSend[],
+): { id: string; at: number }[] {
+  const key = (payer: string, xno: string) => `${payer}|${xno}`;
+  const who = new Map<string, Set<string>>();
+  const add = (payer: string | null, xno: string, id: string) => {
+    if (!payer || payer === FORGOTTEN) return;
+    const k = key(payer, xno);
+    (who.get(k) ?? who.set(k, new Set()).get(k)!).add(id);
+  };
+  for (const x of items) add(x.payer, x.xno, x.orderId);
+  for (const o of orders) if (o.status === "paid" || o.status === "paid_late") add(o.payer, o.xno, o.id);
+  const out: { id: string; at: number }[] = [];
+  for (const x of items) {
+    if (marks.has(x.orderId) || x.paidAt === null || !x.payer || who.get(key(x.payer, x.xno))?.size !== 1) continue;
+    let first: number | null = null;
+    for (const s of sends) {
+      if (s.paired || s.at === null || s.to !== x.payer || xnoText(s.amountRaw) !== x.xno || s.at < x.paidAt) continue;
+      if (first === null || s.at < first) first = s.at;
+    }
+    if (first !== null) out.push({ id: x.orderId, at: first });
+  }
+  return out;
+}
+
+// ---- the setup facts and the notes ----
+
+/**
+ * The warning lines that the kit writes (the shop's `status()` of "@nano133/nanoterra/shop/worker"), and the ones the game starter writes and every
+ * game copied word for word, each with its code. A line that matches none of these is the game's own: it gets no code. A test pins the kit's lines
+ * against the shop's real `status()`, so a change of those words there fails here.
+ */
+export const KIT_NOTES: readonly (readonly [NoteCode, string | RegExp])[] = [
+  ["test_mode", "Test mode is on (TEST_MODE). Pay screens say TEST MODE: DO NOT PAY."],
+  ["no_address", "Test mode: no receive address is set."],
+  ["no_turnstile", "Turnstile is OFF: set both TURNSTILE_SITE_KEY and the secret TURNSTILE_SECRET."],
+  ["no_turnstile", "Turnstile is OFF: sign-in and orders are not checked for bots. Add a free Turnstile widget (see README)."],
+  ["no_node_key", "No NODE_API_KEY: payments are checked on public Nano nodes only, which promise no uptime."],
+  ["no_nanoterra_id", `Friends list: add "nanoterraId" to game.config.json (your game's id on Nanoterra) after Nanoterra lists your game.`],
+  ["paid_late", /^(?:1 payment came late\. Send it back|[1-9]\d{0,8} payments came late\. Send each one back) by hand from your wallet \(see "Paid late"\)\.$/],
+  ["rounds_back", /^(?:1 paid round goes back to its payer\. Send it back|[1-9]\d{0,8} paid rounds go back to their payers\. Send each one back) by hand from your wallet \(see "To send back"\)\.$/],
+];
+
+/** The status's warnings as data, in the same order: each line word for word, with the code of the kit's line it is (none for the game's own). */
+export function notesOf(warnings: unknown): AdminNote[] {
+  if (!Array.isArray(warnings)) return [];
+  return warnings
+    .filter((w): w is string => typeof w === "string")
+    .map((text) => {
+      const hit = KIT_NOTES.find(([, line]) => (typeof line === "string" ? line === text : line.test(text)));
+      return hit ? { code: hit[0], text } : { text };
+    });
+}
+
+/**
+ * The setup facts. A fact the game states in its status wins (`turnstile`, and `nodeKey` and `nanoterraId` for a game that gives them); else it is read
+ * from the codes of the kit's own lines, so a game that only passes the shop's status changes nothing. `nanoterraId` is false only while the game says
+ * that its id is missing (the starter says so only while its friends list is Nanoterra's).
+ */
+export function setupOf(status: Pick<AdminStatus, "testMode" | "turnstile" | "nodeKey" | "nanoterraId">, notes: readonly AdminNote[]): SetupFacts {
+  const has = (code: NoteCode) => notes.some((n) => n.code === code);
+  return {
+    testMode: status.testMode === true,
+    turnstile: typeof status.turnstile === "boolean" ? status.turnstile : !has("no_turnstile"),
+    nodeKey: typeof status.nodeKey === "boolean" ? status.nodeKey : !has("no_node_key"),
+    nanoterraId: typeof status.nanoterraId === "boolean" ? status.nanoterraId : !has("no_nanoterra_id"),
+  };
 }

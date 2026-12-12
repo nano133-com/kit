@@ -1,6 +1,6 @@
 ---
 name: add-friends-list
-description: Add a friends list to a Nanoterra game with @nano133/nanoterra/friends - the player's Nanoterra friends in a Nanoterra window, or a full friends list of the game's own players on the game's own D1 or Firestore database, chosen by the admin's Game card. Use when the user asks for friends, a friends list, invites or online friends in a game made with the Nanoterra kit or the game starter.
+description: Add a friends list to a Nanoterra game with @nano133/nanoterra/friends - the player's Nanoterra friends in a Nanoterra window, or a full friends list of the game's own players on the game's own D1 or Firestore database, chosen by the admin's Game switches. Use when the user asks for friends, a friends list, invites or online friends in a game made with the Nanoterra kit or the game starter.
 ---
 
 # Add a friends list

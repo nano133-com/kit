@@ -1,0 +1,439 @@
+/* ==========================================================================================================================
+   50-looks: the Looks tab (views/looks.ts, shelf.ts, rounds.ts). The next step's looks agent owns this file.
+   The head (the sign, the filter keys, the sort), the look tiles (each one block key: the game's own picture on a flat
+   field, the name, the price tag and the count), the rounds, the look sheet (beside the tiles on a wide panel, in their
+   place on a phone) and the Draft bar (the tab's one save: a solid ground and a 2 px line on top, no glass). Editing sends no
+   request. From the design work's final.css; the mocks are looks.html and look-edit.html.
+   The tiles' row: 7 tiles from 1100 px of panel (its inside from 1068 px: 30-base says why the queries are 32 px less). The
+   mock's window broke at 1199 px, but its frame stopped at 1120 px; a game's admin page gives the panel about 1120 px of a
+   wide window, and must show the mock's 7 tiles there.
+   ========================================================================================================================== */
+
+/* ---- Looks: the head, the tiles, the rounds ---------------------------------------------------------------------------- */
+.n133-admin .adm-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+  "head"
+  "grid"
+  "rounds"
+  "draft";
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-shop.is-open {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 468px);
+  grid-template-areas:
+  "head edit"
+  "grid edit"
+  "rounds edit"
+  "draft draft";
+}
+.n133-admin .adm-shop-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+.n133-admin .adm-shop-head .cd-sign {
+  font-size: calc(16px * var(--text-scale, 1));
+}
+.n133-admin .adm-looks {
+  grid-area: grid;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+.n133-admin .adm-shop.is-open .adm-looks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.n133-admin .adm-rounds {
+  grid-area: rounds;
+}
+.n133-admin .adm-edit {
+  grid-area: edit;
+}
+.n133-admin .adm-shop > .adm-draft {
+  grid-area: draft;
+}
+/* A look tile: the game's own picture on a flat field, an ink line, the name, the price tag and the count (.igs-tile). */
+.n133-admin .bk.adm-look {
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 178px;
+  padding: 0 0 6px;
+}
+.n133-admin .adm-look > .adm-pic {
+  align-self: stretch;
+  width: auto;
+  height: 96px;
+  border: 0;
+  border-bottom: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: 0;
+  /* The field fills the key's face to its edges, so it takes the face's cut corner (block-key.css: the cut less 0.59 of the
+  stroke). Without it the field's square corner covers the cut. */
+  clip-path: polygon(0 0, calc(100% - (var(--bk-cut) - 0.59 * var(--bk-edge))) 0, 100% calc(var(--bk-cut) - 0.59 * var(--bk-edge)), 100% 100%, 0 100%);
+}
+.n133-admin .adm-look b {
+  max-width: 100%;
+  padding: 0 6px;
+  font: 800 calc(14.5px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-look-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  padding: 0 4px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-look-line .bk-tag {
+  padding: 2px 6px;
+}
+/* The mark hangs on the tile's top edge (as a sign hangs on a panel), so it never covers the look's picture. A tile can hang
+   more than one ("Changed" and "2 problems"): they stand side by side in .adm-look-marks, which takes no room in the tile. Each
+   tag (.adm-look-mark) stays in the flow of its holder: block-key.css keeps it positioned for its face and its ink. */
+.n133-admin .adm-look-marks {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  right: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+.n133-admin .bk.adm-look.is-add {
+  justify-content: center;
+  padding: 8px;
+}
+/* The game's own picture of a look (the mount option lookPicture) in the picture's field: the flat picture until it is drawn. */
+.n133-admin .adm-pic > .shelf-preview {
+  display: grid;
+  place-items: center;
+}
+.n133-admin .adm-pic > .shelf-preview > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+/* A look the draft removed: a dashed tile on the ground (not a key: its one key is "Put back"), the picture faded behind its
+   name. Removing does not ask, because this tile undoes it. */
+.n133-admin .adm-look--gone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 178px;
+  padding: 0 0 8px;
+  border: var(--dlg-stroke-s) dashed var(--ink-3);
+  border-radius: var(--radius-m);
+  color: var(--ink-2);
+  text-align: center;
+}
+.n133-admin .adm-look--gone > .adm-pic {
+  border-bottom: var(--dlg-stroke-s) dashed var(--ink-3);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: none;
+  clip-path: none;
+  opacity: 0.45;
+}
+.n133-admin .adm-look--gone > b {
+  text-decoration: line-through;
+}
+.n133-admin .adm-look--gone > .bk {
+  margin-top: auto;
+}
+/* "No look here.": a filter with no look (the "Add a look" tile stays after it). */
+.n133-admin .adm-looks-empty {
+  grid-column: 1 / -1;
+  padding: 10px 0;
+  color: var(--ink-2);
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A round the draft removed: its name struck through and a dashed line above it, with "Put back". */
+.n133-admin .adm-rounds .adm-list > li.adm-gone {
+  border-top-style: dashed;
+}
+.n133-admin .adm-rounds .adm-gone-name {
+  color: var(--dlg-paper-muted);
+  text-decoration: line-through;
+}
+.n133-admin .adm-rounds-none {
+  padding: 8px 0;
+  font: 600 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* The look sheet: the one look being changed. Beside the tiles on a wide screen; in their place on a phone. */
+.n133-admin .adm-edit .nt-panel-in {
+  gap: 16px;
+}
+.n133-admin .adm-edit-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+/* The sheet's Close key stands level with the look's picture, not with the sign. */
+.n133-admin .bk.adm-close {
+  margin-top: 10px;
+}
+.n133-admin .adm-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.n133-admin .adm-edit-head > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.n133-admin .adm-edit-head b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-field {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.n133-admin .adm-field-head .nt-label {
+  display: block;
+}
+.n133-admin .adm-was {
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+/* The price steps: bk bk--s keys with aria-pressed, the price over its note. */
+.n133-admin .adm-ladder {
+  gap: 6px 5px;
+}
+.n133-admin .adm-ladder .bk {
+  min-width: 44px;
+  padding: 0 7px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.n133-admin .adm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.n133-admin .adm-swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.n133-admin .adm-swatch > span {
+  width: 32px;
+  height: 32px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  background: var(--look-swatch, var(--dlg-paper));
+  box-shadow: 0 3px 0 var(--dlg-edge);
+}
+.n133-admin .adm-swatch[aria-pressed="true"] > span {
+  outline: 3px solid var(--dlg-edge);
+  outline-offset: 2px;
+}
+.n133-admin .adm-swatch:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+.n133-admin .adm-choices .bk {
+  padding: 0 10px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+/* "Other": a typed price under the ladder; a round's "Use within (days)". Short numbers need no full-width field. */
+.n133-admin .adm-edit .adm-price-other,
+.n133-admin .adm-edit .adm-days {
+  max-width: 180px;
+}
+/* The Slots fold's rows: the name and the value side by side, then "Used twice" and Remove. They wrap on a narrow sheet. */
+.n133-admin .adm-slots > summary .adm-muted {
+  font-weight: 700;
+}
+.n133-admin .adm-slots > .adm-list,
+.n133-admin .adm-slots > p {
+  margin-bottom: 10px;
+}
+.n133-admin .adm-row.adm-slot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.n133-admin .adm-slot > .nt-field {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.n133-admin .adm-owners > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-owners > summary::-webkit-details-marker {
+  display: none;
+}
+/* The draft bar: the Looks tab's one save. A SOLID ground and a 2 px line on top, as a cel dialog's foot (no glass). */
+.n133-admin .adm-draft {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 22px;
+  padding: 14px 0 16px;
+  border-top: 2px solid var(--adm-plot);
+  background: var(--ground);
+}
+.n133-admin .adm-draft-words {
+  display: grid;
+  flex: 1 1 280px;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-draft-words b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-draft-words span {
+  color: var(--ink-2);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-draft .adm-q {
+  color: var(--ink);
+}
+.n133-admin .adm-draft .adm-tip {
+  order: 9;
+}
+/* "Fix these first": the draft's mistakes, on paper, on their own line above the keys (the copy keys wait until they go). */
+.n133-admin .adm-draft-fix {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 4px;
+  padding: 10px 14px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-paper);
+  color: var(--dlg-paper-ink);
+}
+.n133-admin .adm-draft-fix b {
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-draft-fix ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 20px;
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+/* "Start over?" opens under the bar's keys, on its own line. The bar is on the ground; the step is a paper box, so its ring is
+   the paper's. */
+.n133-admin .adm-draft > .adm-confirm {
+  flex: 1 1 100%;
+  --dlg-ring: var(--dlg-focus);
+}
+/* A panel of 900 px or more: the look being changed stays in view while the tiles scroll. */
+@container n133 (min-width: 868px) {
+  .n133-admin .adm-edit {
+    position: sticky;
+    top: 20px;
+  }
+}
+/* A panel under 1100 px: 5 tiles in a row, 3 beside the open sheet. */
+@container n133 (max-width: 1067px) {
+  .n133-admin .adm-looks {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .n133-admin .adm-shop.is-open .adm-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  /* A look being changed takes the place of the tiles (and of the rounds): no scroll between a tile and its sheet. */
+  .n133-admin .adm-shop.is-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "edit" "draft";
+  }
+  .n133-admin .adm-shop.is-open > .adm-shop-head,
+  .n133-admin .adm-shop.is-open > .adm-looks,
+  .n133-admin .adm-shop.is-open > .adm-rounds {
+    display: none;
+  }
+  .n133-admin .adm-shop.is-open > .adm-edit {
+    margin-top: 22px;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-shop-head {
+    gap: 10px;
+  }
+  .n133-admin .adm-rounds .adm-row > .adm-pic {
+    display: none;
+  }
+  .n133-admin .adm-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .n133-admin .bk.adm-look {
+    min-height: 150px;
+  }
+  .n133-admin .adm-look > .adm-pic {
+    height: 74px;
+  }
+  .n133-admin .adm-look > .adm-pic svg {
+    width: 56px;
+    height: 56px;
+  }
+  .n133-admin .adm-look b {
+    font-size: calc(13px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-look-line {
+    font-size: calc(12px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-draft {
+    position: static;
+    padding-top: 12px;
+  }
+  .n133-admin .adm-draft-words {
+    flex: 1 1 150px;
+  }
+  .n133-admin .adm-draft .nt-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .n133-admin .adm-draft .nt-row > .bk {
+    padding: 0 8px;
+  }
+  .n133-admin .adm-draft .nt-row > .bk--main {
+    grid-column: 1 / -1;
+  }
+}

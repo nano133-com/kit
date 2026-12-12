@@ -38,7 +38,8 @@ const PATHS: [string, string[], number, boolean][] = [
   // Since 0.15.0 both hold the plays' security fixes (the schema read, each credit's own end, forget's mark, the open orders in the cap, the hashed limit
   // keys) and findUnmatched (the admin's "Unmatched payments": one history read, about 0.85 kB).
   ["@nano133/nanoterra/shop", ["shop/index.js"], 12_900, false],
-  ["@nano133/nanoterra/shop/worker", ["shop/worker.js"], 14_500, false],
+  // 0.21.0: 14,497 B here (+28 B): findUnmatched gives the address's own sends too, for the admin's automatic mark of a payment sent back (decision D2).
+  ["@nano133/nanoterra/shop/worker", ["shop/worker.js"], 14_600, false],
   // Since 0.15.0 the panel sells plays too (buyPlay, the "18 or older" step, the Play key, ready()).
   // 0.16.0: 13.1 kB, the pay sheet of design A (the item's picture, the main way by the device, the success that stays, the offer step, the trust line,
   // the ended order without its ways to pay); the design note estimated about +1.4 kB.
@@ -76,12 +77,19 @@ const LAZY: [string, string, number, boolean, string[]?][] = [
   ["the viewer's kit character (loaded with no body)", "shop/viewer/kit.js", 24_500, false, ["../../looks/look.js"]],
 ];
 
-/** The shop's stylesheets, minified as a game's build ships them: the path, the file and the ceiling in bytes (gzip). 0.18.0: the try-on stage's rules are a
+/** The kit's stylesheets, minified as a game's build ships them: the path, the file and the ceiling in bytes (gzip). 0.18.0: the try-on stage's rules are a
  *  file of their own, so a game without `tryOn` loads the same /shop/style.css as on 0.17.1 (4,654 B here). */
 const CSS: [string, string, number][] = [
   ["@nano133/nanoterra/shop/style.css", "src/shop/panel/style.css", 4_700],
   // only a game with `tryOn` loads it (1,514 B here)
   ["@nano133/nanoterra/shop/tryon.css", "src/shop/panel/tryon.css", 1_600],
+  // 0.21.0: the admin's new sheet (scripts/admin-css.mjs): Nanoterra's block key, the ten themes and the owner's, and every tab. The base was 10,367 B
+  // here; the six tabs' own rules (the look sheet and the Draft bar, the theme editor and the main key row, the gate, the setup steps, the sort rows of
+  // decision D5, the plain face of its direction key of D8) and the root's safe-area padding brought it to 11,493 B (65,572 B minified). Only the admin's
+  // page loads it. The ceiling has room for a fix and for CI's gzip, not for another theme.
+  ["@nano133/nanoterra/admin/style.css", "src/admin/panel/style.css", 11_700],
+  // 0.21.0: the block key for a game's own page: the tokens and Nanoterra's key (1,845 B here). A page that loads it pays this, and the Inter font file.
+  ["@nano133/nanoterra/keys.css", "src/keys/keys.css", 1_950],
 ];
 
 async function bundle(files: string[], whole = true, withDefault = false, shared: string[] = []) {

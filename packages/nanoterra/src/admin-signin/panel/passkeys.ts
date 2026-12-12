@@ -12,7 +12,7 @@
 
 import type { NewPasskey, PasskeyScheme, PasskeySetup } from "@nano133/signin/passkey";
 import { ApiError, createApi, type Api } from "../../admin/panel/api.js";
-import { h, shortAddress } from "../../admin/panel/dom.js";
+import { h } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import type { AdminCard } from "../../admin/panel/card.js";
 import { checkScheme } from "../../player-signin/scheme-check.js";
@@ -47,11 +47,16 @@ export function passkeyFaultText(e: unknown): string {
   return "The passkey did not work. Try again.";
 }
 
-const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** "Nov 23, 2026" (the admin's dates are en-US): a passkey's name in the list, and the date in a new passkey's name on the device. */
+const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 function setupOf(o: AdminPasskeyOptions): PasskeySetup {
   return { rpId: o.rpId ?? location.hostname, rpName: o.name, scheme: o.scheme, userName: `${o.name} admin · ${dayText(Date.now())}`, exclude: [] };
 }
+
+/** The faces of the card's block keys: the main key, and the danger key (a key that cannot be undone). */
+const MAIN = " bk--main";
+const DANGER = `${MAIN} nt-key--danger`;
 
 const apiOf = (o: Pick<AdminPasskeyOptions, "base" | "fetch">): Api => createApi(o.base ?? ADMIN_SIGNIN_BASE, o.fetch ?? ((...a) => fetch(...a)));
 
@@ -68,8 +73,10 @@ export async function passkeyAdminSignIn(o: AdminPasskeyOptions & { turnstile?: 
 }
 
 /**
- * The "Owner passkeys" card for /admin: the passkeys linked to the game's address, "Add a passkey" and Remove (both only with a wallet sign-in). Give it to
- * `mountAdmin`'s `cards`; it reads the list each time the owner signs in.
+ * The "Owner passkeys" card for /admin: the passkeys linked to the game's address, each named by the date it was added, "Add a passkey" and Remove (both
+ * only with a wallet sign-in; Remove asks first). Give it to `mountAdmin`'s `cards`; it reads the list each time the owner signs in. The Settings tab shows
+ * it as the "Passkeys" fold of the board, with the count of its passkeys (the panel's own classes: adm-list, adm-row, the block keys; no strip hash here,
+ * the admin's painter draws the strips).
  *
  *   mountAdmin(el, { looks, signIn: adminSignIn({ passkeys: true, scheme, name }), signOut: adminSignOut(), cards: [ownerPasskeys({ scheme, name })] });
  */
@@ -79,15 +86,15 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
   let list: PasskeyList | null = null;
   let prompt: AbortController | null = null;
 
-  const status = h("p", { class: "fine passkey-status", role: "status", "aria-live": "polite" });
-  const items = h("ul", { class: "signin-list passkey-list" });
-  const note = h("p", { class: "fine" });
+  const status = h("p", { class: "adm-board-note passkey-status", role: "status", "aria-live": "polite" });
+  const items = h("ul", { class: "adm-list passkey-list" });
+  const note = h("p", { class: "adm-board-note" });
   const add = h("div", { class: "passkey-add" });
   const el = h(
     "section",
-    { class: "admin-card owner-passkeys", "aria-labelledby": "n133-passkeys-title" },
-    h("h2", { id: "n133-passkeys-title" }, "Owner passkeys"),
-    h("p", { class: "fine" }, "A passkey opens this admin page with Face ID, Touch ID or your device PIN, without your wallet. It cannot move money: your money stays in your wallet."),
+    { class: "owner-passkeys", "aria-labelledby": "n133-passkeys-title" },
+    h("h2", { id: "n133-passkeys-title" }, "Passkeys"),
+    h("p", { class: "adm-board-note" }, "Sign in with Face ID, Touch ID or your device PIN. A passkey cannot move money."),
     items,
     note,
     add,
@@ -96,7 +103,8 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
   el.hidden = true;
 
   const say = (text: string) => (status.textContent = text);
-  const key = (text: string, onclick: () => void, kind: "primary" | "plain" = "plain") => h("button", { class: `btn${kind === "primary" ? " btn-primary" : ""}`, type: "button", onclick }, text);
+  /** A block key (`face`: " bk--main", the main key; `DANGER`, a key that cannot be undone). Its strip is its words, or its `name` (then its aria-label too). */
+  const key = (text: string, onclick: () => void, face = "", name?: string) => h("button", { class: `bk bk--s${face}`, type: "button", strip: name ?? text, "aria-label": name, onclick }, text);
   const busy = (on: boolean) => {
     for (const b of Array.from(el.querySelectorAll("button"))) b.disabled = on;
     el.toggleAttribute("aria-busy", on);
@@ -108,31 +116,34 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
     const l = list;
     items.replaceChildren(
       ...l.passkeys.map((p) => {
-        const row = h("li", { class: "passkey-row" });
-        const what = h("span", { class: "passkey-what" }, icon("key", 18), h("strong", {}, h("code", { title: p.address }, shortAddress(p.address))), h("span", {}, ` · added ${dayText(p.createdAt)}`), p.address === l.you && l.via === "passkey" ? h("span", { class: "chip" }, "This passkey") : null);
-        row.append(what);
-        if (l.canChange) row.append(key("Remove", () => confirmRemove(row, p.address)));
+        const day = dayText(p.createdAt);
+        const row = h("li", { class: "adm-row passkey-row" }, h("span", { class: "adm-row-main" }, h("b", {}, `Added ${day}`), p.address === l.you && l.via === "passkey" ? h("small", {}, "This passkey") : null));
+        // Each Remove names its passkey for a screen reader ("Remove the passkey added Nov 23, 2026"), and so has a strip of its own.
+        const b = key("Remove", () => confirmRemove(b, p.address), DANGER, `Remove the passkey added ${day}`);
+        if (l.canChange) row.append(b);
         return row;
       }),
     );
-    if (!l.passkeys.length) items.append(h("li", { class: "fine" }, "No passkey is linked yet."));
-    note.textContent = l.canChange ? `You can link up to ${l.limit} passkeys. Each one proves its key when you add it.` : "You signed in with a passkey. Sign in with your wallet to add or remove a passkey.";
+    if (!l.passkeys.length) items.append(h("li", {}, "No passkey is linked yet."));
+    // A line only where it says why a key is missing: a passkey's own session adds and removes nothing.
+    note.textContent = l.canChange ? "" : "You signed in with a passkey. Sign in with your wallet to add or remove a passkey.";
     showAdd();
   }
 
   function showAdd() {
     if (!list?.canChange) return add.replaceChildren();
     const full = list.passkeys.length >= list.limit;
-    const b = key("Add a passkey", () => chooseAdd(), "primary");
+    const b = key("Add a passkey", () => chooseAdd());
+    b.prepend(icon("key", 18));
     b.disabled = full;
-    add.replaceChildren(b, full ? h("p", { class: "fine" }, `You have ${list.limit} passkeys. Remove one to add another.`) : "");
+    add.replaceChildren(b, full ? h("p", {}, `You have ${list.limit} passkeys. Remove one to add another.`) : "");
   }
 
   function chooseAdd() {
     say("");
     add.replaceChildren(
       h("p", {}, "Make a new passkey on this device, or use a passkey you have for this game."),
-      h("div", { class: "passkey-keys" }, key("Make a new passkey", () => void makeNew(), "primary"), key("Use a passkey I have", () => void useMine()), key("Cancel", () => showAdd())),
+      h("div", { class: "nt-row" }, key("Make a new passkey", () => void makeNew(), MAIN), key("Use a passkey I have", () => void useMine()), key("Cancel", () => showAdd())),
     );
     add.querySelector("button")?.focus({ preventScroll: true });
   }
@@ -174,7 +185,7 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
       busy(false);
       const code = (e as { code?: unknown } | null)?.code;
       if (code !== "cancelled" && code !== "failed") throw e;
-      add.replaceChildren(h("p", {}, "Your passkey is made. Open it once to add it."), h("div", { class: "passkey-keys" }, key("Open the new passkey", () => void firstOpen(made, true).catch(fault), "primary"), key("Cancel", () => showAdd())));
+      add.replaceChildren(h("p", {}, "Your passkey is made. Open it once to add it."), h("div", { class: "nt-row" }, key("Open the new passkey", () => void firstOpen(made, true).catch(fault), MAIN), key("Cancel", () => showAdd())));
       say("");
     }
   }
@@ -199,16 +210,19 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
     }
   }
 
-  function confirmRemove(row: HTMLElement, address: string) {
-    const keys = h(
+  /** Remove asks first, under its row: "Keep it" (first, with the focus; Escape too: it gives the focus back to Remove), then Remove as the danger key. */
+  function confirmRemove(b: HTMLElement, address: string) {
+    b.hidden = true;
+    const keep = (): void => (ask.remove(), (b.hidden = false), b.focus());
+    const ask = h(
       "div",
-      { class: "passkey-confirm" },
-      h("p", {}, "Remove this passkey? It cannot open this page any more, and its sign-ins end now."),
-      key("Yes, remove", () => void remove(address), "primary"),
-      key("Cancel", () => draw()),
+      { class: "adm-confirm", role: "group", "aria-label": "Remove this passkey?", onkeydown: (e) => (e as KeyboardEvent).key === "Escape" && keep() },
+      h("h3", {}, "Remove this passkey?"),
+      h("p", {}, "It cannot open this page any more, and its sign-ins end now."),
+      h("div", { class: "nt-row" }, key("Keep it", keep), key("Remove", () => void remove(address), DANGER)),
     );
-    row.replaceChildren(row.firstChild!, keys);
-    keys.querySelector("button")?.focus({ preventScroll: true });
+    b.after(ask);
+    ask.querySelector("button")!.focus();
   }
 
   async function remove(address: string) {

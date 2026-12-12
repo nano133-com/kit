@@ -1,4 +1,4 @@
-// The numbers and the words of the Shelf screen in /admin (shelf.ts draws it). Pure: no page, no network. Everything
+// The numbers and the words of the Looks tab in /admin (shelf.ts draws it). Pure: no page, no network. Everything
 // here comes from the game's own database (the admin summary) and from looks.json; nothing is sent anywhere.
 
 import type { LooksDiff } from "../../looks/change.js";
@@ -36,6 +36,21 @@ export function shelfStats(orders: readonly ShelfOrder[], players: readonly Shel
   }
   for (const p of players) for (const l of new Set(p.looks.map((x) => x.id))) of(l).owners++;
   return stats;
+}
+
+const DECIMAL = /^(\d+)(?:\.(\d+))?$/;
+
+/**
+ * The exact sum of amounts written as decimal text, as the summary gives them ("0.2414", "1.1", "3"): the look sheet's "XNO earned" and "≈ $". No float
+ * touches them (an XNO amount has up to 30 decimals). A text that is not an amount counts as nothing.
+ */
+export function sumDecimals(texts: readonly string[]): string {
+  const parts = texts.map((t) => DECIMAL.exec(String(t).trim())).filter((m): m is RegExpExecArray => m !== null);
+  const places = Math.max(0, ...parts.map((m) => (m[2] ?? "").length));
+  let n = 0n;
+  for (const m of parts) n += BigInt(m[1] + (m[2] ?? "").padEnd(places, "0"));
+  const digits = n.toString().padStart(places + 1, "0");
+  return places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits;
 }
 
 /** Every look id that a player owns. */

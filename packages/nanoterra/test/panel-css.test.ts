@@ -1,6 +1,7 @@
-// Layout rules that happy-dom cannot measure, read from the stylesheets' text: where the shop's refund words stand in each layout of the pay sheet.
+// Layout rules that happy-dom cannot measure, read from the stylesheets' text: where the shop's refund words stand in each layout of the pay sheet, and the
+// admin sheet's rules (its scope, its themes, the block key it must not redraw, its tap targets, decisions D1 and D5).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 type Rule = { at: string; selector: string; body: string };
@@ -89,66 +90,180 @@ test("the shop's pay sheet: the ended order hides every way to pay; reduced moti
   assert.ok(SHOP.some((r) => r.at === "@media (forced-colors: active)"), "a forced-colors (high contrast) rule set");
 });
 
-const ADMIN = cssRules(readFileSync(new URL("../src/admin/panel/style.css", import.meta.url), "utf8"));
+// ---- The admin panel (admin/style.css, made by scripts/admin-css.mjs from the partials of src/admin/panel/css/) ----------------------------------------
 
-test("the admin's Orders: the name keeps its width and wraps, the payer line wraps in at most half the card, the price never runs over it", () => {
-  const card = find(ADMIN, "", ".n133-admin .order");
-  const [left, right] = prop(card, "grid-template-columns")!.split(/\s+(?![^(]*\))/);
-  assert.equal(left, "minmax(0, 1fr)");
-  assert.match(right, /^fit-content\((?:[1-5]\d|60)%\)$/, "the status and \"when\" column is capped, so it cannot squeeze the name and the price to nothing");
-  const name = find(ADMIN, "", ".n133-admin .order-look strong");
-  assert.equal(prop(name, "white-space"), null, "the name wraps (no nowrap)");
-  assert.equal(prop(name, "text-overflow"), null, "never cut to \"Extra r…\"");
-  assert.equal(prop(name, "overflow-wrap"), "anywhere");
-  assert.equal(prop(find(ADMIN, "", ".n133-admin .order-look"), "flex-wrap"), "wrap", "the Round mark goes under a long name");
-  const when = find(ADMIN, "", ".n133-admin .order-when");
-  assert.equal(prop(when, "overflow-wrap"), "anywhere", "a long nano_ address breaks anywhere");
-  assert.equal(prop(when, "min-width"), "0");
-  const amount = find(ADMIN, "", ".n133-admin .order-amount");
-  assert.equal(prop(amount, "white-space"), null, "the amount's box may wrap, so it stays in its own column");
-  assert.equal(prop(amount, "flex-wrap"), "wrap");
-  assert.equal(prop(find(ADMIN, "", ".n133-admin .order-amount > *"), "white-space"), "nowrap", "\"0.05 XNO\" and \"$0.05\" each stay whole");
-  // The table (a wide panel: an iPad, a phone on its side in a wide panel, a computer): every column can shrink, and no cell is cut on one line.
-  const table = find(ADMIN, "@container n133 (min-width: 760px)", ".n133-admin .order-table-head, .n133-admin .orders:not(.is-compact) .order");
-  for (const col of prop(table, "grid-template-columns")!.split(/\s+(?![^(]*\))/)) assert.ok(/^minmax\(0, [\d.]+fr\)$|^\d+px$/.test(col), col);
-  assert.ok(!ADMIN.some((r) => /\.order-(look|when)\b/.test(r.selector) && /nowrap|ellipsis/.test(r.body)), "no name or \"when\" rule keeps one line");
+const ADMIN_TEXT = readFileSync(new URL("../src/admin/panel/style.css", import.meta.url), "utf8");
+const ADMIN = cssRules(ADMIN_TEXT);
+const BLOCK_KEY = cssRules(readFileSync(new URL("../src/keys/block-key.css", import.meta.url), "utf8"));
+const PARTS_DIR = new URL("../src/admin/panel/css/", import.meta.url);
+/** The admin's own partials: every one but the block key's (Nanoterra's text, byte for byte) and the fonts'. */
+const PARTS = readdirSync(PARTS_DIR)
+  .filter((f) => /^\d\d-[\w-]+\.css$/.test(f) && f !== "05-block-key.css")
+  .sort()
+  .map((f) => ({ file: f, text: readFileSync(new URL(f, PARTS_DIR), "utf8") }));
+
+/** The selectors of a list, split at its top-level commas (not the commas inside :is() or :not()). */
+function selectors(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of list) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+/** The last compound of a selector (what the rule styles): ".n133-admin .adm-row > .bk.adm-q:hover" gives ".bk.adm-q:hover". */
+function lastCompound(sel: string): string {
+  let depth = 0;
+  for (let i = sel.length - 1; i >= 0; i--) {
+    const ch = sel[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") depth--;
+    else if (depth === 0 && /[\s>+~]/.test(ch)) return sel.slice(i + 1);
+  }
+  return sel;
+}
+/** The compound without what is inside its :is(), :not(), :has() and :where(), and without its pseudo-classes. */
+const bare = (compound: string) => compound.replace(/:{1,2}[\w-]+(\((?:[^()]|\([^()]*\))*\))?/g, "");
+
+test("the admin's sheet: every rule is under the panel's root, but the fonts, Nanoterra's block key and the page's color-scheme", () => {
+  const keyRules = new Set(BLOCK_KEY.map((r) => `${r.at}|${r.selector}`));
+  const outside: string[] = [];
+  for (const r of ADMIN) {
+    if (keyRules.has(`${r.at}|${r.selector}`)) continue;
+    for (const one of selectors(r.selector)) {
+      if (one.startsWith(".n133-admin")) continue;
+      if (/^html\[data-n133-theme="(dark|light)"\]:has\(\.n133-admin\)$/.test(one)) continue;
+      outside.push(`${r.at} ${one}`.trim());
+    }
+  }
+  assert.deepEqual(outside, [], "a rule outside .n133-admin");
+  // The block key is in the sheet whole: every one of its rules.
+  const adminRules = new Set(ADMIN.map((r) => `${r.at}|${r.selector}`));
+  for (const k of keyRules) assert.ok(adminRules.has(k), `the block key's rule ${k}`);
+  // The root is the container the partials query, by its name.
+  assert.deepEqual(ADMIN.filter((r) => r.selector === ".n133-admin").map((r) => prop(r, "container")).filter(Boolean), ["n133 / inline-size"]);
+  for (const r of ADMIN) if (r.at.startsWith("@container")) assert.match(r.at, /^@container n133 \((max|min)-width: \d+px\)$/, r.at);
+  // A container query measures the root's inside (less its two 16 px gutters); the mocks' breakpoints measured the window. Each is the mock's less 32 px,
+  // so a 1120 px panel keeps the header's one row and the 7 look tiles.
+  const widths = new Set(ADMIN.filter((r) => r.at.startsWith("@container")).map((r) => r.at.replace(/^@container n133 \(|\)$/g, "")));
+  assert.deepEqual([...widths].sort(), ["max-width: 1067px", "max-width: 567px", "max-width: 867px", "min-width: 568px", "min-width: 868px"]);
 });
 
-test("the admin's tap targets: every key, tab, segment, switch and summary is at least 44 px high, in every layout", () => {
-  const TARGET = /(?:^|[.\s])(?:btn|btn-small|seg-btn|tabbar-tab|link-key|copy-key|theme-choice|theme-summary|switch|ladder-step|swatch-btn|hat-choice|colour|input|shelf-add-tile)(?![\w-])|^summary\b|\ssummary\b/;
+test("the admin's partials: no gradient, no blur, no glass, no pill (999px); no data: or remote URL in the whole sheet", () => {
+  for (const { file, text } of PARTS) {
+    const rules = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const bad of [/gradient\(/, /blur\(/, /backdrop-filter/, /999px/, /9999px/]) assert.doesNotMatch(rules, bad, `${file}: ${bad}`);
+  }
+  const urls = [...ADMIN_TEXT.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/url\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.ok(urls.length >= 3, "the three font files");
+  for (const u of urls) {
+    // Only the kit's own font files, beside the sheet (font-src 'self'): no data:, no http(s):, no //.
+    assert.match(u, /^"\.\.\/fonts\/[\w-]+\.woff2"$/, u);
+    assert.ok(existsSync(new URL(`../src/admin/panel/${u.slice(1, -1)}`, import.meta.url)), `${u} is in the package`);
+  }
+  const rulesOnly = ADMIN_TEXT.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(rulesOnly, /data:/);
+  assert.doesNotMatch(rulesOnly, /@import/);
+});
+
+test("the admin's partials: a raw colour stands only in a theme block ([data-theme]); every other rule reads the theme's variables", () => {
+  const RAW = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|(?:^|[;\s])(?:color|background(?:-color)?|fill|stroke|border(?:-[\w-]+)?|outline(?:-color)?|box-shadow)\s*:[^;]*\b(?:white|black)\b/;
+  const raw: string[] = [];
+  for (const { file, text } of PARTS) {
+    for (const r of cssRules(text)) {
+      if (!RAW.test(r.body)) continue;
+      if (selectors(r.selector).every((one) => /\[data-theme(=|\])/.test(one))) continue;
+      raw.push(`${file}: ${r.at} ${r.selector}`.trim());
+    }
+  }
+  assert.deepEqual(raw, [], "a raw colour outside a theme block");
+  // Each of the ten and the owner's theme has its block; a root with no data-theme yet is drawn in Nanoterra.
+  for (const id of ["nanoterra", "kiln", "low-tide", "grape-soda", "coal", "sunroom", "frost", "sorbet", "newsprint", "cyanotype", "own"]) {
+    const block = ADMIN.find((r) => r.at === "" && selectors(r.selector).includes(`.n133-admin[data-theme="${id}"]`));
+    assert.ok(block, id);
+    // A picture of the theme inside the panel (the picker's tile, the editor's preview) is drawn by the same block.
+    assert.ok(selectors(block!.selector).includes(`.n133-admin [data-theme="${id}"]`), `${id}: nested`);
+  }
+  assert.ok(ADMIN.some((r) => selectors(r.selector).includes(".n133-admin:not([data-theme])") && /--ground:/.test(r.body)));
+});
+
+test("the admin never draws a block key itself: no border, corner, background or shadow on a .bk or a .bk-tag (the face is --bk-face)", () => {
+  const drawn: string[] = [];
+  for (const { file, text } of PARTS) {
+    for (const r of cssRules(text)) {
+      for (const one of selectors(r.selector)) {
+        if (!/\.bk(?![\w])|\.bk--[\w-]+|\.bk-tag(?![\w-])/.test(bare(lastCompound(one)))) continue;
+        for (const name of ["border", "border-width", "border-color", "border-radius", "background", "background-color", "box-shadow"]) {
+          if (prop(r, name) !== null) drawn.push(`${file}: ${r.at} ${one} { ${name} }`.trim());
+        }
+      }
+    }
+  }
+  assert.deepEqual(drawn, []);
+});
+
+test("the admin's tap targets: every key, tab, tip, swatch, colour field, tile, summary and field is at least 44 px, in every layout", () => {
+  const TARGET = /\.(?:bk|bk--s|bk--icon|bk--switch|bk--tile|adm-q|adm-swatch|adm-pick|adm-tab|adm-look|adm-theme|adm-wallet|adm-sort-dir|nt-field)(?![\w-])|^summary\b/;
   const small: string[] = [];
-  for (const r of ADMIN) {
-    for (const one of r.selector.split(/\s*,\s*/)) {
-      // The last part of the selector is what the rule sizes: ".switch .switch-knob" sizes the knob inside the 44 px switch, not the switch.
-      const last = one.split(/\s+|>|\+|~/).filter(Boolean).pop() ?? "";
-      if (!TARGET.test(` ${last.replace(/:[\w-]+(\([^)]*\))?/g, "")}`)) continue;
-      for (const name of ["min-height", "height"]) {
-        const v = prop(r, name);
-        const px = v && /^(\d+(?:\.\d+)?)px$/.exec(v);
-        if (px && Number(px[1]) < 44) small.push(`${r.at} ${one} { ${name}: ${v} }`.trim());
+  for (const { file, text } of PARTS) {
+    for (const r of cssRules(text)) {
+      for (const one of selectors(r.selector)) {
+        if (!TARGET.test(bare(lastCompound(one)))) continue;
+        for (const name of ["min-height", "height", "min-width", "width"]) {
+          const v = prop(r, name);
+          const px = v && /^(\d+(?:\.\d+)?)px$/.exec(v);
+          if (px && Number(px[1]) < 44) small.push(`${file}: ${r.at} ${one} { ${name}: ${v} }`.trim());
+        }
       }
     }
   }
   assert.deepEqual(small, [], "a tap target under 44 px");
-  for (const sel of [".n133-admin .btn", ".n133-admin .btn-small", ".n133-admin .seg-btn", ".n133-admin .tabbar-tab"]) assert.equal(prop(find(ADMIN, "", sel), "min-height"), "44px", sel);
+  // Nanoterra's own sizes: the small key, the icon key and the switch are 44 px; the key 52 px.
+  assert.equal(prop(find(BLOCK_KEY, "", ".bk"), "min-height"), "52px");
+  for (const k of [".bk--s", ".bk--icon", ".bk--switch"]) assert.equal(prop(find(BLOCK_KEY, "", k), "min-height"), "44px", k);
+  // The admin's own round targets.
+  for (const sel of [".n133-admin .adm-q", ".n133-admin .adm-pick"]) {
+    const r = find(ADMIN, "", sel);
+    assert.ok(r, sel);
+    for (const name of ["width", "height"]) assert.equal(prop(r, name), "44px", `${sel} ${name}`);
+  }
+  assert.equal(prop(find(ADMIN, "", ".n133-admin .nt-field"), "height"), "48px");
+  assert.equal(prop(find(ADMIN, "@container n133 (max-width: 567px)", ".n133-admin .adm-tabs .bk.adm-tab"), "min-height"), "62px");
 });
 
-test("the admin's icon-only keys: where the wide Orders table hides the copy key's word, the key is still 44 px wide", () => {
-  const hides = ADMIN.find((r) => /\.copy-word/.test(r.selector) && prop(r, "display") === "none");
-  assert.ok(hides, "the wide table hides the word");
-  const key = find(ADMIN, hides!.at, ".n133-admin .orders:not(.is-compact) .order-player .copy-key");
-  const w = /^(\d+)px$/.exec(prop(key, "min-width") ?? "");
-  assert.ok(w && Number(w[1]) >= 44, `min-width ${prop(key, "min-width")}`);
+test("decision D1: the owner's main key reaches every picked face, but not a theme's picture; a faint one gets the theme's ring", () => {
+  const on = ADMIN.find((r) => r.selector.startsWith(".n133-admin[data-main-key] :is(.bk--main"));
+  assert.ok(on);
+  assert.equal(prop(on, "color"), "var(--adm-main-words)");
+  for (const face of ['.bk[aria-pressed="true"]', '.bk[aria-selected="true"]', '.bk[aria-checked="true"]', ".bk.is-on", ".bk-tag.nt-tag--sun"]) assert.ok(on!.selector.includes(face), face);
+  assert.ok(on!.selector.includes(":not(.n133-admin [data-theme] *)"), "a theme's picture keeps its own main key");
+  assert.equal(prop(find(ADMIN, "", '.n133-admin[data-main-key="faint"]'), "--dlg-ring"), "var(--adm-main-ring)");
+  // On the board the ring is the main key's colour; a colour faint THERE gets the theme's own main key (theme.ts sets --adm-board-ring), not a theme's picture.
+  assert.equal(prop(find(ADMIN, "", ".n133-admin .cd-panel--board"), "--dlg-ring"), "var(--dlg-accent)");
+  const board = find(ADMIN, "", ".n133-admin[data-main-key] .cd-panel--board:not(.n133-admin [data-theme] *)");
+  assert.equal(prop(board, "--dlg-ring"), "var(--adm-board-ring, var(--dlg-accent))");
+  const at = (sel: string) => ADMIN.findIndex((r) => r.at === "" && r.selector === sel);
+  assert.ok(at(".n133-admin .cd-panel--board") < at(".n133-admin[data-main-key] .cd-panel--board:not(.n133-admin [data-theme] *)"), "and it comes after the board's own rule");
+  // The sun tag wears the main key's face, as the main key does.
+  assert.equal(prop(find(ADMIN, "", ".n133-admin .bk-tag.nt-tag--sun"), "--bk-face"), "var(--dlg-accent)");
 });
 
-test("the admin's sticky tabs never cover a heading the page scrolls to: the tab panels and the cards keep a margin as high as the tabs, and a little more", () => {
-  const room = prop(find(ADMIN, "", ".n133-admin"), "--tabs-room");
-  assert.ok(room, "the room for the tabs is one value");
-  // The tab bar: 44 px keys + 6 px padding each side + 1 px border each side = 58 px; on a narrow panel 54 px + 4 px each side + 2 = 64 px.
-  assert.ok(Number(/^(\d+)px$/.exec(room!)![1]) >= 64 + 8, `${room} is the tabs' height (64 px on a phone) and a little more`);
-  const rule = ADMIN.find((r) => r.at === "" && /\.tabpanel/.test(r.selector) && /\.admin-card/.test(r.selector) && prop(r, "scroll-margin-top") === "var(--tabs-room)");
-  assert.ok(rule, "the tab panels and the cards the Overview scrolls to (\"To send back\") keep the room");
-  assert.equal(prop(find(ADMIN, "", ".n133-admin .tabbar"), "position"), "sticky");
+test("decision D5: the sort control is a select and a direction key; pressed, its arrow turns (descending), and it does not move with reduced motion", () => {
+  assert.ok(find(ADMIN, "", ".n133-admin .adm-sort"));
+  assert.equal(prop(find(ADMIN, "", '.n133-admin .adm-sort-dir[aria-pressed="true"] svg'), "transform"), "rotate(180deg)");
+  // Pressed, it keeps the plain face (one sun per screen): its rule outranks the block key's picked rule.
+  const dir = find(ADMIN, "", ".n133-admin .adm-sort .bk.adm-sort-dir");
+  assert.equal(prop(dir, "--bk-face"), "var(--dlg-paper)");
+  assert.equal(prop(dir, "--bk-band"), "var(--dlg-paper-shade)");
+  assert.ok(ADMIN.some((r) => r.at === "@media (hover: hover)" && /\.adm-sort \.bk\.adm-sort-dir:hover/.test(r.selector) && prop(r, "--bk-face") === "var(--dlg-key)"));
+  assert.ok(ADMIN.some((r) => r.at === "@media (prefers-reduced-motion: reduce)" && /\.adm-sort-dir svg/.test(r.selector) && prop(r, "transition") === "none"));
 });
 
 test("K4: the item's picture frame clips all the game's preview, a position: fixed element too (contain: paint), so it never covers the amount, the address or the QR code", () => {
@@ -219,4 +334,12 @@ test("the sign-in sheet: closed, its own box does not show, and neither does a h
   const off = rules.find((r) => r.at === "" && r.selector.split(/,\s*/).includes(".n133-signin[hidden]"));
   assert.equal(prop(off, "display"), "none !important", "the closed sheet's own box");
   assert.ok(off!.selector.split(/,\s*/).includes(".n133-signin [hidden]"), "a part in it");
+});
+
+test("the admin root keeps out of a phone's notch and home bar (every game's admin page has viewport-fit=cover)", () => {
+  const root = ADMIN.find((r) => r.at === "" && r.selector === ".n133-admin" && prop(r, "container") !== null);
+  const pad = prop(root, "padding") ?? "";
+  for (const side of ["top", "right", "bottom", "left"]) assert.ok(pad.includes(`env(safe-area-inset-${side})`), `the root's padding keeps the ${side} safe area`);
+  const phone = ADMIN.find((r) => r.at === "@media (max-width: 599px)" && /\.n133-admin\[data-theme\]/.test(r.selector));
+  assert.equal(prop(phone, "padding-top"), "max(12px, env(safe-area-inset-top))");
 });

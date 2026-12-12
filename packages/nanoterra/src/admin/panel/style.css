@@ -1,1706 +1,228 @@
-/* The admin panel's styles (mountAdmin in ./mount.ts). Every rule is under .n133-admin, so nothing leaks into the page that holds the panel and the page's own
-   styles do not reach in by accident. Phone first: the keys, inputs, switches, swatches and price steps are 44 px or more; the tabs, filter keys, copy keys and
-   small keys 40 px. The layout follows the PANEL's width (a container query), not the window's: one column on a phone, two from 560 px, three cards a row and the
-   orders as a table from 760 px.
-   To theme it, set the --n133-* custom properties on the element that holds the panel (or on any parent): --n133-ink, --n133-ink-soft, --n133-paper, --n133-line,
-   --n133-gem, --n133-gem-dark, --n133-gem-text (the marks in the gem colour; since 0.17.1, default --n133-gem-dark),
-   --n133-sea, --n133-radius and --n133-font; and, with the tabbed layout, --n133-ground (the wells inside a card), --n133-warn and
-   --n133-bad (the amber and red of a warning and a problem) and --n133-shadow (the cards' shadow). Every other colour has a hook too (the list below, e.g.
-   --n133-ok-bg). Those set the LIGHT theme. The DARK theme reads the twins with "dark-" in the name: --n133-dark-ink, --n133-dark-paper, --n133-dark-shadow and so
-   on. The panel's theme key (theme.ts) sets data-theme="light" or "dark" on the panel. */
+/* GENERATED FILE: do not edit it. scripts/admin-css.mjs writes it from the partials in src/admin/panel/css/, in name order, and from
+   src/keys/block-key.css (Nanoterra's block key, byte for byte). Change a partial, then run `node scripts/admin-css.mjs` in packages/nanoterra;
+   test/admin-css-build.test.ts fails when this file is not the script's output.
+   The admin panel's styles (mountAdmin; a game imports "@nano133/nanoterra/admin/style.css"). Every rule is under the panel's root, .n133-admin,
+   but the @font-face rules, Nanoterra's block key rules (they style only an element with the class bk or bk-tag) and the color-scheme of
+   <html> while the panel is on the page. The fonts are files of the kit (../fonts/), served from the game's own origin. */
 
-.n133-admin {
-  --font: var(--n133-font, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
-  /* The sticky tab bar's height (64 px on a phone, 58 px wider) and a little more: what a heading the page scrolls to keeps above it. */
-  --tabs-room: 76px;
-  --radius: var(--n133-radius, 18px);
-  --ink: var(--n133-ink, #16202e);
-  --ink-soft: var(--n133-ink-soft, #4a5568);
-  --paper: var(--n133-paper, #ffffff);
-  --ground: var(--n133-ground, #f4f7fb);
-  --line: var(--n133-line, #dbe4ee);
-  --gem: var(--n133-gem, #20c9a6);
-  --gem-dark: var(--n133-gem-dark, #0e8a72);
-  --on-gem: var(--n133-on-gem, #062b23);
-  --gem-text: var(--n133-gem-text, var(--gem-dark));
-  --sea: var(--n133-sea, #1f8fc4);
-  --warn: var(--n133-warn, #8a4b00);
-  --bad: var(--n133-bad, #b4142f);
-  --ok-bg: var(--n133-ok-bg, #dcf6ec);
-  --ok-ink: var(--n133-ok-ink, #0b6a52);
-  --info: var(--n133-info, #1d5fa8);
-  --info-bg: var(--n133-info-bg, #e3f0ff);
-  --info-ink: var(--n133-info-ink, #134e86);
-  --warn-bg: var(--n133-warn-bg, #fff1d6);
-  --bad-bg: var(--n133-bad-bg, #ffe3e8);
-  --bad-ink: var(--n133-bad-ink, #9e1029);
-  --neutral-bg: var(--n133-neutral-bg, #eef1f4);
-  --neutral-ink: var(--n133-neutral-ink, #3f4a5a);
-  --note-bg: var(--n133-note-bg, #fff7e8);
-  --note-line: var(--n133-note-line, #f3c27a);
-  --note-ink: var(--n133-note-ink, #4a2d00);
-  --alarm-bg: var(--n133-alarm-bg, #fff1f3);
-  --alarm-ink: var(--n133-alarm-ink, #5c0716);
-  --quiet: var(--n133-quiet, #6b7686);
-  --violet: var(--n133-violet, #6d3fc0);
-  --changed: var(--n133-changed, #c47a00);
-  --stage: var(--n133-stage, #ffffff);
-  --tint-empty: var(--n133-tint-empty, #9fb3c8);
-  --swatch-empty: var(--n133-swatch-empty, #c9d3df);
-  --swatch-edge: var(--n133-swatch-edge, rgb(0 0 0 / 0.18));
-  --code-bg: var(--n133-code-bg, #0f172a);
-  --code-ink: var(--n133-code-ink, #e6edf6);
-  /* The colour of every shadow (r g b), and the shadow of a card. */
-  --shade: 16 24 40;
-  --shadow: var(--n133-shadow, 0 1px 2px rgb(var(--shade) / 0.05), 0 6px 18px -6px rgb(var(--shade) / 0.1));
-  --gem-hover: color-mix(in srgb, var(--gem) 85%, #ffffff);
-  --gap: 12px;
-  container: n133 / inline-size;
+/* ==========================================================================================================================
+   00-fonts: Bungee (the signs and the page titles) and Inter (every word and every key), served from the game's own origin.
+   The games serve the admin under font-src 'self', so a font from a font host would be refused. The files ship in the kit
+   (src/admin/fonts/, with their licences, SIL Open Font License 1.1) and the url() paths below are relative to style.css: a
+   game's Vite build follows them, copies the files and serves them from 'self'. A page that links style.css by hand serves
+   ../fonts/ beside it.
+   The faces are Nanoterra's own (origin/main 551172f2): public/fonts/bungee.css and two upright faces of app/fonts/inter.css,
+   with their unicode ranges, so a browser loads a file only when the page draws a letter in its range. Inter is a variable
+   font (100 to 900): 800, a key's weight, is a true ExtraBold. Its cyrillic-ext face holds the XNO sign (U+04FE).
+   font-display: swap, as the site: the words show at once in the fallback face, then in the real one.
+   ========================================================================================================================== */
+
+/* Bungee, latin. */
+@font-face {
+  font-family: "Bungee";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/bungee-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Inter, cyrillic-ext: the XNO sign. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-cyrillic-ext.woff2") format("woff2");
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* Inter, latin. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================================================================================================
+   05-block-key: Nanoterra's block key, the block switch and the block tag, byte for byte (src/keys/block-key.css, a copy of
+   Nanoterra's app/components/block-key.css; scripts/sync-block-key.mjs brings it again, test/keys-css.test.ts pins its hash).
+   scripts/admin-css.mjs puts the file in place of the line below. These are the only rules of the sheet that are not under
+   .n133-admin: they are the site's own text, and they style only an element that carries the class bk or bk-tag.
+   The admin never sets border, border-radius, background or box-shadow on a .bk: a key's face is --bk-face, its band
+   --bk-band, the main key's colour --c (or the theme's --dlg-accent), and a surface sets only a key's layout.
+   ========================================================================================================================== */
+/* The block key, the block tag and the block switch: docs/agents/design.md, "The block key". The one key of this site
+   (Wes, 2026-12-11: "Do all of them"; the cel pill, `cd-key`, is gone). The cel base loads it (dialog/cel-dialog.css imports this
+   file, and has the tokens).
+   A block of Nano's block lattice: square corners, the top right one cut, the cel ink as its outline, and a strip of cells at its
+   foot made from the key's own name (blockStrip.ts `strip`, as the element's style). No pill, no drop.
+
+   ONE element, any element (a button, a link, a label, a span), with whatever it holds (words, an icon, a key hint): the outline is
+   its ::before and the face with the strip its ::after, each cut by a clip-path (a border cannot follow a cut corner). So the
+   element itself is never cut and its focus ring shows whole. The outline and the foot are the element's own transparent BORDERS:
+   a surface that sets the key's padding, width or height keeps the words in the middle of the face, above the strip. A surface
+   must not set the key's `border`, `border-radius`, `background` or `box-shadow`: the face is `--bk-face`, its band `--bk-band`,
+   and a page sets `--c` for the main key's colour.
+
+     bk            the key (52 px)                 bk--main     the main key (the accent, or the page's --c)
+     bk--s         a key of a bar or a card (44 px) bk--icon     an icon alone: square, the strip from its name
+     bk--big       a page's one big key            bk--tile     an icon over a word
+     aria-pressed, aria-selected or aria-checked "true", aria-current="page", .is-on: the picked one (the main key's face) */
+
+.bk {
+  --bk-cut: 12px;
+  --bk-edge: var(--dlg-stroke);
+  --bk-foot: 8px;
+  --bk-ink: var(--dlg-edge);
+  --bk-face: var(--dlg-paper);
+  --bk-band: var(--dlg-paper-shade);
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
-  max-width: 1200px;
-  margin: 0 auto;
-  color: var(--ink);
-  color-scheme: light;
-  font: 15px/1.45 var(--font);
-  -webkit-text-size-adjust: 100%;
-}
-
-/* Dark: mountAdmin sets data-theme="dark" on the panel (the owner's choice, or the device's setting). Each colour has a --n133-dark-* twin; the shadows go
-   black and faint, so the cards stand on their borders. */
-.n133-admin[data-theme="dark"] {
-  --ink: var(--n133-dark-ink, #e7edf5);
-  --ink-soft: var(--n133-dark-ink-soft, #a9b5c5);
-  --paper: var(--n133-dark-paper, #171f2b);
-  --ground: var(--n133-dark-ground, #0f151e);
-  --line: var(--n133-dark-line, #303c4e);
-  --gem: var(--n133-dark-gem, #20c9a6);
-  --gem-dark: var(--n133-dark-gem-dark, #3fd8b6);
-  --on-gem: var(--n133-dark-on-gem, #062b23);
-  --gem-text: var(--n133-dark-gem-text, var(--gem-dark));
-  --sea: var(--n133-dark-sea, #62bcec);
-  --warn: var(--n133-dark-warn, #f2b45c);
-  --bad: var(--n133-dark-bad, #ff8293);
-  --ok-bg: var(--n133-dark-ok-bg, #14392f);
-  --ok-ink: var(--n133-dark-ok-ink, #7fe4c4);
-  --info: var(--n133-dark-info, #6eaaf0);
-  --info-bg: var(--n133-dark-info-bg, #172f4c);
-  --info-ink: var(--n133-dark-info-ink, #a3ccf6);
-  --warn-bg: var(--n133-dark-warn-bg, #3a2a12);
-  --bad-bg: var(--n133-dark-bad-bg, #45171f);
-  --bad-ink: var(--n133-dark-bad-ink, #ffa7b4);
-  --neutral-bg: var(--n133-dark-neutral-bg, #263040);
-  --neutral-ink: var(--n133-dark-neutral-ink, #c8d1dc);
-  --note-bg: var(--n133-dark-note-bg, #2a2113);
-  --note-line: var(--n133-dark-note-line, #7a5a22);
-  --note-ink: var(--n133-dark-note-ink, #f6dfb8);
-  --alarm-bg: var(--n133-dark-alarm-bg, #3a161d);
-  --alarm-ink: var(--n133-dark-alarm-ink, #ffcad2);
-  --quiet: var(--n133-dark-quiet, #98a5b7);
-  --violet: var(--n133-dark-violet, #bba3f6);
-  --changed: var(--n133-dark-changed, #e3a440);
-  --stage: var(--n133-dark-stage, #2a3546);
-  --tint-empty: var(--n133-dark-tint-empty, #6f86a0);
-  --swatch-empty: var(--n133-dark-swatch-empty, #66748a);
-  --swatch-edge: var(--n133-dark-swatch-edge, rgb(255 255 255 / 0.4));
-  --code-bg: var(--n133-dark-code-bg, #0a0f17);
-  --code-ink: var(--n133-dark-code-ink, #e6edf6);
-  --shade: 0 0 0;
-  --shadow: var(--n133-dark-shadow, 0 1px 2px rgb(0 0 0 / 0.3));
-  color-scheme: dark;
-}
-
-.n133-admin *,
-.n133-admin *::before,
-.n133-admin *::after {
-  box-sizing: border-box;
-}
-
-.n133-admin [hidden] {
-  display: none !important;
-}
-
-.n133-admin h2,
-.n133-admin h3,
-.n133-admin p {
-  margin: 0;
-}
-
-.n133-admin code {
-  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.n133-admin .icon {
-  flex: none;
-}
-
-.n133-admin .fine {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-/* ---- Keys ---- */
-
-.n133-admin .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 650 15px/1 var(--font);
+  min-height: 52px;
+  margin: 0;
+  padding: 0 20px;
+  border: solid transparent;
+  border-width: var(--bk-edge) var(--bk-edge) calc(var(--bk-edge) + var(--bk-foot) + 2px);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dlg-paper-ink);
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.1 var(--dlg-font);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  pointer-events: auto;
   touch-action: manipulation;
-  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
-}
-
-@media (hover: hover) {
-  .n133-admin .btn:not(:disabled):hover {
-    border-color: color-mix(in srgb, var(--ink) 30%, var(--line));
-    box-shadow: 0 1px 3px rgb(var(--shade) / 0.1);
-  }
-}
-
-.n133-admin .btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.n133-admin .btn-primary {
-  border-color: var(--gem-dark);
-  background: var(--gem);
-  color: var(--on-gem);
-}
-
-@media (hover: hover) {
-  .n133-admin .btn-primary:not(:disabled):hover {
-    border-color: var(--gem-dark);
-    background: var(--gem-hover);
-  }
-}
-
-.n133-admin .btn-danger {
-  color: var(--bad);
-}
-
-/* Smaller words and padding, never a smaller target: every key of the admin is at least 44 px high (a finger on a phone). */
-.n133-admin .btn-small {
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: 14px;
-}
-
-.n133-admin .btn-quiet {
-  border-color: transparent;
-  background: transparent;
-}
-
-.n133-admin .copy-key {
-  gap: 5px;
-  padding: 0 10px;
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.n133-admin .link-key {
-  gap: 6px;
-  color: var(--sea);
-  font-weight: 700;
-}
-
-.n133-admin :is(.btn, .tabbar-tab, .seg-btn, .kpi, .ladder-step, .swatch-btn, .switch, .shelf-add-tile, .input, .colour, summary):focus-visible,
-.n133-admin .hat-choice:has(input:focus-visible),
-.n133-admin .tabpanel:focus-visible {
-  outline: 3px solid var(--sea);
-  outline-offset: 2px;
-}
-
-.n133-admin .tabpanel:focus:not(:focus-visible) {
-  outline: none;
-}
-
-/* ---- Inputs ---- */
-
-.n133-admin .input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 16px/1 var(--font);
-}
-
-.n133-admin .input-num {
-  max-width: 160px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* WebKit draws a select at its own height and ignores min-height: take over the drawing, so it is 44px (a finger) on an iPad too. */
-.n133-admin select.input {
-  width: auto;
-  height: 44px;
-  padding-right: 34px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px;
-  background-repeat: no-repeat;
-  background-size: 5px 5px, 5px 5px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.n133-admin .colour {
-  width: 56px;
-  min-height: 44px;
-  padding: 3px;
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 12px;
-  background: var(--paper);
-  cursor: pointer;
-}
-
-.n133-admin .colour:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.n133-admin .search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.n133-admin .search .icon {
-  position: absolute;
-  left: 12px;
-  color: var(--ink-soft);
-  pointer-events: none;
-}
-
-.n133-admin .search-input {
-  padding-left: 40px;
-}
-
-/* ---- Cards ---- */
-
-.n133-admin .admin-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-content: start;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-}
-
-.n133-admin .admin-card h2 {
-  font-size: 18px;
-  line-height: 1.25;
-}
-
-.n133-admin .card-head .link-key {
-  margin-right: -10px;
-}
-
-.n133-admin .card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.n133-admin .card-title {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.n133-admin .card-keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.n133-admin .empty {
-  padding: 24px 12px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  color: var(--ink-soft);
-  text-align: center;
-}
-
-/* ---- The gate: the screen before the data (sign in, the wrong address, no owner address) ---- */
-
-.n133-admin .gate {
-  justify-items: center;
-  max-width: 560px;
-  margin: 24px auto;
-  padding: 28px 20px;
-  text-align: center;
-}
-
-.n133-admin .gate h2 {
-  font-size: 21px;
-}
-
-.n133-admin .gate p {
-  max-width: 46ch;
-  color: var(--ink-soft);
-}
-
-.n133-admin .gate-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--gem) 16%, var(--paper));
-  color: var(--gem-text);
-}
-
-.n133-admin .gate-signin {
-  justify-self: stretch;
-  text-align: left;
-}
-
-/* ---- The top bar ---- */
-
-.n133-admin #n133-data {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-}
-
-.n133-admin .topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-}
-
-.n133-admin .who-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--gem) 16%, var(--paper));
-  color: var(--gem-text);
-}
-
-.n133-admin .who {
-  display: grid;
-  flex: 1 1 180px;
-  min-width: 0;
-}
-
-.n133-admin .who-label {
-  color: var(--ink-soft);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.n133-admin .who-address,
-.n133-admin .fact-address,
-.n133-admin .player-id {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-  min-width: 0;
-}
-
-.n133-admin .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.n133-admin .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .chip-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.n133-admin .chip-ok {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-
-.n133-admin .chip-warn {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-
-.n133-admin .topbar-keys {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-
-/* ---- The theme key (theme.ts): a 44 px round key that opens a menu of Device, Light and Dark ---- */
-
-.n133-admin .theme-key {
-  position: relative;
-}
-
-.n133-admin .gate {
-  position: relative;
-}
-
-.n133-admin .gate > .theme-key {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-
-.n133-admin .theme-summary {
-  width: 44px;
-  padding: 0;
-  color: var(--ink-soft);
-  list-style: none;
-}
-
-.n133-admin .theme-summary::-webkit-details-marker {
-  display: none;
-}
-
-.n133-admin .theme-key[open] > .theme-summary {
-  border-color: var(--line);
-  background: var(--ground);
-  color: var(--ink);
-}
-
-.n133-admin .theme-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 20;
-  display: grid;
-  gap: 2px;
-  min-width: 156px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 10px 30px -10px rgb(var(--shade) / 0.35);
-  text-align: left;
-}
-
-.n133-admin .theme-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink);
-  font: 650 15px/1 var(--font);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-@media (hover: hover) {
-  .n133-admin .theme-choice:hover {
-    background: var(--ground);
-  }
-}
-
-.n133-admin .theme-choice[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--gem) 16%, var(--paper));
-  color: var(--ink);
-}
-
-.n133-admin .theme-choice[aria-pressed="true"] .icon {
-  color: var(--gem-text);
-}
-
-.n133-admin .theme-choice:focus-visible {
-  outline: 3px solid var(--sea);
-  outline-offset: -3px;
-}
-
-/* ---- What is still off: one banner ---- */
-
-.n133-admin .banner {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--note-line);
-  border-radius: var(--radius);
-  background: var(--note-bg);
-  color: var(--note-ink);
-}
-
-.n133-admin .banner h2 {
-  margin-bottom: 4px;
-  font-size: 16px;
-}
-
-.n133-admin .banner ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.n133-admin .banner-icon {
-  flex: none;
-  color: var(--warn);
-}
-
-/* ---- The four numbers ---- */
-
-.n133-admin .kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap);
-}
-
-.n133-admin .kpi {
-  --accent: var(--gem-text);
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-@media (hover: hover) {
-  .n133-admin .kpi:hover {
-    border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
-    transform: translateY(-1px);
-  }
-}
-
-.n133-admin .kpi-open {
-  --accent: var(--info);
-}
-
-.n133-admin .kpi-late {
-  --accent: var(--quiet);
-}
-
-.n133-admin .kpi-late.is-alert {
-  --accent: var(--bad);
-  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
-  background: color-mix(in srgb, var(--bad) 5%, var(--paper));
-}
-
-.n133-admin .kpi-players {
-  --accent: var(--violet);
-}
-
-.n133-admin .kpi-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.n133-admin .kpi-icon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 13%, var(--paper));
-  color: var(--accent);
-}
-
-.n133-admin .kpi-label {
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .kpi-value {
-  margin-top: 4px;
-  overflow-wrap: anywhere;
-  font-size: 20px;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .kpi-late.is-alert .kpi-value {
-  color: var(--bad);
-}
-
-.n133-admin .kpi-sub {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-/* ---- The tabs: a bar that stays at the top of the screen; on a phone it scrolls sideways ---- */
-
-.n133-admin .tabbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  gap: 4px;
-  padding: 6px;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  box-shadow: var(--shadow);
-  scrollbar-width: none;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-
-.n133-admin .tabbar::-webkit-scrollbar {
-  display: none;
-}
-
-.n133-admin .tabbar-tab {
-  display: inline-flex;
-  flex: 1 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--ink-soft);
-  font: 650 14px/1 var(--font);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .n133-admin .tabbar-tab:not(.is-on):hover {
-    background: var(--ground);
-    color: var(--ink);
-  }
-}
-
-.n133-admin .tabbar-tab.is-on {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.n133-admin .tab-count {
-  min-width: 22px;
-  padding: 3px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .tabpanel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  min-width: 0;
-}
-
-/* A tab's panel and a card the page scrolls to (the Overview's "To send back", a look opened in the Shelf) stop under the sticky tabs, not behind them. */
-.n133-admin :is(.tabpanel, .admin-card, .shelf-editing) {
-  scroll-margin-top: var(--tabs-room);
-}
-
-/* ---- Filter keys (a segmented row) and the tool row above a list ---- */
-
-.n133-admin .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-/* The keys wrap onto a second line on a narrow phone: a row that scrolls sideways with no bar cut "Not sold yet" and its count off at the edge. */
-.n133-admin .seg {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--ground);
-}
-
-.n133-admin .seg-btn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink-soft);
-  font: 650 14px/1 var(--font);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.n133-admin .seg-btn.is-on {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgb(var(--shade) / 0.14);
-}
-
-.n133-admin .seg-btn.is-alert:not(.is-on) {
-  color: var(--bad);
-}
-
-.n133-admin .seg-count {
-  color: var(--ink-soft);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .list-count {
-  margin-top: -4px;
-}
-
-/* ---- Badges, pills, dots, marks ---- */
-
-.n133-admin .badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--neutral-bg);
-  color: var(--neutral-ink);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.n133-admin .badge-paid {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-
-.n133-admin .badge-open {
-  background: var(--info-bg);
-  color: var(--info-ink);
-}
-
-.n133-admin .badge-paid_late {
-  background: var(--bad-bg);
-  color: var(--bad-ink);
-}
-
-.n133-admin .pill {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--neutral-bg);
-  color: var(--neutral-ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .pill-on {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-
-.n133-admin .look-dot,
-.n133-admin .swatch {
-  --swatch: var(--swatch-empty);
-  display: inline-block;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--swatch-edge);
-  border-radius: 50%;
-  background: var(--swatch);
-}
-
-.n133-admin .marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.n133-admin .marks:empty {
-  display: none;
-}
-
-.n133-admin .mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--neutral-bg);
-  color: var(--neutral-ink);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.n133-admin .mark-new {
-  background: var(--info-bg);
-  color: var(--info-ink);
-}
-
-.n133-admin .mark-changed {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-
-.n133-admin .mark-bad {
-  background: var(--bad-bg);
-  color: var(--bad);
-}
-
-.n133-admin .mark-ok {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
-}
-
-.n133-admin .share {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.n133-admin .share-bar {
-  --share: 0%;
-  position: relative;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--ground);
-}
-
-.n133-admin .share-bar::before {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s;
+}
+/* The outline: the ink, as wide as the element with its borders. */
+.bk::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--share);
-  border-radius: inherit;
-  background: var(--gem);
-}
-
-.n133-admin .late-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--alarm-bg);
-  color: var(--alarm-ink);
-  font-size: 14px;
-}
-
-.n133-admin .late-note > span {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.n133-admin .late-note ul {
-  flex-basis: 100%;
-  margin: 0;
-  padding-left: 20px;
-}
-
-/* ---- Overview ---- */
-
-.n133-admin .overview,
-.n133-admin .overview-main,
-.n133-admin .overview-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  align-content: start;
-  min-width: 0;
-}
-
-.n133-admin .glance-list,
-.n133-admin .best-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.n133-admin .glance-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-}
-
-.n133-admin .glance-list li:first-child {
-  border-top: 0;
-}
-
-.n133-admin .best-list li {
-  display: grid;
-  grid-template-columns: 22px 12px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.n133-admin .best-list li:first-child {
-  border-top: 0;
-}
-
-.n133-admin .best-rank {
-  color: var(--ink-soft);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.n133-admin .best-main {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.n133-admin .best-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.n133-admin .best-top strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.n133-admin .best-money {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .start-card {
-  border-style: dashed;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--gem) 8%, var(--paper)), var(--paper));
-  box-shadow: none;
-}
-
-.n133-admin .start-icon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--gem) 18%, var(--paper));
-  color: var(--gem-text);
-}
-
-.n133-admin .start-steps {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 22px;
-}
-
-.n133-admin .start-steps li {
-  padding-left: 4px;
-}
-
-.n133-admin .start-steps .link-key {
-  min-height: 44px;
-  padding: 0 6px;
-}
-
-/* ---- Orders: a card each on a phone, a table from 760 px ---- */
-
-.n133-admin .orders {
-  display: grid;
-  gap: 8px;
-}
-
-/* The right column (the status, "Made" and "Paid … from nano_…") is at most half the card: the name and the price keep the left half, and a long
-   payer line wraps in its own half rather than squeezing the name to nothing or running over the price. */
-.n133-admin .order {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(50%);
-  grid-template-areas: "look status" "amount when" "player player" "extra extra";
-  align-items: center;
-  gap: 6px 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-}
-
-.n133-admin .order-paid_late {
-  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));
-}
-
-.n133-admin .order-look {
-  display: flex;
-  grid-area: look;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-/* A long name wraps (never cut to "Extra r…" or to no width); the Round mark goes under it when the line is full. */
-.n133-admin .order-look strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .order-status {
-  grid-area: status;
-  justify-self: end;
-}
-
-.n133-admin .order-amount {
-  display: flex;
-  grid-area: amount;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .order-amount > * {
-  white-space: nowrap;
-}
-
-.n133-admin .order-player {
-  display: flex;
-  grid-area: player;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-  min-width: 0;
-}
-
-.n133-admin .order-when {
-  display: grid;
-  grid-area: when;
-  justify-items: end;
-  min-width: 0;
-  color: var(--ink-soft);
-  font-size: 13px;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .order-extra {
-  grid-column: 1 / -1;
-}
-
-.n133-admin .order-hash {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-}
-
-.n133-admin .order-table-head {
-  display: none;
-}
-
-/* The five last orders on the Overview: one line each. */
-.n133-admin .orders.is-compact {
-  gap: 0;
-}
-
-.n133-admin .order.is-compact {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "look status" "amount when";
-  padding: 10px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-}
-
-.n133-admin .orders.is-compact .order:first-child {
-  border-top: 0;
-}
-
-.n133-admin .order.is-compact .order-player {
-  display: none;
-}
-
-.n133-admin .order.is-compact .order-when {
-  justify-self: end;
-}
-
-.n133-admin .more-key {
-  justify-self: center;
-}
-
-/* ---- Players ---- */
-
-.n133-admin .players {
-  display: grid;
-  gap: 8px;
-}
-
-.n133-admin .player {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  align-items: start;
-  gap: 4px 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-
-.n133-admin .player-mark {
-  --hue: 200;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, hsl(var(--hue) 70% 62%), hsl(calc(var(--hue) + 40) 70% 48%));
-}
-
-.n133-admin .player-main {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.n133-admin .player-count {
-  grid-column: 2;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .look-chips,
-.n133-admin .slot-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.n133-admin .look-chip,
-.n133-admin .slot-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 2px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--ground);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .slot-name {
-  color: var(--ink-soft);
-  font-weight: 700;
-}
-
-/* ---- Settings ---- */
-
-.n133-admin .settings-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
-}
-
-.n133-admin .facts {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-
-.n133-admin .facts div {
-  display: grid;
-  gap: 2px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.n133-admin .facts div:first-child {
-  border-top: 0;
-}
-
-.n133-admin .facts dt {
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.n133-admin .facts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .about-card > .btn {
-  justify-self: start;
-}
-
-/* ---- The Shelf ---- */
-
-.n133-admin .shelf-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.n133-admin .shelf-stats li {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--ground);
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.n133-admin .shelf-stats strong {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .draft-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--note-line);
-  border-radius: 14px;
-  background: var(--note-bg);
-  color: var(--note-ink);
-  font-size: 14px;
-}
-
-.n133-admin .draft-note > span {
-  flex: 1 1 200px;
-}
-
-.n133-admin .shelf-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.n133-admin .shelf-list.is-editing {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.n133-admin .shelf-list > .empty {
-  grid-column: 1 / -1;
-}
-
-.n133-admin .shelf-card {
-  position: relative;
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper);
-}
-
-/* The stage: the picture on a soft tint of the look's own body colour. */
-.n133-admin .shelf-stage {
-  --tint: var(--tint-empty);
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 128px;
-  background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--tint) 30%, var(--stage)), color-mix(in srgb, var(--tint) 10%, var(--stage)) 70%);
-}
-
-.n133-admin .shelf-pic {
-  display: grid;
-  place-items: center;
-  width: 112px;
-  height: 112px;
-}
-
-.n133-admin .shelf-pic > svg,
-.n133-admin .shelf-preview > svg {
-  width: 96px;
-  height: auto;
-}
-
-.n133-admin .shelf-preview {
-  display: grid;
-  place-items: center;
-}
-
-.n133-admin .shelf-preview img {
-  display: block;
-  width: 112px;
-  height: 112px;
-}
-
-.n133-admin .price-pill {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  max-width: calc(100% - 16px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--paper);
-  box-shadow: 0 1px 3px rgb(var(--shade) / 0.15);
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .price-pill.is-free {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.n133-admin .shelf-body {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  min-width: 0;
-  padding: 10px 12px 12px;
-}
-
-.n133-admin .shelf-name {
-  overflow-wrap: anywhere;
-  font-size: 15px;
-  line-height: 1.25;
-}
-
-.n133-admin .shelf-price {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The editor: compact cards, one open card that takes the whole row, a tile to add a look. */
-.n133-admin .shelf-card.is-compact {
-  grid-template-columns: 96px minmax(0, 1fr) auto;
-  align-items: center;
-  cursor: pointer;
-}
-
-.n133-admin .shelf-card.is-compact .shelf-stage {
-  align-self: stretch;
-  min-height: 108px;
-}
-
-.n133-admin .shelf-card.is-compact .shelf-pic {
-  width: 84px;
-  height: 84px;
-}
-
-.n133-admin .shelf-card.is-compact .shelf-pic > svg,
-.n133-admin .shelf-card.is-compact .shelf-preview > svg {
-  width: 64px;
-}
-
-.n133-admin .shelf-card.is-compact .shelf-preview img {
-  width: 84px;
-  height: 84px;
-}
-
-.n133-admin .shelf-card.is-compact .card-open {
-  align-self: start;
-  margin: 10px 10px 0 0;
-}
-
-/* The whole card opens it: the Edit key's press area covers the card (the card is its positioned parent). */
-.n133-admin .shelf-card.is-compact .card-open::after {
+  z-index: -2;
+  inset: calc(-1 * var(--bk-edge));
+  bottom: calc(-1 * (var(--bk-edge) + var(--bk-foot) + 2px));
+  background: var(--bk-ink);
+  clip-path: polygon(0 0, calc(100% - var(--bk-cut)) 0, 100% var(--bk-cut), 100% 100%, 0 100%);
+}
+/* The face, and at its foot the strip: the cells (288 px, then the same row again), a 2 px line of ink over them, the band under them.
+   The face's cut is the outline's less 0.59 of the stroke, so the outline is as wide on the cut as on the sides. */
+.bk::after {
+  --bk-in: calc(var(--bk-cut) - 0.59 * var(--bk-edge));
   content: "";
   position: absolute;
+  z-index: -1;
   inset: 0;
-  border-radius: inherit;
+  bottom: calc(-1 * (var(--bk-foot) + 2px));
+  background:
+    var(--bk-strip, none) left bottom / 288px var(--bk-foot) repeat-x,
+    linear-gradient(var(--bk-ink), var(--bk-ink)) left 0 bottom var(--bk-foot) / 100% 2px no-repeat,
+    linear-gradient(var(--bk-band), var(--bk-band)) left bottom / 100% var(--bk-foot) no-repeat,
+    var(--bk-face);
+  clip-path: polygon(0 0, calc(100% - var(--bk-in)) 0, 100% var(--bk-in), 100% 100%, 0 100%);
+  transition: background-color 0.15s;
 }
-
-.n133-admin .shelf-card.is-new {
-  border-color: color-mix(in srgb, var(--info) 45%, var(--line));
+.bk--main,
+.bk[aria-pressed="true"],
+.bk[aria-selected="true"],
+.bk[aria-checked="true"],
+.bk[aria-current="page"],
+.bk.is-on {
+  --bk-face: var(--c, var(--dlg-accent));
+  --bk-band: color-mix(in srgb, var(--c, var(--dlg-accent)) 80%, var(--dlg-edge));
 }
-
-.n133-admin .shelf-card.is-changed {
-  border-color: color-mix(in srgb, var(--changed) 50%, var(--line));
+.bk--s {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: calc(15px * var(--text-scale, 1));
 }
-
-.n133-admin .shelf-card.has-problem {
-  border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+.bk--big {
+  --bk-cut: 16px;
+  --bk-foot: 10px;
+  min-height: 68px;
+  padding: 0 36px;
+  font-size: calc(19px * var(--text-scale, 1));
 }
-
-.n133-admin .shelf-editing {
-  grid-column: 1 / -1;
-  gap: 0;
-  border-width: 2px;
-  border-color: var(--ink);
-  box-shadow: 0 10px 30px -10px rgb(var(--shade) / 0.25);
-}
-
-.n133-admin .shelf-editing:focus {
-  outline: none;
-}
-
-.n133-admin .edit-top {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-}
-
-.n133-admin .edit-top .shelf-stage {
-  align-self: stretch;
-  min-height: 128px;
-}
-
-.n133-admin .edit-top .shelf-pic {
-  width: 104px;
-  height: 104px;
-}
-
-.n133-admin .edit-top .shelf-preview img {
-  width: 104px;
-  height: 104px;
-}
-
-.n133-admin .edit-top .shelf-pic > svg,
-.n133-admin .edit-top .shelf-preview > svg {
-  width: 80px;
-}
-
-.n133-admin .edit-top .shelf-stage {
-  grid-row: span 2;
-}
-
-.n133-admin .card-done {
-  grid-column: 2;
-  justify-self: start;
-  margin: 0 12px 12px;
-}
-
-.n133-admin .card-problems {
-  margin: 12px 14px 0;
-  padding: 10px 12px 10px 30px;
-  border-radius: 12px;
-  background: var(--alarm-bg);
-  color: var(--alarm-ink);
-  font-size: 14px;
-}
-
-.n133-admin .edit-groups {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-}
-
-.n133-admin .edit-group {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  min-width: 0;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--ground);
-}
-
-.n133-admin .edit-group h3 {
-  color: var(--ink-soft);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.n133-admin .look-fields {
-  display: grid;
-  gap: 12px;
-}
-
-.n133-admin .field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.n133-admin .field > span {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.n133-admin .ladder {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 6px;
-}
-
-.n133-admin .ladder-step {
-  display: grid;
-  place-content: center;
-  gap: 2px;
-  min-height: 52px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-}
-
-.n133-admin .ladder-step strong {
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.n133-admin .ladder-step span {
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.n133-admin .ladder-step[aria-pressed="true"] {
-  border-color: var(--gem-dark);
-  background: color-mix(in srgb, var(--gem) 18%, var(--paper));
-  box-shadow: inset 0 0 0 1px var(--gem-dark);
-}
-
-.n133-admin .colour-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.n133-admin .swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.n133-admin .swatch-btn {
-  display: grid;
-  place-items: center;
+.bk--icon {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
   width: 44px;
+  min-width: 44px;
   height: 44px;
+  min-height: 44px;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
+}
+.bk--tile {
+  --bk-cut: 14px;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 84px;
+  padding: 8px 6px;
+  text-align: center;
+  white-space: normal;
+}
+/* A key hint in a key ("E", "Esc"): a small square of paper with the ink round it. A touch screen has no such key. */
+.bk kbd {
+  flex: none;
+  padding: 2px 5px;
+  border: 2px solid var(--bk-ink);
+  background: var(--dlg-paper);
+  color: var(--dlg-edge);
+  font: 800 calc(12px * var(--text-scale, 1)) / 1 var(--dlg-font);
+}
+@media (pointer: coarse) {
+  .bk kbd {
+    display: none;
+  }
 }
 
-.n133-admin .swatch-btn .swatch {
-  width: 32px;
-  height: 32px;
+/* A press: the key goes down and its strip fills, the sky's blue (a block, confirmed). */
+.bk:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.bk:active:not(:disabled)::after {
+  background:
+    linear-gradient(var(--bk-ink), var(--bk-ink)) left 0 bottom var(--bk-foot) / 100% 2px no-repeat,
+    linear-gradient(var(--dlg-sky), var(--dlg-sky)) left bottom / 100% var(--bk-foot) no-repeat,
+    var(--bk-face);
+}
+.bk:disabled,
+.bk[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (hover: hover) {
+  .bk:hover:not(:disabled) {
+    --bk-face: var(--dlg-key);
+  }
+  .bk--main:hover:not(:disabled),
+  .bk[aria-pressed="true"]:hover:not(:disabled),
+  .bk[aria-selected="true"]:hover:not(:disabled),
+  .bk[aria-checked="true"]:hover:not(:disabled),
+  .bk[aria-current="page"]:hover,
+  .bk.is-on:hover:not(:disabled) {
+    --bk-face: color-mix(in srgb, #fff 22%, var(--c, var(--dlg-accent)));
+  }
+}
+/* The ring is the surface's (--dlg-ring: the sun on a dark ground), else the paper's blue. */
+.bk:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
 }
 
-.n133-admin .swatch-btn[aria-pressed="true"] {
-  border-color: var(--ink);
-}
-
-.n133-admin .hat-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 6px;
-}
-
-.n133-admin .hat-choice {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-height: 72px;
-  padding: 8px 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.n133-admin .hat-choice span {
-  color: var(--ink);
-}
-
-.n133-admin .hat-choice input {
+/* A choice: a label as the key, with its radio or checkbox over the whole face, not seen. The label has `.is-on` when it is chosen;
+   the keyboard's focus is on the input, so the ring is the label's. */
+.bk > input:is([type="radio"], [type="checkbox"]) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1709,772 +231,3358 @@
   opacity: 0;
   cursor: inherit;
 }
-
-.n133-admin .hat-choice.is-on {
-  border-color: var(--gem-dark);
-  background: color-mix(in srgb, var(--gem) 18%, var(--paper));
-  box-shadow: inset 0 0 0 1px var(--gem-dark);
+.bk:has(> input:focus-visible) {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
 }
 
-.n133-admin .shelf-slot-list {
-  display: grid;
-  gap: 8px;
-}
-
-.n133-admin .shelf-slot {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
-  gap: 8px;
-  align-items: center;
-}
-
-.n133-admin .shelf-slots-edit > .btn {
-  justify-self: start;
-}
-
-.n133-admin .owned-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px;
-}
-
-.n133-admin .shelf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 14px 14px;
-}
-
-.n133-admin .shelf-ghost {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 12px 4px 0;
-  border: 1px dashed var(--line);
-  border-radius: 16px;
-  opacity: 0.8;
-}
-
-.n133-admin .shelf-ghost .shelf-name {
-  text-decoration: line-through;
-}
-
-.n133-admin .shelf-add-tile {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 6px;
-  min-height: 108px;
-  border: 2px dashed color-mix(in srgb, var(--ink) 22%, var(--line));
-  border-radius: 16px;
-  background: transparent;
-  color: var(--ink-soft);
-  font: 700 15px/1 var(--font);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .n133-admin .shelf-add-tile:hover {
-    border-color: var(--gem-dark);
-    color: var(--gem-text);
-  }
-}
-
-/* The change bar: it stays at the bottom of the screen while the Shelf is edited. Only the state and the two copy keys: about 110 px on a phone. */
-.n133-admin .shelf-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
-  display: grid;
-  gap: 8px;
-  margin: 0 -16px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 96%, transparent);
-  box-shadow: 0 -8px 24px -12px rgb(var(--shade) / 0.25);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-
-.n133-admin .foot-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-
-.n133-admin .foot-keys {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.n133-admin .foot-keys .btn {
-  min-width: 0;
-  padding: 0 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* What comes after the bar: the problems in full, GitHub and Start over, what changed, the new file. */
-.n133-admin .shelf-foot-more {
-  display: grid;
-  gap: 8px;
-}
-
-.n133-admin .foot-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.n133-admin .foot-more summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--sea);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.n133-admin .foot-more ul {
-  margin: 0;
-  padding-left: 20px;
-  font-size: 14px;
-}
-
-.n133-admin .shelf-file pre {
-  max-height: 260px;
-  margin: 6px 0 0;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 12px;
-  background: var(--code-bg);
-  color: var(--code-ink);
-  font-size: 12px;
-}
-
-/* ---- The "Game" card: two switches and the friends choice (gameCard.ts). Each is a button of at least 44 px ---- */
-
-/* The friends choice: three keys in a row that wraps on a narrow phone, each 44 px tall. */
-.n133-admin .game-card .friends-row .switch-head {
-  flex-wrap: wrap;
-}
-
-.n133-admin .game-card .friends-choice .seg-btn {
-  min-height: 44px;
-}
-
-.n133-admin :is(.game-card, .legal-card, .maint-card) .switch-row {
-  display: grid;
-  gap: 6px;
-  padding: 14px 0 0;
-  border-top: 1px solid var(--line);
-}
-
-.n133-admin :is(.game-card, .legal-card, .maint-card) .switch-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.n133-admin :is(.game-card, .legal-card, .maint-card) .switch-title {
-  flex: 1 1 14rem;
-  min-width: 0;
-  font: 700 16px/1.3 var(--font);
-}
-
-.n133-admin :is(.game-card, .legal-card, .maint-card) .switch-note {
-  max-width: 62ch;
-  color: var(--ink-soft);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.n133-admin :is(.game-card, .legal-card) .switch-review {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.n133-admin .game-card .switch-review a {
-  display: inline-block;
-  padding: 10px 0;
-  color: var(--sea);
-  font-weight: 700;
-}
-
-.n133-admin .switch {
-  display: inline-flex;
+/* The block switch (`role="switch"`): a block with a square knob (its `i`) and the state's word. On: the knob at the far side, the
+   main key's face, and the strip full, the sky's blue. The word says the state, never the colour alone. */
+.bk--switch {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 96px;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 88px;
   min-height: 44px;
-  /* Off: the knob is on the left and the word on the right. On: the word on the left and the knob on the right (the usual switch). */
+  padding: 0 10px 0 5px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.bk--switch > i {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: var(--dlg-stroke-s) solid var(--bk-ink);
+  background: var(--dlg-key);
+}
+.bk--switch[aria-checked="true"],
+.bk--switch.is-on {
+  --bk-face: var(--c, var(--dlg-accent));
+  --bk-band: var(--dlg-sky);
   flex-direction: row-reverse;
-  padding: 0 14px 0 6px;
-  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
-  border-radius: 999px;
-  background: var(--ground);
-  color: var(--ink);
-  font: 700 14px/1 var(--font);
-  cursor: pointer;
+  padding: 0 5px 0 10px;
+}
+@media (hover: hover) {
+  .bk--switch[aria-checked="true"]:hover:not(:disabled) {
+    --bk-face: color-mix(in srgb, #fff 22%, var(--c, var(--dlg-accent)));
+  }
 }
 
-.n133-admin .switch .switch-knob {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 3px rgb(var(--shade) / 0.25);
-}
-
-.n133-admin .switch.switch-on {
-  flex-direction: row;
-  padding: 0 6px 0 14px;
-  border-color: var(--gem-dark);
-  background: var(--gem);
-  color: var(--on-gem);
-}
-
-.n133-admin .switch:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-/* ---- The Maintenance card (maintenanceCard.ts): one switch, and whether Nanoterra is told. It takes the whole row of the Settings tab ---- */
-
-.n133-admin .settings-grid > .maint-card {
-  grid-column: 1 / -1;
-}
-
-.n133-admin .maint-card.is-on {
-  border-color: color-mix(in srgb, var(--warn) 55%, var(--line));
-}
-
-.n133-admin .maint-card .maint-told {
-  font: 700 14px/1.4 var(--font);
-  color: var(--ink-soft);
-}
-
-.n133-admin .maint-card .maint-told.is-warn {
-  color: var(--warn);
-}
-
-.n133-admin .maint-card .maint-again {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.n133-admin .maint-card .maint-again .btn {
-  min-height: 44px;
-}
-
-.n133-admin .chip-maint[hidden],
-.n133-admin .maint-card [hidden] {
-  display: none;
-}
-
-/* ---- The Sign-ins card: the last sign-ins, and the two-step "Sign out everywhere" ---- */
-
-.n133-admin .signin-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.n133-admin .signin-list li {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.n133-admin .signin-list li:first-child {
-  border-top: 0;
-}
-
-.n133-admin .signout-box {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
-.n133-admin .signout-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--alarm-bg);
-}
-
-.n133-admin .signout-confirm p {
-  flex-basis: 100%;
-}
-
-/* ---- The owner's passkeys (a card from "@nano133/nanoterra/admin-signin/panel"): phone first, 16 px text, 48 px keys ---- */
-
-.n133-admin .owner-passkeys .btn {
-  min-height: 48px;
-  font-size: 16px;
-}
-
-.n133-admin .passkey-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 16px;
-}
-
-.n133-admin .passkey-what {
+/* The block tag: a fact beside a key ("18+", a game's stage). No strip, and nothing to press. `--bk-face` is its colour. */
+.bk-tag {
+  --bk-cut: 7px;
+  --bk-edge: var(--dlg-stroke-s);
+  --bk-ink: var(--dlg-edge);
+  --bk-face: var(--dlg-paper);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  padding: 5px 9px;
+  border: var(--bk-edge) solid transparent;
+  color: var(--dlg-paper-ink);
+  font: 800 calc(12.5px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+  white-space: nowrap;
+}
+.bk-tag::before,
+.bk-tag::after {
+  content: "";
+  position: absolute;
+}
+.bk-tag::before {
+  z-index: -2;
+  inset: calc(-1 * var(--bk-edge));
+  background: var(--bk-ink);
+  clip-path: polygon(0 0, calc(100% - var(--bk-cut)) 0, 100% var(--bk-cut), 100% 100%, 0 100%);
+}
+.bk-tag::after {
+  --bk-in: calc(var(--bk-cut) - 0.59 * var(--bk-edge));
+  z-index: -1;
+  inset: 0;
+  background: var(--bk-face);
+  clip-path: polygon(0 0, calc(100% - var(--bk-in)) 0, 100% var(--bk-in), 100% 100%, 0 100%);
 }
 
-.n133-admin .passkey-add,
-.n133-admin .passkey-confirm {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
-.n133-admin .passkey-confirm {
-  flex-basis: 100%;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--alarm-bg);
-}
-
-.n133-admin .passkey-keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* ---- Wider panels ---- */
-
-@container n133 (min-width: 560px) {
-  .n133-admin .kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Forced colours paint no fill, so the outline would go: the element's own borders stand in for it. */
+@media (forced-colors: active) {
+  .bk,
+  .bk-tag {
+    border-color: ButtonText;
   }
-
-  .n133-admin .kpi {
-    gap: 4px;
-    padding: 14px;
-  }
-
-  .n133-admin .kpi-value {
-    font-size: 24px;
-  }
-
-  .n133-admin .admin-card {
-    padding: 18px 20px;
-  }
-
-  .n133-admin .shelf-foot {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    margin: 0 -20px;
-    padding-inline: 20px;
-  }
-
-  .n133-admin .foot-keys {
-    grid-template-columns: auto auto;
-  }
-
-  .n133-admin .shelf-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--gap);
-  }
-
-  .n133-admin .shelf-stage {
-    min-height: 148px;
-  }
-
-  .n133-admin .shelf-pic,
-  .n133-admin .shelf-preview img {
-    width: 128px;
-    height: 128px;
-  }
-
-  .n133-admin .shelf-body {
-    padding: 12px 14px 14px;
-  }
-
-  .n133-admin .shelf-name {
-    font-size: 16px;
-  }
-
-  .n133-admin .edit-top {
-    grid-template-columns: 136px minmax(0, 1fr) auto;
-  }
-
-  .n133-admin .edit-top .shelf-pic,
-  .n133-admin .edit-top .shelf-preview img {
-    width: 128px;
-    height: 128px;
-  }
-
-  .n133-admin .edit-top .shelf-stage {
-    min-height: 148px;
-  }
-
-  .n133-admin .edit-top .shelf-stage {
-    grid-row: auto;
-  }
-
-  .n133-admin .card-done {
-    grid-column: auto;
-    align-self: start;
-    margin: 14px 14px 0 0;
-  }
-
-  .n133-admin .player {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  .n133-admin .player-count {
-    grid-column: auto;
-  }
-}
-
-@container n133 (min-width: 760px) {
-  .n133-admin .overview {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  }
-
-  .n133-admin .settings-grid {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  }
-
-  .n133-admin .settings-grid > .game-card {
-    grid-row: span 2;
-  }
-
-  .n133-admin .shelf-list.is-editing {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .n133-admin .edit-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* The Look group takes the whole row: the colours, the hats and the hat colour side by side. */
-  .n133-admin .edit-groups > .group-look,
-  .n133-admin .edit-groups > .shelf-slots-edit {
-    grid-column: 1 / -1;
-  }
-
-  .n133-admin .look-fields {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px 28px;
-  }
-
-  .n133-admin .swatches {
-    max-width: 200px;
-  }
-
-  .n133-admin .hat-choices {
-    grid-template-columns: repeat(5, 72px);
-  }
-
-  .n133-admin .tabbar-tab {
-    flex: 1 1 0;
-  }
-
-  /* Orders as a table: one line each, with the column names above. */
-  .n133-admin .order-table-head,
-  .n133-admin .orders:not(.is-compact) .order {
-    grid-template-columns: minmax(0, 1.3fr) 96px minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
-    grid-template-areas: "look status amount player when";
-    gap: 6px 14px;
-  }
-
-  .n133-admin .order-table-head {
-    display: grid;
-    padding: 0 12px;
-    color: var(--ink-soft);
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .n133-admin .orders:not(.is-compact) .order {
-    padding: 10px 12px;
-  }
-
-  .n133-admin .orders:not(.is-compact) .order-status {
-    justify-self: start;
-  }
-
-  .n133-admin .orders:not(.is-compact) .order-amount {
-    display: grid;
-    gap: 0;
-  }
-
-  .n133-admin .orders:not(.is-compact) .order-when {
-    display: grid;
-    gap: 0;
-  }
-
-  .n133-admin .orders:not(.is-compact) .cell-label,
-  .n133-admin .orders:not(.is-compact) .order-player .copy-word {
+  .bk::before,
+  .bk::after,
+  .bk-tag::before,
+  .bk-tag::after {
     display: none;
   }
-
-  .n133-admin .orders:not(.is-compact) .order-player {
-    flex-wrap: nowrap;
+  .bk--main,
+  .bk[aria-pressed="true"],
+  .bk[aria-selected="true"],
+  .bk[aria-checked="true"],
+  .bk[aria-current="page"],
+  .bk.is-on {
+    border-color: Highlight;
   }
-
-  .n133-admin .orders:not(.is-compact) .order-player code {
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  /* The word is hidden here, so the icon alone is the key: 44 px wide too. */
-  .n133-admin .orders:not(.is-compact) .order-player .copy-key {
-    flex: none;
-    min-width: 44px;
-    padding: 0 8px;
-  }
-
-  .n133-admin .order-table-head span:last-child {
-    text-align: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk,
+  .bk::after {
+    transition: none;
   }
 }
 
-@container n133 (min-width: 1000px) {
-  .n133-admin .shelf-list:not(.is-editing) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+/* ==========================================================================================================================
+   10-nanoterra: the pieces of Nanoterra's site that the admin uses (the paper panel, the board, the sign, the page title, the
+   segmented choice, the panel's inside, the words, the cel field and its label), ported from the design work's
+   nanoterra.css (Nanoterra origin/main 551172f2; each piece names the file and the lines it comes from).
+   What changed from the site's text, and why:
+   - The site puts its tokens on :root and its classes on the whole page. The admin lives inside a game's page, so the
+     tokens sit on the panel's root (.n133-admin) and every rule is under it.
+   - Only the tokens that are not colours stay here (the strokes, the band, the corners, the text scale, the fonts). Every
+     colour is declared by the theme in use (20-themes), so the ten themes and the owner's theme can change it.
+   - The colours the site writes raw in these rules (the sign's dark base, its letters and its inner shade, the inner shade
+     of a field, the white page title) read theme variables. In the Nanoterra theme they are the same colours.
+   - select.nt-field drew its arrow with a data: image, which two games refuse (img-src 'self'). The arrow is an inline SVG
+     beside the select now (.adm-select, 30-base).
+   - The status tag faces and the danger key (the kit's own additions to the site) take the theme's colours (20-themes).
+   ========================================================================================================================== */
 
-  .n133-admin .shelf-list.is-editing {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* The tokens that are not colours: cel-dialog.css :root (lines 8-46) and tokens.css :root (lines 1-94). The text scale is the
+   site's: every size is calc(Npx * var(--text-scale, 1)), and 1.1 is one browser zoom step. */
+.n133-admin {
+  --text-scale: 1.1;
+  --dlg-stroke: 3px;
+  --dlg-stroke-s: 2.5px;
+  --dlg-band: 7px;
+  --dlg-radius: 16px;
+  --dlg-font: Inter, system-ui, sans-serif;
+  --frame-wide: 1120px;
+  --frame-gutter: 16px;
+  --radius-s: 10px;
+  --radius-m: 12px;
+  --radius-l: 14px;
+  --radius-xl: 16px;
+  --measure: 62ch;
 }
 
-/* A narrow panel (a phone): the five tabs fit across, each an icon over its word, the count on the icon's corner. */
-@container n133 (max-width: 559px) {
-  .n133-admin .tabbar {
-    gap: 2px;
-    padding: 4px;
-  }
-
-  .n133-admin .tabbar-tab {
-    position: relative;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    min-height: 54px;
-    padding: 6px 2px 5px;
-    font-size: 12px;
-  }
-
-  .n133-admin .tab-count {
-    position: absolute;
-    top: 3px;
-    left: calc(50% + 6px);
-    min-width: 18px;
-    padding: 2px 5px;
-    background: var(--ground);
-    color: var(--ink-soft);
-    font-size: 11px;
-    line-height: 1;
-  }
-
-  .n133-admin .tabbar-tab.is-on .tab-count {
-    background: var(--gem);
-    color: var(--on-gem);
-  }
-}
-
-@container n133 (max-width: 420px) {
-  .n133-admin .shelf-slot {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .n133-admin .shelf-slot .btn {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
-  .n133-admin .sort {
-    margin-left: 0;
-  }
-
-}
-
-/* ---- The "Legal" card (legalCard.ts): its switches share the Game card's rows; the refund rule, the owner's confirmation, the rules the kit holds ---- */
-
-.n133-admin .legal-confirm {
-  margin-top: 4px;
-}
-
-.n133-admin .legal-confirm.is-alert {
-  outline: 2px solid var(--alarm-ink);
-}
-
-.n133-admin .legal-confirm.is-done p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.n133-admin .legal-field {
-  display: grid;
-  gap: 4px;
-  font-size: 14px;
-}
-
-.n133-admin textarea.input.legal-words {
-  min-height: 88px;
-  padding: 10px 12px;
-  line-height: 1.4;
-  resize: vertical;
-}
-
-.n133-admin .legal-preview-box {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 12px;
+/* The dark 2D page ground (the kit's .nt-page): the panel's root is the page. The site paints --ground on the page
+   (listing.css .igs-page), sets the text size on <body> and Inter on its frame; the panel has neither, so its root does it.
+   The drops set darker than the ground and the ring on the ground (the sun) are the theme's (20-themes). */
+.n133-admin {
   background: var(--ground);
+  color: var(--ink);
+  font-family: var(--dlg-font);
+  font-size: calc(16px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+/* On paper the ring is the paper's blue again (the sun does not read on cream): cards-cel.css 15-19 does the same. A board
+   panel keeps the theme's ring (its own rule below). */
+.n133-admin .cd-panel:not(.cd-panel--board) {
+  --dlg-ring: var(--dlg-focus);
+}
+/* A key that is a link keeps the key's ink, whatever the game's page does to its links (launch.css 635-640 `.learn a.bk`). */
+.n133-admin a.bk {
+  color: var(--dlg-paper-ink);
+  text-decoration: none;
 }
 
-.n133-admin .legal-preview {
+/* cel-dialog.css lines 48-59: a panel (a card, a prompt, a HUD box): paper, the ink outline, the shade band at its foot, the
+   hard drop. */
+.n133-admin .cd-panel {
+  box-sizing: border-box;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: var(--dlg-radius);
+  background: var(--dlg-paper);
+  color: var(--dlg-paper-ink);
+  box-shadow:
+    inset 0 calc(-1 * var(--dlg-band)) 0 var(--dlg-paper-shade),
+    var(--dlg-drop);
+}
+/* The board: a long panel whose controls are drawn for a dark ground; its ring is the main key's colour. Not on Nanoterra's
+   origin/main (commit a7c3e46a removed it as unused); design.md still names it, and this is its text at a7c3e46a^. */
+.n133-admin .cd-panel--board {
+  --dlg-ring: var(--dlg-accent);
+  background: var(--dlg-board);
+  color: var(--dlg-board-ink);
+  box-shadow:
+    inset 0 calc(-1 * var(--dlg-band)) 0 var(--dlg-board-shade),
+    var(--dlg-drop);
+}
+
+/* cel-dialog.css lines 60-96: a title on a sign board, wood stained with the place's colour (--c) into the theme's dark base,
+   the theme's letters, the ink outline and the small drop. --hang: the sign hangs over the panel's top edge (a panel that
+   does not scroll; give that panel no top padding). */
+.n133-admin .cd-sign {
+  --cd-sign: color-mix(in srgb, var(--c, var(--dlg-wood)) 40%, var(--adm-sign-base));
+  justify-self: center;
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 100%;
   margin: 0;
-  font-size: 16px;
+  padding: 6px 14px 8px;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: 10px;
+  background: var(--cd-sign);
+  box-shadow:
+    inset 0 -4px 0 var(--adm-sign-shade),
+    var(--dlg-drop-s);
+  color: var(--adm-sign-ink);
+  font: 400 calc(16px * var(--text-scale, 1)) / 1.15 var(--dlg-display);
+  letter-spacing: 0.02em;
+  text-align: center;
   overflow-wrap: anywhere;
 }
+.n133-admin .cd-sign--hang {
+  margin-top: calc(-1 * (var(--dlg-stroke) + 18px));
+}
 
-.n133-admin .legal-fixed-list {
-  display: grid;
+/* home.css lines 17-35: the page title (the display face on the ground) and its line. The title's colour is the theme's
+   (white in Nanoterra, as the site). */
+.n133-admin .hm-hero {
+  margin: 0 0 22px;
+}
+.n133-admin .hm-title {
+  max-width: 16em;
+  margin: 0;
+  color: var(--adm-title);
+  font: 400 clamp(calc(28px * var(--text-scale, 1)), 6.4vw, calc(52px * var(--text-scale, 1))) / 1.04 var(--dlg-display);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.n133-admin .hm-lead {
+  max-width: 34em;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: clamp(calc(15px * var(--text-scale, 1)), 2.2vw, calc(18px * var(--text-scale, 1)));
+  line-height: 1.45;
+}
+@container n133 (min-width: 568px) {
+  .n133-admin .hm-hero {
+    margin-bottom: 28px;
+  }
+}
+
+/* world/settings.css lines 196-207: a segmented choice (role radiogroup; bk bk--s keys with role radio, aria-checked and
+   .is-on). It stands at the right of a settings row. */
+.n133-admin .rs-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
+  max-width: 100%;
+}
+.n133-admin .rs-seg .bk {
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 
-.n133-admin .legal-fixed-list li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* ---- The Cosmetics tab's "Looks / Rounds" switch and the Rounds screen (rounds.ts) ---- */
-
-.n133-admin .cosmetics-kind {
-  margin-bottom: 12px;
-}
-
-.n133-admin .cosmetics-kind .seg-btn {
-  min-height: 44px;
-  padding: 0 18px;
-}
-
-.n133-admin .rounds-grid {
+/* A panel's inside. .cd-panel has no padding of its own: this is the username card's (cards-cel.css 234-239 `.name-pane`:
+   16 px round, the shade band added at the foot, one 14 px gap). */
+.n133-admin .nt-panel-in {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  margin: 12px 0;
+  gap: 14px;
+  padding: 16px 16px calc(16px + var(--dlg-band));
 }
-
-.n133-admin .round-card {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-}
-
-.n133-admin .round-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.n133-admin .round-name {
-  font-size: 16px;
-}
-
-.n133-admin .round-price {
-  margin: 0;
-}
-
-.n133-admin .round-numbers li.is-alert strong {
-  color: var(--alarm-ink);
-}
-
-.n133-admin .round-field {
-  display: grid;
-  gap: 4px;
-}
-
-.n133-admin .mark-round {
-  margin-left: 6px;
-  background: var(--info-bg);
-  color: var(--info-ink);
-}
-
-/* ---- The Overview's "To send back" card ---- */
-
-.n133-admin .send-back-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* "Unmatched payments" (Overview): one card a payment, its lines wrap on a phone; the raw amount (39 digits) breaks anywhere. */
-.n133-admin .unmatched-row {
-  display: grid;
-  gap: 4px;
+.n133-admin .nt-panel-in > * {
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  font-size: 14px;
+  margin: 0;
 }
 
-.n133-admin .unmatched-line {
+/* Words. Nanoterra writes these inline in each surface's own class; the kit names them once.
+   .nt-note: a quiet line on paper. .nt-note-dark: a quiet line on the ground. .nt-board-note: a quiet line on the board.
+   .nt-mono: an address or an exact amount (it wraps anywhere). .nt-num: numbers that change (tabular figures). */
+.n133-admin .nt-note {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-note-dark {
+  color: var(--ink-2);
+  font: 500 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-board-note {
+  color: var(--dlg-board-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-mono {
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.n133-admin .nt-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A row of keys: they wrap, 8 px apart (home.css `.hm-chips` and the site's header use 8 px). */
+.n133-admin .nt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The cel field: a paper-white box with the ink outline (cards-cel.css 136-147 and 288-299), with Inter at 16 px so iOS does
+   not zoom. Its corners are 14 px: a field is not a key, and only the key is a block. .nt-field--mono: an address. */
+.n133-admin .nt-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: 14px;
+  background: var(--dlg-key);
+  box-shadow: inset 0 3px 0 var(--adm-field-in);
+  color: var(--dlg-paper-ink);
+  font: 600 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .nt-field--mono {
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.n133-admin .nt-field::placeholder {
+  color: var(--dlg-paper-muted);
+  opacity: 1;
+}
+.n133-admin .nt-field:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 2px;
+}
+.n133-admin .nt-field:disabled {
+  opacity: 0.55;
+}
+/* A select: the cel field with the browser's arrow taken away (WebKit ignores a select's min-height otherwise). Its arrow is
+   the inline SVG of .adm-select (30-base): no data: image. */
+.n133-admin select.nt-field {
+  padding-right: 40px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+/* A field's label: the launch page's (launch.css 907-911), in the paper's quiet ink. */
+.n133-admin .nt-label {
+  display: grid;
+  gap: 6px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+
+/* ==========================================================================================================================
+   20-themes: the ten themes of the admin, the owner's own theme ("own"), the owner's main key colour (decision D1) and the
+   page around the panel. Ported from the design work's themes.css (written there by build/themes.mjs from one table; the
+   contrast of every theme is checked in themes-contrast.md: 0 failures).
+   How a theme works:
+   - mountAdmin's root carries data-theme="<id>" (theme.ts). Each theme is ONE block that declares every colour variable the
+     panel reads (Nanoterra's --ground, --ink*, --igs-drop and --dlg-*, and the admin's --adm-*), and the drops again, so they
+     are built from this theme's ink. Nothing is left to an outer element, so an element inside the panel that carries another
+     data-theme (a theme's picture in the picker, the editor's preview) is drawn whole in that theme.
+   - A theme changes colours and, at most, the title font (Bungee, or a system stack: no font file). It never changes a shape:
+     the block key, its cut corner and strip, the ink outline, the hard drops, the panels' corners stay.
+   - No gradient, no glass, no glow. Paper is light in every theme and its ink is dark.
+   - These blocks are the only place of the admin's sheet that writes a raw colour (test/panel-css.test.ts checks it). A tab's
+     CSS reads the variables, never a colour of its own.
+   - A root with no data-theme yet (before theme.ts runs) is drawn in Nanoterra, so the panel is never unreadable.
+   ========================================================================================================================== */
+
+/* ---- The theme hooks ---------------------------------------------------------------------------------------------------
+   The kit's own additions to Nanoterra's pieces (the status tag faces and the danger key) take the theme's colours here. In
+   the Nanoterra theme they are the faces the design work proposed (the stage colours and the cel danger face). */
+.n133-admin .bk-tag.nt-tag--ok {
+  --bk-face: var(--adm-tag-ok);
+}
+.n133-admin .bk-tag.nt-tag--info {
+  --bk-face: var(--adm-tag-info);
+}
+.n133-admin .bk-tag.nt-tag--warn {
+  --bk-face: var(--adm-tag-warn);
+}
+.n133-admin .bk-tag.nt-tag--bad {
+  --bk-face: var(--adm-tag-bad);
+}
+/* The sun tag (a picked or live state: "Live", "Selling", the owner's mark at the gate) wears the main key's face. */
+.n133-admin .bk-tag.nt-tag--sun {
+  --bk-face: var(--dlg-accent);
+}
+.n133-admin .bk.nt-key--danger {
+  --c: var(--adm-danger);
+}
+
+/* 1. Nanoterra (dark · cool · calm · the default). nanoterra.party itself: the night-blue ground, cream paper, the green chalk board and the sun key. */
+.n133-admin:not([data-theme]),
+.n133-admin[data-theme="nanoterra"],
+.n133-admin [data-theme="nanoterra"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #0c1424;
+  --ink: #e9eef8;
+  --ink-2: #9aa6bd;
+  --ink-3: #7c88a1;
+  --adm-title: #fff;
+  --adm-plot: #33415c;
+  --igs-drop: #04060c;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #1b1c3d;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fff6e4;
+  --dlg-paper-shade: #f3dfb8;
+  --dlg-paper-ink: #1b1c3d;
+  --dlg-paper-muted: #4b3d5c;
+  --dlg-key: #fffdf6;
+  --dlg-key-on: #ffe7a8;
+  --adm-line: rgb(27 28 61 / 0.14);
+  --adm-field-in: rgb(27 28 61 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #1f3b34;
+  --dlg-board-shade: #18302a;
+  --dlg-board-ink: #fff6e3;
+  --dlg-board-muted: #c9d6cf;
+  --adm-line-board: rgb(255 246 227 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffd34d;
+  --dlg-sky: #1e7fd0;
+  --adm-danger: #ffc9c4;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1565c0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #a8693a;
+  --adm-sign-base: #3a1f0c;
+  --adm-sign-ink: #fff6e3;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #86e3ad;
+  --adm-tag-ok: #86e3ad;
+  --adm-tag-info: #93cdff;
+  --adm-tag-warn: #ffcf8a;
+  --adm-tag-bad: #ffc9c4;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 2. Kiln (dark · warm). A potter's kiln after dark: a clay-brown ground, bone paper, a rust board and a flame-orange key. */
+.n133-admin[data-theme="kiln"],
+.n133-admin [data-theme="kiln"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #1c100b;
+  --ink: #f7e9dc;
+  --ink-2: #cfb19c;
+  --ink-3: #b3937e;
+  --adm-title: #fff4e8;
+  --adm-plot: #4a2e22;
+  --igs-drop: #070302;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2b130b;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbefe1;
+  --dlg-paper-shade: #efd4b7;
+  --dlg-paper-ink: #2b130b;
+  --dlg-paper-muted: #6b3f2c;
+  --dlg-key: #fffaf3;
+  --dlg-key-on: #fdc99e;
+  --adm-line: rgb(43 19 11 / 0.14);
+  --adm-field-in: rgb(43 19 11 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #5c2817;
+  --dlg-board-shade: #4b2012;
+  --dlg-board-ink: #fff0e2;
+  --dlg-board-muted: #f2cdb7;
+  --adm-line-board: rgb(255 240 226 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff9a4d;
+  --dlg-sky: #2b78c9;
+  --adm-danger: #ffc1b4;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1d5fc2;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #d06a32;
+  --adm-sign-base: #2a0d04;
+  --adm-sign-ink: #fff0e2;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #97e2ae;
+  --adm-tag-ok: #97e2ae;
+  --adm-tag-info: #a9d3ff;
+  --adm-tag-warn: #ffd88f;
+  --adm-tag-bad: #ffc1b4;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 3. Low Tide (dark · cool · calm). The sea at dusk: a deep teal ground, sea-foam paper, a petrol board and a coral key. */
+.n133-admin[data-theme="low-tide"],
+.n133-admin [data-theme="low-tide"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #071a1f;
+  --ink: #e2f3f1;
+  --ink-2: #9fc1c0;
+  --ink-3: #86a9a9;
+  --adm-title: #f3fcfa;
+  --adm-plot: #1e4048;
+  --igs-drop: #01080a;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #0b2a31;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #eaf5f1;
+  --dlg-paper-shade: #cde3dc;
+  --dlg-paper-ink: #0b2a31;
+  --dlg-paper-muted: #38575d;
+  --dlg-key: #f8fdfb;
+  --dlg-key-on: #f3c5bb;
+  --adm-line: rgb(11 42 49 / 0.14);
+  --adm-field-in: rgb(11 42 49 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #134a58;
+  --dlg-board-shade: #0e3b47;
+  --dlg-board-ink: #effbf8;
+  --dlg-board-muted: #c2dfdf;
+  --adm-line-board: rgb(239 251 248 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff8a7a;
+  --dlg-sky: #1f8fb3;
+  --adm-danger: #ffc6bd;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b64a0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #3e9aa8;
+  --adm-sign-base: #03252b;
+  --adm-sign-ink: #effbf8;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9de6c3;
+  --adm-tag-ok: #9de6c3;
+  --adm-tag-info: #acdcff;
+  --adm-tag-warn: #ffd79c;
+  --adm-tag-bad: #ffc6bd;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 4. Grape Soda (dark · loud). A loud, fizzy night: a violet ground, lilac paper, a plum board and a hot pink key. */
+.n133-admin[data-theme="grape-soda"],
+.n133-admin [data-theme="grape-soda"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #1b0b33;
+  --ink: #f6edff;
+  --ink-2: #c9b5e8;
+  --ink-3: #ad98d1;
+  --adm-title: #fff;
+  --adm-plot: #3d2463;
+  --igs-drop: #09020f;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2a0f4a;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbf3ff;
+  --dlg-paper-shade: #e9d5f9;
+  --dlg-paper-ink: #2a0f4a;
+  --dlg-paper-muted: #5b3a7d;
+  --dlg-key: #fffaff;
+  --dlg-key-on: #fdb4e4;
+  --adm-line: rgb(42 15 74 / 0.14);
+  --adm-field-in: rgb(42 15 74 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #4a1a6d;
+  --dlg-board-shade: #3b1258;
+  --dlg-board-ink: #fcf0ff;
+  --dlg-board-muted: #e2c7f3;
+  --adm-line-board: rgb(252 240 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff66c4;
+  --dlg-sky: #7a3cff;
+  --adm-danger: #ffb8a8;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #6a2bd6;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #e05aa6;
+  --adm-sign-base: #24052e;
+  --adm-sign-ink: #fcf0ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9cf0c0;
+  --adm-tag-ok: #9cf0c0;
+  --adm-tag-info: #acd6ff;
+  --adm-tag-warn: #ffda8c;
+  --adm-tag-bad: #ffb8a8;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 5. Coal (dark · the strongest contrast). The strongest contrast: a coal-black ground, pure white paper, a cobalt board, a cyan key and heavy titles. */
+.n133-admin[data-theme="coal"],
+.n133-admin [data-theme="coal"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #0a0a0a;
+  --ink: #fff;
+  --ink-2: #d8d8d8;
+  --ink-3: #c2c2c2;
+  --adm-title: #fff;
+  --adm-plot: #4a4a4a;
+  --igs-drop: #000;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #000;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fff;
+  --dlg-paper-shade: #d6d6d6;
+  --dlg-paper-ink: #000;
+  --dlg-paper-muted: #3a3a3a;
+  --dlg-key: #fff;
+  --dlg-key-on: #a9efff;
+  --adm-line: rgb(0 0 0 / 0.14);
+  --adm-field-in: rgb(0 0 0 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #0d2f7a;
+  --dlg-board-shade: #08235e;
+  --dlg-board-ink: #fff;
+  --dlg-board-muted: #dbe4ff;
+  --adm-line-board: rgb(255 255 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #3fdcff;
+  --dlg-sky: #0050ff;
+  --adm-danger: #ffb3b3;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0040d0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #6b6b6b;
+  --adm-sign-base: #000;
+  --adm-sign-ink: #fff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #8ff5b8;
+  --adm-tag-ok: #8ff5b8;
+  --adm-tag-info: #a3dbff;
+  --adm-tag-warn: #ffd966;
+  --adm-tag-bad: #ffb3b3;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 6. Sunroom (light · warm · calm). A warm room at noon: a sand ground, cream paper, a brick board and a sky-blue key. */
+.n133-admin[data-theme="sunroom"],
+.n133-admin [data-theme="sunroom"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #efe1c6;
+  --ink: #2b1a0e;
+  --ink-2: #5a412e;
+  --ink-3: #68503c;
+  --adm-title: #2b1a0e;
+  --adm-plot: #c4ad86;
+  --igs-drop: #2b1a0e;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2b1a0e;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fffaf0;
+  --dlg-paper-shade: #f1e0c0;
+  --dlg-paper-ink: #2b1a0e;
+  --dlg-paper-muted: #5a4535;
+  --dlg-key: #fffdf8;
+  --dlg-key-on: #c4e3f7;
+  --adm-line: rgb(43 26 14 / 0.14);
+  --adm-field-in: rgb(43 26 14 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #7b2f1d;
+  --dlg-board-shade: #652517;
+  --dlg-board-ink: #fff4e6;
+  --dlg-board-muted: #f4d0c0;
+  --adm-line-board: rgb(255 244 230 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #7cc6ff;
+  --dlg-sky: #1e7fd0;
+  --adm-danger: #ffc4bc;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1458b0;
+  --dlg-ring: #1458b0;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #b5723c;
+  --adm-sign-base: #3a1f0c;
+  --adm-sign-ink: #fff4e6;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9fe0b4;
+  --adm-tag-ok: #9fe0b4;
+  --adm-tag-info: #c4e3ff;
+  --adm-tag-warn: #ffd08a;
+  --adm-tag-bad: #ffc4bc;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 7. Frost (light · cool · calm). A clear winter morning: an ice-blue ground, snow paper, a navy board and an apricot key. */
+.n133-admin[data-theme="frost"],
+.n133-admin [data-theme="frost"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #d9e6f3;
+  --ink: #0f2340;
+  --ink-2: #324868;
+  --ink-3: #3f5677;
+  --adm-title: #0f2340;
+  --adm-plot: #a3bad4;
+  --igs-drop: #0f2340;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #0f2340;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbfdff;
+  --dlg-paper-shade: #d6e4f2;
+  --dlg-paper-ink: #0f2340;
+  --dlg-paper-muted: #3a5070;
+  --dlg-key: #fff;
+  --dlg-key-on: #fddbc5;
+  --adm-line: rgb(15 35 64 / 0.14);
+  --adm-field-in: rgb(15 35 64 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #1c3566;
+  --dlg-board-shade: #152a52;
+  --dlg-board-ink: #f2f7ff;
+  --dlg-board-muted: #c4d5ef;
+  --adm-line-board: rgb(242 247 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffb27e;
+  --dlg-sky: #1565c0;
+  --adm-danger: #ffcbc6;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b57d0;
+  --dlg-ring: #0b4fb3;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #5b82b4;
+  --adm-sign-base: #0c1a35;
+  --adm-sign-ink: #f2f7ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a3e8c2;
+  --adm-tag-ok: #a3e8c2;
+  --adm-tag-info: #b9ddff;
+  --adm-tag-warn: #ffda9e;
+  --adm-tag-bad: #ffcbc6;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 8. Sorbet (light · loud). Raspberry sorbet: a bright pink ground, white paper, a berry board and a periwinkle key. */
+.n133-admin[data-theme="sorbet"],
+.n133-admin [data-theme="sorbet"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #ffc2da;
+  --ink: #3d0b2a;
+  --ink-2: #6a2450;
+  --ink-3: #702a56;
+  --adm-title: #3d0b2a;
+  --adm-plot: #e892b8;
+  --igs-drop: #3d0b2a;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #3d0b2a;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fffafc;
+  --dlg-paper-shade: #fadbe8;
+  --dlg-paper-ink: #3d0b2a;
+  --dlg-paper-muted: #6e3358;
+  --dlg-key: #fff;
+  --dlg-key-on: #d4dbfd;
+  --adm-line: rgb(61 11 42 / 0.14);
+  --adm-field-in: rgb(61 11 42 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #6d1350;
+  --dlg-board-shade: #590f41;
+  --dlg-board-ink: #fff1f8;
+  --dlg-board-muted: #f6c9e2;
+  --adm-line-board: rgb(255 241 248 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #9fb4ff;
+  --dlg-sky: #3a5fe0;
+  --adm-danger: #ffb3a3;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #2443c4;
+  --dlg-ring: #2a3fb0;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #d34a8e;
+  --adm-sign-base: #3a0624;
+  --adm-sign-ink: #fff1f8;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a6ebc3;
+  --adm-tag-ok: #a6ebc3;
+  --adm-tag-info: #bfe0ff;
+  --adm-tag-warn: #ffd89c;
+  --adm-tag-bad: #ffb3a3;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 9. Newsprint (light · plain · calm). A morning paper: grey newsprint, black ink boards, a highlighter key and serif titles. */
+.n133-admin[data-theme="newsprint"],
+.n133-admin [data-theme="newsprint"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #e7e5df;
+  --ink: #161616;
+  --ink-2: #3d3d3d;
+  --ink-3: #4e4e4e;
+  --adm-title: #161616;
+  --adm-plot: #b5b2a9;
+  --igs-drop: #161616;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #161616;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fcfcfa;
+  --dlg-paper-shade: #e3e1da;
+  --dlg-paper-ink: #161616;
+  --dlg-paper-muted: #454545;
+  --dlg-key: #fff;
+  --dlg-key-on: #fdf7ab;
+  --adm-line: rgb(22 22 22 / 0.14);
+  --adm-field-in: rgb(22 22 22 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #24221f;
+  --dlg-board-shade: #171614;
+  --dlg-board-ink: #f7f6f2;
+  --dlg-board-muted: #d2d0c9;
+  --adm-line-board: rgb(247 246 242 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #fff04a;
+  --dlg-sky: #1f4fd1;
+  --adm-danger: #ffc3bd;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1f4fd1;
+  --dlg-ring: #1f4fd1;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #5c574f;
+  --adm-sign-base: #141311;
+  --adm-sign-ink: #f7f6f2;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: Georgia, "Times New Roman", serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a8e6bd;
+  --adm-tag-ok: #a8e6bd;
+  --adm-tag-info: #bfdfff;
+  --adm-tag-warn: #ffd690;
+  --adm-tag-bad: #ffc3bd;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 10. Cyanotype (mid-dark · cool · crisp). An old blue print: a cobalt ground, pale blue paper, a navy board, an orange pencil key and typewriter titles. */
+.n133-admin[data-theme="cyanotype"],
+.n133-admin [data-theme="cyanotype"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #123e8a;
+  --ink: #f1f6ff;
+  --ink-2: #c5d6f5;
+  --ink-3: #b0c6ee;
+  --adm-title: #fff;
+  --adm-plot: #3d67b0;
+  --igs-drop: #061430;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #081a40;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #f2f7ff;
+  --dlg-paper-shade: #d3e2f8;
+  --dlg-paper-ink: #081a40;
+  --dlg-paper-muted: #334a74;
+  --dlg-key: #fbfdff;
+  --dlg-key-on: #f8d0ae;
+  --adm-line: rgb(8 26 64 / 0.14);
+  --adm-field-in: rgb(8 26 64 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #0a2659;
+  --dlg-board-shade: #071d47;
+  --dlg-board-ink: #eef4ff;
+  --dlg-board-muted: #bccdf0;
+  --adm-line-board: rgb(238 244 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffa04a;
+  --dlg-sky: #0b4fc4;
+  --adm-danger: #ffc2bc;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b4fc4;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #4f7cc8;
+  --adm-sign-base: #061430;
+  --adm-sign-ink: #eef4ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9ee8c0;
+  --adm-tag-ok: #9ee8c0;
+  --adm-tag-info: #b8dbff;
+  --adm-tag-warn: #ffd88f;
+  --adm-tag-bad: #ffc2bc;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* ---- own · the owner's theme ---------------------------------------------------------------------------------------------
+   Not one of the ten. theme.ts sets fourteen inputs on the root with style.setProperty (style-src 'self' allows it) after the
+   contrast checks pass: the twelve colours (the owner's over the base theme's), the ring on the ground (the main key's colour
+   when it has 3:1 on the ground, else the focus colour) and the title font (theme-format.md). Every other variable is built here. */
+.n133-admin[data-theme="own"],
+.n133-admin [data-theme="own"] {
+  --ground: var(--adm-own-ground);
+  --ink: var(--adm-own-words);
+  --ink-2: color-mix(in srgb, var(--adm-own-words) 80%, var(--adm-own-ground));
+  --ink-3: color-mix(in srgb, var(--adm-own-words) 80%, var(--adm-own-ground));
+  --adm-title: var(--adm-own-words);
+  --adm-plot: color-mix(in srgb, var(--adm-own-words) 24%, var(--adm-own-ground));
+  --igs-drop: color-mix(in srgb, var(--adm-own-ink) 45%, #000);
+  --dlg-edge: var(--adm-own-ink);
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  --dlg-paper: var(--adm-own-panel);
+  --dlg-paper-shade: color-mix(in srgb, var(--adm-own-panel) 86%, var(--adm-own-ink));
+  --dlg-paper-ink: var(--adm-own-panel-words);
+  --dlg-paper-muted: color-mix(in srgb, var(--adm-own-panel-words) 80%, var(--adm-own-panel));
+  --dlg-key: color-mix(in srgb, var(--adm-own-panel) 60%, #fff);
+  --dlg-key-on: color-mix(in srgb, var(--adm-own-main) 45%, var(--adm-own-panel));
+  --adm-line: color-mix(in srgb, var(--adm-own-panel-words) 14%, transparent);
+  --adm-field-in: color-mix(in srgb, var(--adm-own-panel-words) 8%, transparent);
+  --dlg-board: var(--adm-own-board);
+  --dlg-board-shade: color-mix(in srgb, var(--adm-own-board) 82%, #000);
+  --dlg-board-ink: var(--adm-own-board-words);
+  --dlg-board-muted: color-mix(in srgb, var(--adm-own-board-words) 82%, var(--adm-own-board));
+  --adm-line-board: color-mix(in srgb, var(--adm-own-board-words) 16%, transparent);
+  --dlg-accent: var(--adm-own-main);
+  --dlg-sky: var(--adm-own-focus);
+  --adm-danger: var(--adm-own-danger);
+  --dlg-focus: var(--adm-own-focus);
+  --dlg-ring: var(--adm-own-ring);
+  --dlg-wood: var(--adm-own-board);
+  --adm-sign-base: color-mix(in srgb, var(--adm-own-ink) 70%, #000);
+  --adm-sign-ink: var(--adm-own-board-words);
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: var(--adm-own-font);
+  --adm-ok: var(--adm-own-good);
+  --adm-tag-ok: var(--adm-own-good);
+  --adm-tag-info: color-mix(in srgb, var(--adm-own-focus) 35%, var(--adm-own-panel));
+  --adm-tag-warn: var(--adm-own-warning);
+  --adm-tag-bad: var(--adm-own-danger);
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* ---- The owner's main key (decision D1) -----------------------------------------------------------------------------------
+   Settings > Theme > Main key: the owner's own colour for the main key, over any of the ten themes and over "Your theme".
+   theme.ts (setMainKey) sets these on the root with style.setProperty (the CSSOM: style-src 'self' allows it), and the
+   attribute data-main-key="on", or "faint" when the colour has under 3:1 against the ground:
+     --dlg-accent       the colour: the main key's face, a picked key or tab, a switch that is on, a price tag, the board's ring
+     --adm-main-words   the words on that face: the theme's ink or its paper, whichever reads better (so any colour reads)
+     --adm-main-ring    when the colour is faint: the theme's own ring on the ground, so the keyboard's focus still shows
+     --adm-board-ring   when the colour has under 3:1 against the board: the theme's own main key, the ring on the board
+   A faint colour keeps its ink outline (every key has it) and Settings says so; it is never refused. setMainKey(null) takes
+   it all away, and the theme's own main key is back. A theme's picture in the picker and the editor's preview carry their
+   own data-theme, so they keep their own main key: the rules below skip what is inside them. */
+.n133-admin[data-main-key] :is(.bk--main:not(.nt-key--danger), .bk[aria-pressed="true"], .bk[aria-selected="true"], .bk[aria-checked="true"], .bk[aria-current="page"], .bk.is-on, .bk-tag.nt-tag--sun):not(.n133-admin [data-theme] *),
+.n133-admin[data-main-key] .adm-q[aria-expanded="true"] > span:not(.n133-admin [data-theme] *) {
+  --dlg-paper-muted: var(--adm-main-words);
+  color: var(--adm-main-words);
+}
+.n133-admin[data-main-key="faint"] {
+  --dlg-ring: var(--adm-main-ring);
+}
+/* The board's ring is the main key's colour (10-nanoterra), and a colour can pass on the ground and still vanish on the board:
+   there the ring is the theme's own main key, which passes on its own board. Not inside a theme's picture: it keeps its own. */
+.n133-admin[data-main-key] .cd-panel--board:not(.n133-admin [data-theme] *) {
+  --dlg-ring: var(--adm-board-ring, var(--dlg-accent));
+}
+
+/* ---- The page around the panel ------------------------------------------------------------------------------------------
+   While the panel is mounted, theme.ts sets data-n133-theme on <html> to the ground of the theme in use ("dark" for Nanoterra,
+   Kiln, Low Tide, Grape Soda, Coal and Cyanotype; "light" for Sunroom, Frost, Sorbet and Newsprint), and a game's own rules
+   for its admin page follow it. This sheet adds one thing there: the browser's own parts of the page (its scroll bars) take
+   the same ground. These are the only rules of the sheet for the page outside the panel, and they hold only while the panel
+   is on the page. The panel keeps the light scheme itself: its fields stand on paper. */
+html[data-n133-theme="dark"]:has(.n133-admin) {
+  color-scheme: dark;
+}
+html[data-n133-theme="light"]:has(.n133-admin) {
+  color-scheme: light;
+}
+
+/* ==========================================================================================================================
+   30-base: the frame and the pieces every tab uses, ported from the design work's final.css (the mocks in final/*.html).
+   The page and its frame, type, the page title, panels with a hanging sign, the "?" tips, lists of rows, folds, filter keys
+   and the sort (decision D5), a look's picture, find, copy boxes and amounts, the confirm step, the select's chevron.
+   Rules kept in every partial:
+   - Every rule is under .n133-admin: nothing here reaches the game's page around the panel.
+   - A block key (.bk) gets layout only: size, padding, gap, font size, grid place. Never border, border-radius, background
+     or box-shadow on a .bk. A clickable that is not a block key on purpose (a "?" tip, a colour swatch, a fold's summary)
+     is drawn here or in its tab's partial, and is still 44 px or more.
+   - Every colour, font, radius and drop comes from a variable of 10-nanoterra or of the theme (20-themes). No raw colour.
+   - The colours of a LOOK (its body and hat) are the game's data, not the theme: the panel sets them on the picture as
+     --look-body, --look-hat and --look-swatch with style.setProperty (style-src 'self' refuses a style attribute).
+   - Text sizes are calc(Npx * var(--text-scale, 1)); nothing under 11 px x scale (12.1 px).
+   ========================================================================================================================== */
+
+/* ---- The page: the panel's root is the page (mountAdmin marks it .n133-admin) ------------------------------------------
+   The root is a container: the layout follows the PANEL's width, not the window's, so a game that gives the panel 900 px of a
+   wide window gets the layout of 900 px. A container query measures the root's inside, its width less its two 16 px gutters,
+   while a mock's breakpoint measured the window, which was its root. So each breakpoint here is the mock's less 32 px: 599
+   is 567, 899 is 867, 1099 is 1067 (min-width 600 is 568, 900 is 868), and a root of 1120 px (the starter's admin page) lays
+   out as the mocks do at 1120 px. The look tiles' step is the one change (see 50-looks). Nothing inside may be position:
+   fixed. The panel keeps the light scheme: its fields and pop-up lists stand on paper in every theme. */
+.n133-admin {
+  container: n133 / inline-size;
+  box-sizing: border-box;
+  min-height: 100vh;
+  /* A page with viewport-fit=cover (every game's admin page) keeps the panel out of a phone's notch and home bar. */
+  padding: max(18px, env(safe-area-inset-top)) max(var(--adm-gutter), env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom))
+    max(var(--adm-gutter), env(safe-area-inset-left));
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+.n133-admin *,
+.n133-admin *::before,
+.n133-admin *::after {
+  box-sizing: border-box;
+}
+.n133-admin :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+}
+/* A sign that is a heading stands inside its panel's top edge (the panels have no top padding): it does not hang. In the design
+   work's sheet the reset above did this, as it came after Nanoterra's .cd-sign--hang with the same weight; scoped under the root,
+   Nanoterra's rule weighs more, so this rule says it again. A sign that is not a heading (the theme editor's preview) still hangs. */
+.n133-admin :is(h1, h2, h3, h4).cd-sign--hang {
+  margin-top: 0;
+}
+/* A part the panel hides (a tab that is not open, a closed confirm) stays hidden, whatever display a rule gives it: the rules
+   below give many parts a display of their own, and that beats the browser's own rule for [hidden] (the 0.20.1 lesson). */
+.n133-admin [hidden] {
+  display: none !important;
+}
+.n133-admin .adm-frame {
+  display: grid;
+  gap: 22px;
+  max-width: var(--frame-wide);
+  margin: 0 auto;
+}
+/* The frame that holds the tabs and the panels (#n133-data) is a grid item of the outer frame: with auto side margins it would
+   shrink to its tab's content and move to the middle, so the tab row's width would change from tab to tab. */
+.n133-admin .adm-frame > .adm-frame {
+  margin: 0;
+}
+.n133-admin .adm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.n133-admin code {
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.4 var(--adm-mono);
+  overflow-wrap: anywhere;
+}
+.n133-admin svg {
+  flex: none;
+}
+.n133-admin .adm-show-s {
+  display: none;
+}
+/* A static picture of a key with the keyboard's focus (the drawn moment of a confirm step). */
+.n133-admin .adm-focus {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+/* A list of short facts on one line: the dot between them is drawn, not written. */
+.n133-admin .adm-and > * + *::before {
+  content: "\00b7" / "";
+  margin: 0 7px;
+  font-weight: 800;
+}
+/* A select: the cel field with an inline ink chevron (the kit's data: arrow is not allowed under img-src 'self'). */
+.n133-admin .adm-select {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+}
+.n133-admin .adm-select > select.nt-field {
+  padding-right: 40px;
+  background-image: none;
+}
+.n133-admin .adm-select > svg {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--dlg-paper-ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* ---- The page title: the one main fact, white Bungee on the ground (home.css .hm-title) -------------------------------- */
+.n133-admin .adm-hero {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 4px;
+}
+.n133-admin .adm-hero .hm-title {
+  max-width: none;
+  color: var(--adm-title);
+}
+.n133-admin .adm-hero .hm-lead {
+  margin: 0;
+  font-weight: 600;
+}
+/* ---- Panels: paper (and the board) with the title on a hanging sign ---------------------------------------------------- */
+.n133-admin .adm-panel {
+  min-width: 0;
+  margin-top: 22px;
+}
+.n133-admin .adm-panel > .nt-panel-in {
+  padding-top: 0;
+}
+.n133-admin .adm-panel .cd-sign--hang {
+  justify-self: start;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+.n133-admin .adm-muted,
+.n133-admin .cd-panel .adm-muted {
+  color: var(--dlg-paper-muted);
+}
+.n133-admin .cd-panel--board .adm-muted {
+  color: var(--dlg-board-muted);
+}
+/* A line under the sign: the panel's one fact, with its "?" at the end. */
+.n133-admin .adm-sumline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.n133-admin .adm-sumline > p:first-child {
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-sumline b {
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* ---- The "?" tip: a round key (not a block key, on purpose), and its words under the row when it is open ----------------- */
+.n133-admin .adm-q {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  color: var(--dlg-paper-ink);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.n133-admin .adm-q > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  background: var(--dlg-paper);
+  box-shadow: 0 2px 0 var(--dlg-edge);
+  color: var(--dlg-paper-ink);
+  font: 800 calc(13px * var(--text-scale, 1)) / 1 var(--dlg-font);
+}
+.n133-admin .adm-q[aria-expanded="true"] > span {
+  background: var(--dlg-accent);
+}
+.n133-admin .adm-q:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+@media (hover: hover) {
+  .n133-admin .adm-q:hover > span {
+    background: var(--dlg-key);
+  }
+  .n133-admin .adm-q[aria-expanded="true"]:hover > span {
+    background: var(--dlg-accent);
+  }
+}
+.n133-admin .adm-tip {
+  display: none;
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  max-width: 62ch;
+  padding: 10px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+  background: var(--dlg-key);
+  box-shadow: 0 3px 0 var(--dlg-edge);
+  color: var(--dlg-paper-ink);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-q[aria-expanded="true"] ~ .adm-tip,
+.n133-admin .adm-q:focus-visible ~ .adm-tip {
+  display: block;
+}
+/* ---- Lists of rows (island-card.css: 56 px rows, 2 px lines at 14% ink) ------------------------------------------------- */
+.n133-admin .adm-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n133-admin .adm-list > li + li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .cd-panel--board .adm-list > li + li {
+  border-top-color: var(--adm-line-board);
+}
+.n133-admin .adm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+}
+.n133-admin .adm-row-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-row-main > b {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  min-width: 0;
-}
-
-.n133-admin .unmatched-raw {
-  min-width: 0;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
   overflow-wrap: anywhere;
 }
+.n133-admin .adm-row-main > b.nt-mono {
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--adm-mono);
+}
+.n133-admin .adm-row-main > small,
+.n133-admin .adm-row-end > small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .cd-panel--board .adm-row-main > small {
+  color: var(--dlg-board-muted);
+}
+.n133-admin .adm-row-end {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+.n133-admin .adm-row-end > b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-row .bk-tag,
+.n133-admin .adm-cell .bk-tag {
+  padding: 3px 7px;
+}
+/* A look's or a round's small picture at the start of a row (Best sellers). */
+.n133-admin .adm-row > .adm-pic {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-m);
+}
+.n133-admin .adm-row > .adm-pic svg {
+  width: 38px;
+  height: 38px;
+}
+/* ---- Folds: a chevron that turns, a summary with a ring --------------------------------------------------------------- */
+.n133-admin .adm-chev {
+  color: currentColor;
+  transition: transform 0.15s;
+}
+.n133-admin details[open] > summary .adm-chev {
+  transform: rotate(180deg);
+}
+.n133-admin :where(details) > summary:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .n133-admin .adm-chev {
+    transition: none;
+  }
+}
+/* ---- Filter keys and the sort: the line over a list ---------------------------------------------------------------------
+   Filter keys: bk bk--s with aria-pressed and the count in the words ("All 12", "Paid 31"). */
+.n133-admin .adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.n133-admin .adm-filters .bk {
+  padding: 0 12px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.n133-admin .adm-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-sort .nt-field {
+  width: auto;
+  min-width: 168px;
+}
+/* The sort (decision D5): one shared control for every list that sorts (Best sellers, Sales, Send back, Players, Looks,
+   Sign-ins). "Sort", the select of what to sort by (.adm-select), then the direction: a block key with an arrow icon and
+   aria-pressed. The arrow points up (ascending, the key not pressed) and turns down when the key is pressed (descending);
+   the aria-label says the direction ("Sort ascending", "Sort descending"). The holder is not a <label>: a key in a label
+   would press with it. The select carries its own aria-label ("Sort the looks"). */
+/* Pressed, the direction key keeps the plain face: one sun per screen (README section 1), and the turned arrow says the
+   direction. It sets the key's variables, never its background. */
+.n133-admin .adm-sort .bk.adm-sort-dir {
+  flex: none;
+  --bk-face: var(--dlg-paper);
+  --bk-band: var(--dlg-paper-shade);
+}
+@media (hover: hover) {
+  .n133-admin .adm-sort .bk.adm-sort-dir:hover:not(:disabled) {
+    --bk-face: var(--dlg-key);
+  }
+}
+.n133-admin .adm-sort-dir svg {
+  transition: transform 0.15s;
+}
+.n133-admin .adm-sort-dir[aria-pressed="true"] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .n133-admin .adm-sort-dir svg {
+    transition: none;
+  }
+}
+/* On paper (Sales, Players, Home's Best sellers, Sign-ins) the word "Sort" takes the paper's quiet ink. */
+.n133-admin .cd-panel .adm-sort {
+  color: var(--dlg-paper-muted);
+}
+/* The line over a list in a panel: the filter keys at the left, the sort at the right; they wrap on a narrow panel. The Looks
+   tab has its own head (.adm-shop-head, 50-looks). */
+.n133-admin .adm-listhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+/* ---- A look's picture (Home's Best sellers, the look tiles and sheet, the gate's crowd) ----------------------------------
+   The look's picture: a flat field in its own colour (no gradient), the ink outline, the look's own colours. */
+.n133-admin .adm-pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 70px;
+  height: 70px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--look-body, var(--dlg-paper-shade)) var(--adm-pic-tint), var(--dlg-paper));
+}
+.n133-admin .adm-pic.is-item {
+  background: var(--dlg-paper-shade);
+}
+.n133-admin .adm-pic svg {
+  width: 68px;
+  height: 68px;
+}
+.n133-admin .adm-pic--l {
+  width: 104px;
+  height: 104px;
+}
+.n133-admin .adm-pic--l svg {
+  width: 84px;
+  height: 84px;
+}
+.n133-admin .adm-pic .p-body,
+.n133-admin .adm-pic .p-skin,
+.n133-admin .adm-pic .p-hat,
+.n133-admin .adm-pic .p-wing,
+.n133-admin .adm-pic .p-item {
+  stroke: var(--dlg-edge);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.n133-admin .adm-pic .p-body {
+  fill: var(--look-body, var(--dlg-paper));
+}
+.n133-admin .adm-pic .p-skin {
+  fill: var(--adm-skin);
+}
+.n133-admin .adm-pic .p-hat,
+.n133-admin .adm-pic .p-wing {
+  fill: var(--look-hat, var(--dlg-edge));
+}
+.n133-admin .adm-pic .p-item {
+  fill: var(--dlg-key);
+}
+.n133-admin .adm-pic .p-eye {
+  fill: var(--dlg-edge);
+}
+/* ---- Find: a search field with its icon inside (Sales, Players) -------------------------------------------------------- */
+.n133-admin .adm-search {
+  position: relative;
+  display: block;
+}
+.n133-admin .adm-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--dlg-paper-ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.n133-admin .adm-search .nt-field {
+  padding-left: 44px;
+}
+/* ---- Copy boxes and amounts --------------------------------------------------------------------------------------------
+   A copy box: an exact amount or a full address, monospace, with its own Copy key (bk bk--icon, or bk bk--s with "Copy").
+   Where an amount is copied or sent it is exact (the raw value the payer must send). Everywhere else an XNO amount shows 4
+   decimals (decision D4): .adm-exact keeps the columns in line with tabular figures. .adm-usd is the "≈ $" after it. */
+.n133-admin .adm-copy {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 3px 4px 3px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+  box-shadow: inset 0 3px 0 var(--adm-field-in);
+}
+.n133-admin .adm-copy > .nt-mono {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(13.5px * var(--text-scale, 1));
+}
+.n133-admin .adm-copy > .bk {
+  margin-left: auto;
+}
+.n133-admin .adm-exact {
+  font: 700 calc(16px * var(--text-scale, 1)) / 1.2 var(--adm-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.n133-admin .adm-usd {
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  white-space: nowrap;
+}
+/* ---- The confirm step: a key that destroys or cannot be undone asks first ---------------------------------------------
+   The question, one line, then the answers: the safe one first and focused (bk bk--s), the one that acts as the danger key
+   (bk bk--s bk--main nt-key--danger). Drawn: Maintenance On. The same for "Sign out everywhere", a passkey's "Remove", the
+   Draft's "Start over" and "I confirm" for paid rounds. */
+/* Its box is a key's face (light in every theme), so its words are the paper's, on the ground and on the board alike. */
+.n133-admin .adm-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+  color: var(--dlg-paper-ink);
+}
+.n133-admin .adm-confirm h3 {
+  font: 800 calc(17px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-confirm p {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-confirm .nt-row {
+  gap: 12px;
+}
+/* ---- A phone ----------------------------------------------------------------------------------------------------------- */
+/* The root's own room is the window's, not the panel's: a container cannot ask about its own width. [data-theme]: a theme
+   block (20-themes) declares the 16 px gutter on the root; this phone value must win over it. */
+@media (max-width: 599px) {
+  .n133-admin[data-theme],
+  .n133-admin:not([data-theme]) {
+    --adm-gutter: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+}
+/* A panel as narrow as a phone: the frame's gaps, the words for a phone, the filter keys in one row that scrolls under the
+   thumb (edge to edge; the page never scrolls sideways). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-frame {
+    gap: 16px;
+  }
+  .n133-admin .adm-show-s {
+    display: inline;
+  }
+  .n133-admin .adm-hide-s {
+    display: none;
+  }
+  .n133-admin .adm-filters {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    margin: 0 calc(-1 * var(--adm-gutter));
+    padding: 2px var(--adm-gutter) 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .n133-admin .adm-filters .bk {
+    flex: none;
+  }
+  .n133-admin .adm-sort {
+    margin-left: 0;
+  }
+}
 
-.n133-admin .ready-chips {
-  margin-top: 6px;
+/* ==========================================================================================================================
+   31-header: the header (header.ts), the site's pattern. At the left the game's name on a sign (.cd-sign) and its mode tag
+   ("Live" or "Test mode", a bk-tag); at the right the way out ("Back to the game", "Sign out", bk bk--s); no box around it.
+   With maintenance on, one paper line in the header on every page (.adm-state: the "Maintenance" tag, "Players see “Back
+   soon”.", "Turn off"). From the design work's final.css; the markup is final/build/pages.mjs `chrome()`.
+   Without the mount option `header` the panel draws no header, and the game's own admin-head stays above the panel.
+   ========================================================================================================================== */
+
+/* ---- The header: the site's pattern. The game's sign and its mode at the left, the way out at the right, no box ------- */
+.n133-admin .adm-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 12px;
+}
+.n133-admin .adm-id {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+/* Only while the Maintenance line shows: header.ts keeps it in the page, [hidden], when maintenance is off. */
+.n133-admin .adm-top > .adm-state:not([hidden]) + .adm-top-keys,
+.n133-admin .adm-id:has(+ .adm-state:not([hidden])) {
+  flex: none;
+}
+.n133-admin .adm-id .cd-sign {
+  font-size: calc(18px * var(--text-scale, 1));
+}
+.n133-admin .adm-top-keys {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+/* ---- The state line: maintenance is on. One paper line under the header on every page (not Settings: its switch says it) */
+.n133-admin .adm-state {
+  display: flex;
+  flex: 1 1 520px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 8px 10px calc(8px + var(--dlg-band)) 12px;
+}
+.n133-admin .adm-state-words {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-state-words b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-state-words small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+}
+/* A panel under 1100 px: the maintenance line leaves the header's row and takes the whole width under it. */
+@container n133 (max-width: 1067px) {
+  .n133-admin .adm-state {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-id .cd-sign {
+    font-size: calc(15px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-top-keys {
+    gap: 6px;
+  }
+  .n133-admin .adm-top-keys .bk {
+    padding: 0 10px;
+  }
+  .n133-admin .adm-top-keys .bk.adm-out {
+    width: 44px;
+    padding: 0;
+  }
+  .n133-admin .adm-state > .bk {
+    margin-left: auto;
+  }
+  .n133-admin .adm-state-words {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+
+/* ==========================================================================================================================
+   32-tabs: the five tabs (tabs.ts): Home, Looks, Sales, Players, Settings. Each is a block key (bk bk--s adm-tab, role tab,
+   aria-selected: the open one has the main key's face) with its icon and its word, in one row over a 2 px line. On a
+   phone, five equal cells with the icon over the word. The row is not sticky: no glass, no blur, no shadow.
+   From the design work's final.css; the markup is final/build/pages.mjs `chrome()`.
+   ========================================================================================================================== */
+
+/* ---- The tabs: five block keys; on a phone, five equal cells with the icon over the word ------------------------------- */
+.n133-admin .adm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--adm-plot);
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding-bottom: 14px;
+  }
+  .n133-admin .adm-tabs .bk.adm-tab {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 6px 2px;
+    font-size: calc(12px * var(--text-scale, 1));
+  }
+}
+
+/* ==========================================================================================================================
+   40-home: the Home tab (views/home.ts). The next step's home agent owns this file.
+   Two modes. A game that cannot earn yet: numbered Setup steps (.adm-first: the page title and the progress at the left, the
+   steps with "How to fix" at the right). A game that earns: the money as the page title (.adm-hero, 30-base), then To do,
+   Latest sales and Best sellers (.adm-home). From the design work's final.css; the mocks are home-busy.html, home-new.html
+   and home-maint.html. A key here gets layout only; every colour is a theme variable.
+   ========================================================================================================================== */
+
+/* ---- Home, run mode: the to-do, the latest sales, the best sellers ----------------------------------------------------- */
+.n133-admin .adm-home {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas:
+  "todo latest"
+  "best latest";
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-home > .adm-todo {
+  grid-area: todo;
+}
+.n133-admin .adm-home > .adm-latest {
+  grid-area: latest;
+}
+.n133-admin .adm-home > .adm-best {
+  grid-area: best;
+}
+.n133-admin .adm-home--clear {
+  grid-template-areas: "best latest";
+}
+/* Nothing to do and nothing sold yet (a payment came, no sale): the Latest sales alone. */
+.n133-admin .adm-home--solo {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "latest";
+}
+.n133-admin .adm-task {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 2px 0 4px;
+}
+.n133-admin .adm-task-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.n133-admin .adm-task-main b {
+  font: 800 calc(18px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-task-main small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-task-main small b {
+  color: var(--dlg-paper-ink);
+  font: 800 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+/* More than one task: a 2 px line between them (as the rows of a list). A step that is not done (it came back after the first
+   payment) is a task too: its name, its line, then "How to fix" or its key under them. */
+.n133-admin .adm-task + .adm-task {
+  padding-top: 14px;
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-task-main > b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.n133-admin .adm-task > .adm-fix,
+.n133-admin .adm-task > .adm-confirm,
+.n133-admin .adm-task > .adm-say {
+  justify-self: stretch;
+}
+/* A line that says what a press did not do (the server's words). */
+.n133-admin .adm-say {
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-step-body > .adm-confirm,
+.n133-admin .adm-step-body > .adm-say {
+  margin-top: 10px;
+}
+/* ---- Home, setup mode: the numbered steps, one panel ------------------------------------------------------------------- */
+.n133-admin .adm-first {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 0 40px;
+}
+.n133-admin .adm-first > .adm-hero {
+  gap: 18px;
+  padding-top: 30px;
+}
+.n133-admin .adm-first .adm-progress-word {
+  color: var(--ink);
+}
+.n133-admin .adm-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+/* The progress: one block cell per step. Done: the state green (a step done may be green). To do: the paper's shade. */
+.n133-admin .adm-progress {
+  display: flex;
+  gap: 6px;
+  width: min(100%, 300px);
+}
+.n133-admin .adm-progress > i {
+  flex: 1 1 0;
+  height: 16px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  background: var(--dlg-paper-shade);
+}
+.n133-admin .adm-progress > i.is-done {
+  background: var(--adm-ok);
+}
+.n133-admin .adm-progress-word {
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n133-admin .adm-steps > li + li {
+  border-top: 2px solid var(--adm-line);
+}
+/* A step: its number, its name and one line, then at the right "Done" or the "How to fix" key. */
+.n133-admin .adm-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 14px;
+  min-height: 64px;
+  padding: 10px 0;
+}
+.n133-admin .bk-tag.adm-step-n {
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  padding: 0 6px;
+  font: 400 calc(16px * var(--text-scale, 1)) / 1 var(--dlg-display);
+}
+.n133-admin .adm-step-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-step-body > b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: 800 calc(17px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-step-body > small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-step-end {
+  align-self: center;
+  justify-self: end;
+}
+/* "How to fix": a fold whose key is a block key; its words open in the cel code box under the step's line. */
+.n133-admin .adm-fix > summary {
+  list-style: none;
+}
+.n133-admin .adm-fix > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-fix-body {
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+  box-shadow: inset 0 3px 0 var(--adm-field-in);
+  font: 600 calc(14.5px * var(--text-scale, 1)) / 1.5 var(--dlg-font);
+}
+.n133-admin .adm-fix-body ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 1.4em;
+}
+/* A panel of 600 px or more: a step's one key ("How to fix", "Open Looks", "I confirm") stands at the right, level with its
+   name; the name and the line leave it room. In the To do the key stays under the words. */
+@container n133 (min-width: 568px) {
+  .n133-admin .adm-step .adm-fix > summary,
+  .n133-admin .adm-step .adm-step-act {
+    position: absolute;
+    top: 10px;
+    right: 0;
+  }
+  .n133-admin .adm-step:not(.is-done) .adm-step-body > b,
+  .n133-admin .adm-step:not(.is-done) .adm-step-body > small {
+    padding-right: 150px;
+  }
+}
+/* A game's own warning that the kit cannot sort: kept word for word in a closed fold, at the end of the Setup panel or the To do. */
+.n133-admin .adm-notes {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-notes > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--dlg-paper-ink);
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-notes > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-notes-body {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.n133-admin .adm-notes-body > p {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-first > .adm-hero {
+    padding-top: 0;
+  }
+  .n133-admin .adm-home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "todo" "latest" "best";
+  }
+  .n133-admin .adm-home--clear {
+    grid-template-areas: "latest" "best";
+  }
+  .n133-admin .adm-home--solo {
+    grid-template-areas: "latest";
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-task {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .n133-admin .adm-step .adm-fix > summary,
+  .n133-admin .adm-step .adm-step-act {
+    margin-top: 8px;
+  }
+}
+
+/* ==========================================================================================================================
+   50-looks: the Looks tab (views/looks.ts, shelf.ts, rounds.ts). The next step's looks agent owns this file.
+   The head (the sign, the filter keys, the sort), the look tiles (each one block key: the game's own picture on a flat
+   field, the name, the price tag and the count), the rounds, the look sheet (beside the tiles on a wide panel, in their
+   place on a phone) and the Draft bar (the tab's one save: a solid ground and a 2 px line on top, no glass). Editing sends no
+   request. From the design work's final.css; the mocks are looks.html and look-edit.html.
+   The tiles' row: 7 tiles from 1100 px of panel (its inside from 1068 px: 30-base says why the queries are 32 px less). The
+   mock's window broke at 1199 px, but its frame stopped at 1120 px; a game's admin page gives the panel about 1120 px of a
+   wide window, and must show the mock's 7 tiles there.
+   ========================================================================================================================== */
+
+/* ---- Looks: the head, the tiles, the rounds ---------------------------------------------------------------------------- */
+.n133-admin .adm-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+  "head"
+  "grid"
+  "rounds"
+  "draft";
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-shop.is-open {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 468px);
+  grid-template-areas:
+  "head edit"
+  "grid edit"
+  "rounds edit"
+  "draft draft";
+}
+.n133-admin .adm-shop-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+.n133-admin .adm-shop-head .cd-sign {
+  font-size: calc(16px * var(--text-scale, 1));
+}
+.n133-admin .adm-looks {
+  grid-area: grid;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+.n133-admin .adm-shop.is-open .adm-looks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.n133-admin .adm-rounds {
+  grid-area: rounds;
+}
+.n133-admin .adm-edit {
+  grid-area: edit;
+}
+.n133-admin .adm-shop > .adm-draft {
+  grid-area: draft;
+}
+/* A look tile: the game's own picture on a flat field, an ink line, the name, the price tag and the count (.igs-tile). */
+.n133-admin .bk.adm-look {
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 178px;
+  padding: 0 0 6px;
+}
+.n133-admin .adm-look > .adm-pic {
+  align-self: stretch;
+  width: auto;
+  height: 96px;
+  border: 0;
+  border-bottom: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: 0;
+  /* The field fills the key's face to its edges, so it takes the face's cut corner (block-key.css: the cut less 0.59 of the
+  stroke). Without it the field's square corner covers the cut. */
+  clip-path: polygon(0 0, calc(100% - (var(--bk-cut) - 0.59 * var(--bk-edge))) 0, 100% calc(var(--bk-cut) - 0.59 * var(--bk-edge)), 100% 100%, 0 100%);
+}
+.n133-admin .adm-look b {
+  max-width: 100%;
+  padding: 0 6px;
+  font: 800 calc(14.5px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-look-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  padding: 0 4px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-look-line .bk-tag {
+  padding: 2px 6px;
+}
+/* The mark hangs on the tile's top edge (as a sign hangs on a panel), so it never covers the look's picture. A tile can hang
+   more than one ("Changed" and "2 problems"): they stand side by side in .adm-look-marks, which takes no room in the tile. Each
+   tag (.adm-look-mark) stays in the flow of its holder: block-key.css keeps it positioned for its face and its ink. */
+.n133-admin .adm-look-marks {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  right: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+.n133-admin .bk.adm-look.is-add {
+  justify-content: center;
+  padding: 8px;
+}
+/* The game's own picture of a look (the mount option lookPicture) in the picture's field: the flat picture until it is drawn. */
+.n133-admin .adm-pic > .shelf-preview {
+  display: grid;
+  place-items: center;
+}
+.n133-admin .adm-pic > .shelf-preview > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+/* A look the draft removed: a dashed tile on the ground (not a key: its one key is "Put back"), the picture faded behind its
+   name. Removing does not ask, because this tile undoes it. */
+.n133-admin .adm-look--gone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 178px;
+  padding: 0 0 8px;
+  border: var(--dlg-stroke-s) dashed var(--ink-3);
+  border-radius: var(--radius-m);
+  color: var(--ink-2);
+  text-align: center;
+}
+.n133-admin .adm-look--gone > .adm-pic {
+  border-bottom: var(--dlg-stroke-s) dashed var(--ink-3);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: none;
+  clip-path: none;
+  opacity: 0.45;
+}
+.n133-admin .adm-look--gone > b {
+  text-decoration: line-through;
+}
+.n133-admin .adm-look--gone > .bk {
+  margin-top: auto;
+}
+/* "No look here.": a filter with no look (the "Add a look" tile stays after it). */
+.n133-admin .adm-looks-empty {
+  grid-column: 1 / -1;
+  padding: 10px 0;
+  color: var(--ink-2);
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A round the draft removed: its name struck through and a dashed line above it, with "Put back". */
+.n133-admin .adm-rounds .adm-list > li.adm-gone {
+  border-top-style: dashed;
+}
+.n133-admin .adm-rounds .adm-gone-name {
+  color: var(--dlg-paper-muted);
+  text-decoration: line-through;
+}
+.n133-admin .adm-rounds-none {
+  padding: 8px 0;
+  font: 600 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* The look sheet: the one look being changed. Beside the tiles on a wide screen; in their place on a phone. */
+.n133-admin .adm-edit .nt-panel-in {
+  gap: 16px;
+}
+.n133-admin .adm-edit-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+/* The sheet's Close key stands level with the look's picture, not with the sign. */
+.n133-admin .bk.adm-close {
+  margin-top: 10px;
+}
+.n133-admin .adm-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.n133-admin .adm-edit-head > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.n133-admin .adm-edit-head b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+}
+.n133-admin .adm-field {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.n133-admin .adm-field-head .nt-label {
+  display: block;
+}
+.n133-admin .adm-was {
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+/* The price steps: bk bk--s keys with aria-pressed, the price over its note. */
+.n133-admin .adm-ladder {
+  gap: 6px 5px;
+}
+.n133-admin .adm-ladder .bk {
+  min-width: 44px;
+  padding: 0 7px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.n133-admin .adm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.n133-admin .adm-swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.n133-admin .adm-swatch > span {
+  width: 32px;
+  height: 32px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  background: var(--look-swatch, var(--dlg-paper));
+  box-shadow: 0 3px 0 var(--dlg-edge);
+}
+.n133-admin .adm-swatch[aria-pressed="true"] > span {
+  outline: 3px solid var(--dlg-edge);
+  outline-offset: 2px;
+}
+.n133-admin .adm-swatch:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+.n133-admin .adm-choices .bk {
+  padding: 0 10px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+/* "Other": a typed price under the ladder; a round's "Use within (days)". Short numbers need no full-width field. */
+.n133-admin .adm-edit .adm-price-other,
+.n133-admin .adm-edit .adm-days {
+  max-width: 180px;
+}
+/* The Slots fold's rows: the name and the value side by side, then "Used twice" and Remove. They wrap on a narrow sheet. */
+.n133-admin .adm-slots > summary .adm-muted {
+  font-weight: 700;
+}
+.n133-admin .adm-slots > .adm-list,
+.n133-admin .adm-slots > p {
+  margin-bottom: 10px;
+}
+.n133-admin .adm-row.adm-slot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.n133-admin .adm-slot > .nt-field {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.n133-admin .adm-owners > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-owners > summary::-webkit-details-marker {
+  display: none;
+}
+/* The draft bar: the Looks tab's one save. A SOLID ground and a 2 px line on top, as a cel dialog's foot (no glass). */
+.n133-admin .adm-draft {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 22px;
+  padding: 14px 0 16px;
+  border-top: 2px solid var(--adm-plot);
+  background: var(--ground);
+}
+.n133-admin .adm-draft-words {
+  display: grid;
+  flex: 1 1 280px;
+  gap: 2px;
+  min-width: 0;
+}
+.n133-admin .adm-draft-words b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-draft-words span {
+  color: var(--ink-2);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-draft .adm-q {
+  color: var(--ink);
+}
+.n133-admin .adm-draft .adm-tip {
+  order: 9;
+}
+/* "Fix these first": the draft's mistakes, on paper, on their own line above the keys (the copy keys wait until they go). */
+.n133-admin .adm-draft-fix {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 4px;
+  padding: 10px 14px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-paper);
+  color: var(--dlg-paper-ink);
+}
+.n133-admin .adm-draft-fix b {
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-draft-fix ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 20px;
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+/* "Start over?" opens under the bar's keys, on its own line. The bar is on the ground; the step is a paper box, so its ring is
+   the paper's. */
+.n133-admin .adm-draft > .adm-confirm {
+  flex: 1 1 100%;
+  --dlg-ring: var(--dlg-focus);
+}
+/* A panel of 900 px or more: the look being changed stays in view while the tiles scroll. */
+@container n133 (min-width: 868px) {
+  .n133-admin .adm-edit {
+    position: sticky;
+    top: 20px;
+  }
+}
+/* A panel under 1100 px: 5 tiles in a row, 3 beside the open sheet. */
+@container n133 (max-width: 1067px) {
+  .n133-admin .adm-looks {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .n133-admin .adm-shop.is-open .adm-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  /* A look being changed takes the place of the tiles (and of the rounds): no scroll between a tile and its sheet. */
+  .n133-admin .adm-shop.is-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "edit" "draft";
+  }
+  .n133-admin .adm-shop.is-open > .adm-shop-head,
+  .n133-admin .adm-shop.is-open > .adm-looks,
+  .n133-admin .adm-shop.is-open > .adm-rounds {
+    display: none;
+  }
+  .n133-admin .adm-shop.is-open > .adm-edit {
+    margin-top: 22px;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-shop-head {
+    gap: 10px;
+  }
+  .n133-admin .adm-rounds .adm-row > .adm-pic {
+    display: none;
+  }
+  .n133-admin .adm-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .n133-admin .bk.adm-look {
+    min-height: 150px;
+  }
+  .n133-admin .adm-look > .adm-pic {
+    height: 74px;
+  }
+  .n133-admin .adm-look > .adm-pic svg {
+    width: 56px;
+    height: 56px;
+  }
+  .n133-admin .adm-look b {
+    font-size: calc(13px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-look-line {
+    font-size: calc(12px * var(--text-scale, 1));
+  }
+  .n133-admin .adm-draft {
+    position: static;
+    padding-top: 12px;
+  }
+  .n133-admin .adm-draft-words {
+    flex: 1 1 150px;
+  }
+  .n133-admin .adm-draft .nt-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .n133-admin .adm-draft .nt-row > .bk {
+    padding: 0 8px;
+  }
+  .n133-admin .adm-draft .nt-row > .bk--main {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ==========================================================================================================================
+   60-sales: the Sales tab (views/sales.ts, orders.ts, unmatched.ts). The next step's sales agent owns this file.
+   Send back (each payment with its exact amount and the full address in copy boxes, and "I sent it"), the sales as rows that
+   fold open (the player, the block), find and filters, and "Payment with no sale". From the design work's final.css; the
+   mock is sales.html. Copy boxes, amounts and find are shared pieces (30-base). No mock draws "Sent back" (the payments marked
+   sent, each with Undo), the lines that say a state (a find with no match, a check's answer, a press the server refused) or
+   the tab without "Payment with no sale": their rules are at the end of each part.
+   ========================================================================================================================== */
+
+/* ---- Sales ------------------------------------------------------------------------------------------------------------ */
+.n133-admin .adm-sales {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas:
+  "back back"
+  "list stray";
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-sales > .adm-sendback {
+  grid-area: back;
+}
+.n133-admin .adm-sales > .adm-salelist {
+  grid-area: list;
+}
+.n133-admin .adm-sales > .adm-stray {
+  grid-area: stray;
+}
+/* A game that gives no read of the payments with no sale: the sales take the whole width (no empty column). */
+.n133-admin .adm-sales--wide > .adm-salelist {
+  grid-column: 1 / -1;
+}
+/* A link from another tab lands on a panel (it takes the focus): the ring shows for the keyboard only. */
+.n133-admin .adm-sales > .adm-panel:focus {
+  outline: none;
+}
+.n133-admin .adm-sales > .adm-panel:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+/* A line that says a state: a find with no match, no sale yet, a check's answer. */
+.n133-admin .adm-found,
+.n133-admin .adm-none,
+.n133-admin .adm-said {
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A payment to send back: the name and why, then the exact amount and the full address, each in a copy box with its key. */
+.n133-admin .adm-sb {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) auto;
+  grid-template-areas:
+  "head head done"
+  "amt  to   to";
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0 14px;
+}
+.n133-admin .adm-sb-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.n133-admin .adm-sb-head b {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-sb-head small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-sb-done {
+  grid-area: done;
+  justify-self: end;
+}
+.n133-admin .adm-sb > .adm-copy--amt {
+  grid-area: amt;
+}
+.n133-admin .adm-sb > .adm-copy--to,
+.n133-admin .adm-sb > .adm-sb-to {
+  grid-area: to;
+}
+/* The server's words when a press of "I sent it" or "Undo" did not go through. */
+.n133-admin .adm-sb-say {
+  grid-column: 1 / -1;
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-sent > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-sent > summary::-webkit-details-marker {
+  display: none;
+}
+/* "Sent back": a fold under the payments to send back, closed to its count; each row has its amount and Undo. */
+.n133-admin .adm-sent {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-sent > summary > .adm-chev {
+  margin-left: auto;
+}
+.n133-admin .adm-sent > .adm-list > .adm-row {
+  flex-wrap: wrap;
+}
+/* A sale or a payment as a fold: the row, and its details (player, block) under it. */
+.n133-admin .adm-fold-row > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 58px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.n133-admin .adm-fold-row > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-fold-row--3 > summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+.n133-admin .adm-cell {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.n133-admin .adm-cell > b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-cell > b.adm-exact {
+  font: 700 calc(15px * var(--text-scale, 1)) / 1.25 var(--adm-mono);
+}
+.n133-admin .adm-cell > small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-cell .nt-mono {
+  font-size: calc(12.5px * var(--text-scale, 1));
+}
+.n133-admin .adm-more {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 6px 8px 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-l);
+  background: var(--dlg-key);
+}
+.n133-admin .adm-more > p {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+}
+.n133-admin .adm-more .nt-mono {
+  min-width: 0;
+}
+.n133-admin .adm-k {
+  grid-column: 1 / -1;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-sales {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "back" "list" "stray";
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-sb {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "amt" "to" "done";
+  }
+  .n133-admin .adm-sb-done {
+    justify-self: start;
+  }
+  .n133-admin .adm-fold-row > summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-cell--who {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-cell--amt {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    justify-items: end;
+    text-align: right;
+  }
+  .n133-admin .adm-fold-row > summary > .adm-chev {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .n133-admin .adm-fold-row--3 > summary > .adm-cell--amt {
+    grid-column: 1;
+    grid-row: 1;
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* ==========================================================================================================================
+   70-players: the Players tab (views/players.ts, players.ts). The players agent owns this file.
+   Find, the filter keys and the sort (D5) in one .adm-listhead line, and the players in two columns of rows (the address,
+   the looks owned, the rounds ready, a Copy key), then "Show 12 more" in .adm-foot; "Nobody owns a paid look yet." is a
+   p.nt-note. From the design work's final.css; the mock is players.html. Rows, find, filters, the sort, the line over the
+   list and the foot are shared pieces (30-base): this file holds only the two columns and the round tags.
+   ========================================================================================================================== */
+
+/* ---- Players ---------------------------------------------------------------------------------------------------------- */
+.n133-admin .adm-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.n133-admin .adm-players > li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-players > li:nth-child(-n + 2) {
+  border-top: 0;
+}
+.n133-admin .adm-owns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.n133-admin .adm-owns .bk-tag {
+  padding: 3px 7px;
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-players > li:nth-child(2) {
+    border-top: 2px solid var(--adm-line);
+  }
+}
+
+/* ==========================================================================================================================
+   80-settings: the Settings tab (views/settings.ts, maintenanceCard.ts, gameCard.ts, legalCard.ts, signins.ts, the passkeys).
+   The next step's settings agent owns this file.
+   "Sometimes" on paper (Maintenance with its confirm, Sign-ins, Theme: the ten tiles, "Make my own" and the main key) and
+   "Set once" on the board (folds that close to a state tag: Game switches, Paid rounds, Passkeys, Game details). The theme
+   editor (Make my own: the colours at the left, the live preview at the right). From the design work's final.css; the mocks
+   are settings.html, settings-confirm.html and theme-editor.html. The main key row (decision D1) is new: no mock draws it.
+   ========================================================================================================================== */
+
+/* ---- Settings --------------------------------------------------------------------------------------------------------- */
+.n133-admin .adm-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-block {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-block + .adm-block {
+  padding-top: 12px;
+  border-top: 2px solid var(--adm-line);
+}
+/* A setting: its short title, its "?", and its control at the right. The "?" words open under the row. */
+.n133-admin .adm-set {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 4px;
+  min-height: 58px;
+  padding: 6px 0;
+}
+.n133-admin .adm-set-name {
+  font: 800 calc(16.5px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-set > .bk,
+.n133-admin .adm-set > .rs-seg,
+.n133-admin .adm-set > .adm-set-end {
+  grid-column: 4;
+  grid-row: 1;
+}
+.n133-admin .adm-set > .adm-tip {
+  grid-column: 1 / -1;
+}
+/* Folds on the board: "Set once" (each closes to a state tag). */
+.n133-admin .adm-fold + .adm-fold {
+  border-top: 2px solid var(--adm-line-board);
+}
+.n133-admin .adm-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 58px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.n133-admin .adm-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-fold > summary h3 {
+  font: 800 calc(18px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-fold > summary .adm-chev {
+  margin-left: auto;
+}
+.n133-admin .adm-fold-body {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 12px;
+}
+.n133-admin .adm-fold-body .adm-set + .adm-set {
+  border-top: 2px solid var(--adm-line-board);
+}
+.n133-admin .adm-board-note {
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-board-note b {
+  color: var(--dlg-board-ink);
+}
+.n133-admin .adm-dl {
+  display: grid;
+  gap: 10px;
+}
+.n133-admin .adm-dl > div {
+  display: grid;
+  gap: 2px;
+}
+.n133-admin .adm-dl dt {
+  color: var(--dlg-board-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-dl dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 600 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-dl dd .nt-mono {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.n133-admin .adm-board-field {
+  display: grid;
+  gap: 6px;
+  color: var(--dlg-board-muted);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-board-field .nt-num {
+  width: 120px;
+}
+.n133-admin .adm-board-field textarea.nt-field {
+  height: auto;
+  min-height: 76px;
+  padding: 10px 12px;
+}
+/* The theme: one tile per theme (themes.css), a choice (a label key around a hidden radio). Each tile holds a small picture of
+   its theme: the picture carries data-theme="<id>", so its variables are that theme's (the ground, a paper panel with the
+   main key in it, the board, all in the theme's ink). Two rows of five; on a phone, one row that scrolls sideways. */
+.n133-admin .adm-themes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+.n133-admin .bk.adm-theme {
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 6px 5px 4px;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.15;
+}
+.n133-admin .adm-pv {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+  padding: 5px 6px 0;
+  border: 2px solid var(--dlg-edge);
+  background: var(--ground);
+}
+.n133-admin .adm-pv i {
+  display: block;
+  border: 2px solid var(--dlg-edge);
+}
+.n133-admin .adm-pv-paper {
+  display: flex;
+  align-items: flex-end;
+  flex: 3 1 0;
+  height: 100%;
+  padding: 0 0 5px 4px;
+  border-bottom: 0;
+  background: var(--dlg-paper);
+}
+.n133-admin .adm-pv .adm-pv-main {
+  width: 18px;
+  height: 11px;
+  background: var(--dlg-accent);
+}
+.n133-admin .adm-pv-board {
+  flex: 2 1 0;
+  height: 72%;
+  border-bottom: 0;
+  background: var(--dlg-board);
+}
+/* ---- The theme editor (Settings > Theme > Make my own): the colours at the left, the live preview at the right ---------- */
+.n133-admin .adm-ted {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 0 28px;
+}
+.n133-admin .adm-ted-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.n133-admin .adm-ted-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+}
+/* A colour: a round swatch (the browser's colour field: not a block key, on purpose), its name, its hex in a field. */
+.n133-admin .adm-colours {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n133-admin .adm-colours > li + li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-colour {
+  display: grid;
+  grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) minmax(0, 118px);
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 58px;
+  padding: 6px 0;
+}
+.n133-admin .adm-colour > .adm-pick {
+  grid-row: 1;
+  grid-column: 1;
+}
+.n133-admin .adm-colour > .adm-colour-name {
+  grid-row: 1;
+  grid-column: 2;
+}
+.n133-admin .adm-colour > .adm-q {
+  grid-row: 1;
+  grid-column: 3;
+}
+.n133-admin .adm-colour > .nt-field,
+.n133-admin .adm-colour > .adm-select {
+  grid-row: 1;
+  grid-column: 5;
+}
+.n133-admin .adm-colour > .adm-tip,
+.n133-admin .adm-colour > .adm-colour-say {
+  grid-column: 2 / -1;
+}
+.n133-admin .adm-colour-name {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-colour .nt-field {
+  height: 44px;
+  padding: 0 10px;
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--adm-mono);
+}
+.n133-admin .adm-colour-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-colour-why {
+  flex: 1 1 160px;
+}
+.n133-admin .adm-pick {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.n133-admin .adm-pick::-webkit-color-swatch-wrapper {
+  padding: 5px;
+}
+.n133-admin .adm-pick::-webkit-color-swatch {
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  box-shadow: 0 3px 0 var(--dlg-edge);
+}
+.n133-admin .adm-pick::-moz-color-swatch {
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+}
+.n133-admin .adm-pick:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+/* ---- The main key (decision D1): Settings > Sometimes > Theme, under the tiles -------------------------------------------
+   The owner's own colour for the main key, over any theme and over "Your theme" (theme.ts: setMainKey, checkMainKey). No mock
+   draws it: it is one row in the look of the editor's colour rows. The round colour field (.adm-pick: the browser's colour
+   wheel), the name and its "?", the colour as text in a field that takes "#ffd34d", "ffd34d" or "rgb(255, 211, 77)"
+   (parseColour), and Reset (bk bk--s: back to the theme's own main key). When the colour is faint on the ground (under 3:1)
+   a warning line follows (.adm-colour-say: a bk-tag nt-tag--warn with the ratio, then one sentence); the colour is still
+   used, never refused. The markup:
+     <div class="adm-colour adm-mainkey">
+       <input class="adm-pick" type="color"> <span class="adm-colour-name">Main key</span> <button class="adm-q">…</button>
+       <p class="adm-tip">…</p> <input class="nt-field" type="text" spellcheck="false">
+       <button type="button" class="bk bk--s adm-mainkey-reset">Reset</button>
+       <p class="adm-colour-say"><span class="bk-tag nt-tag--warn">2.1:1</span><span class="adm-colour-why">…</span></p>
+     </div> */
+.n133-admin .adm-colour.adm-mainkey {
+  grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) minmax(0, 184px) auto;
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-mainkey > .adm-mainkey-reset {
+  grid-row: 1;
+  grid-column: 6;
+}
+.n133-admin .adm-more-colours > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-more-colours > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-more-colours > summary .adm-chev {
+  margin-left: auto;
+}
+/* The preview: a small admin drawn in the theme being made (data-theme="own"), with the real pieces. */
+.n133-admin .adm-ted-side {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-ted-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+}
+.n133-admin .adm-ted-cap > p {
+  color: var(--ink-2);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-ted-pv {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 22px;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: var(--dlg-radius);
+  background: var(--ground);
+  box-shadow: var(--dlg-drop);
+  color: var(--ink);
+}
+.n133-admin .adm-ted-pv .bk {
+  cursor: default;
+}
+.n133-admin .adm-pv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.n133-admin .adm-pv-head .cd-sign {
+  font-size: calc(15px * var(--text-scale, 1));
+}
+.n133-admin .adm-pv-title {
+  margin-top: 10px;
+  color: var(--adm-title);
+  font: 400 calc(26px * var(--text-scale, 1)) / 1.1 var(--dlg-display);
+}
+.n133-admin .adm-pv-lead {
+  color: var(--ink-2);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-pv-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 16px;
+}
+/* ---- The kit's own parts (no mock draws them; README section 4 "not drawn") ---------------------------------------------- */
+/* A setting's save line after a press ("Saving…", "Saved." or the server's words): between its "?" and its control. */
+.n133-admin .adm-set > .adm-set-say {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  min-width: 0;
+  color: var(--dlg-paper-muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-set-say,
+.n133-admin .cd-panel--board .adm-set-say,
+.n133-admin .cd-panel--board .adm-refund-keys > [role="status"] {
+  color: var(--dlg-board-muted);
+}
+/* Maintenance on and Nanoterra not told: why, under the switch. */
+.n133-admin .adm-maint-why {
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+/* Sign-ins: the sort (decision D5) at the right of the "Sign-ins" line; one field, so the select is narrow. */
+.n133-admin .adm-signins .adm-sort .nt-field {
+  min-width: 0;
+}
+.n133-admin .adm-signins > [role="status"] {
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* Empty, it takes no room in the block's grid (the other save lines sit in a cell of their row, so an empty one takes none). */
+.n133-admin .adm-signins > [role="status"]:empty {
+  display: none;
+}
+/* The main key's lines (faint on the ground, faint on the board), and the editor's lines of a colour that fails. */
+.n133-admin .adm-colour > .adm-mainkey-says,
+.n133-admin .adm-colour > .adm-colour-says {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 6px;
+}
+.n133-admin .adm-mainkey-says:empty,
+.n133-admin .adm-colour-says:empty {
+  display: none;
+}
+/* Paid rounds not confirmed yet: the line, "I confirm" and its confirm step, at the top of the fold. */
+.n133-admin .adm-laws {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+.n133-admin .adm-laws > .nt-row,
+.n133-admin .adm-refund-keys {
+  align-items: center;
+  gap: 8px;
+}
+/* The Owner passkeys card (admin-signin/panel/passkeys.ts) inside the "Passkeys" fold: the fold's summary is its title. */
+.n133-admin .owner-passkeys {
+  display: grid;
+  gap: 2px;
+}
+.n133-admin .owner-passkeys .adm-list > li:not(.adm-row) {
+  padding: 12px 0;
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .passkey-row {
+  flex-wrap: wrap;
+}
+.n133-admin .passkey-row > .adm-confirm {
+  flex: 1 0 100%;
+}
+/* "Add a passkey", or its two ways (Make a new passkey, Use a passkey I have: an nt-row) with their line. */
+.n133-admin .passkey-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.n133-admin .passkey-add > p {
+  flex: 1 0 100%;
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+/* The preview's To do (the Home's rules, here for the preview alone). */
+.n133-admin .adm-ted-pv .adm-task-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.n133-admin .adm-ted-pv .adm-task-main b {
+  font: 800 calc(18px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-ted-pv .adm-task-main small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A panel under 900 px: one column; the editor's preview first, then the colours under it. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted > .adm-ted-side {
+    order: -1;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-set--wrap > .rs-seg {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+  /* The ten tiles in one row that scrolls under the thumb, edge to edge in the panel (the page never scrolls sideways). */
+  .n133-admin .adm-themes {
+    display: flex;
+    margin: 0 -16px;
+    padding: 2px 16px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .n133-admin .adm-themes::-webkit-scrollbar {
+    display: none;
+  }
+  .n133-admin .bk.adm-theme {
+    flex: none;
+    width: 104px;
+  }
+  /* The main key: the swatch, the name and its "?" on the first line, the colour's text and Reset under them. */
+  .n133-admin .adm-colour.adm-mainkey {
+    grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) auto;
+  }
+  .n133-admin .adm-mainkey > .nt-field {
+    grid-row: 2;
+    grid-column: 1 / 5;
+  }
+  .n133-admin .adm-mainkey > .adm-mainkey-reset {
+    grid-row: 2;
+    grid-column: 5;
+  }
+  .n133-admin .adm-ted-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-pv-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted-pv {
+    padding: 12px 12px 18px;
+  }
+}
+/* A phone: the sign-ins' sort goes under the "Sign-ins" line. */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-signins .adm-set > .adm-set-end {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+/* ==========================================================================================================================
+   90-gate: the sign-in (views/gate.ts, admin-signin/panel/view.ts). The gate agent owns this file.
+   One paper panel with a hanging sign ("Sign in"), "Use my passkey" as the main key with its "?", "or a wallet", the wallet
+   tiles, the foot line, and the game's own looks standing on the panel's top edge. #n133-gate and the n133s-* hooks stay.
+   From the design work's final.css; the mock is gate.html. The steps no mock draws (a wallet's QR code or its key on a phone,
+   Try again, Signed in) and the no-answer line are drawn here in the same pieces.
+   The sign-in's root (.n133-admin-signin) has no .n133-signin: the player's sheet and a game's own .n133-signin rules stay off it.
+   ========================================================================================================================== */
+
+/* ---- The gate: the sign-in seen every day ------------------------------------------------------------------------------ */
+.n133-admin .adm-gate {
+  display: grid;
+  justify-items: center;
+  padding-top: 56px;
+}
+.n133-admin .adm-gate > .cd-panel {
+  position: relative;
+  width: min(100%, 500px);
+}
+.n133-admin .adm-gate .nt-panel-in {
+  gap: 16px;
+}
+/* The game's sign-in (options.signIn) draws in .gate-signin; the kit's adds its root and its step. Each is a grid with the
+   panel's own gap, so their parts stand as the mock's do, straight in the panel. Inside the admin only the kit's sign-in has
+   n133s-* classes. */
+.n133-admin .gate-signin,
+.n133-admin .n133-admin-signin,
+.n133-admin .n133s-area {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+/* An empty status line or person check takes no room. The status line stays in the page (not display: none), so a screen
+   reader hears its next words. */
+.n133-admin :is(.n133s-status, .n133s-check):empty {
+  position: absolute;
+}
+/* The sign-in's icons (the shared set, drawn at 1.8) at the admin's weight, 2.4. */
+.n133-admin .n133s-view .icon {
+  stroke-width: 2.4;
+}
+/* The shared set's key lies flat; the admin's (the mock's) stands on its ring, its blade up and right. The sign-in bundle has
+   no room for a second key, so the shared one turns. */
+.n133-admin .n133s-view .icon-key {
+  transform: rotate(-45deg);
+}
+.n133-admin .bk.adm-wide {
+  flex: 1 1 auto;
+}
+.n133-admin .adm-passrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 6px;
+}
+.n133-admin .adm-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+}
+.n133-admin .adm-or::before,
+.n133-admin .adm-or::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  background: var(--adm-line);
+}
+.n133-admin .adm-wallets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+.n133-admin .bk.adm-wallet {
+  gap: 8px;
+  min-height: 92px;
+}
+.n133-admin .adm-wallet b {
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.15 var(--dlg-font);
+}
+.n133-admin .bk-tag.adm-mark {
+  justify-content: center;
+  min-width: 34px;
+  height: 30px;
+  font: 400 calc(14px * var(--text-scale, 1)) / 1 var(--dlg-display);
+}
+/* The game's own looks stand on the top edge of the sign-in panel: an in-world touch, no words. */
+.n133-admin .adm-crowd {
+  position: absolute;
+  right: 22px;
+  bottom: 100%;
+  display: flex;
+  gap: 2px;
+  margin-bottom: -6px;
+  pointer-events: none;
+}
+.n133-admin .adm-crowd .adm-pic {
+  width: 62px;
+  height: 66px;
+  border: 0;
+  background: none;
+}
+.n133-admin .adm-crowd .adm-pic svg {
+  width: 62px;
+  height: 66px;
+}
+
+/* ---- A wallet's step: Back and its name (NanChat's "?") on one line, a QR code or the key that opens it, one line ---------- */
+.n133-admin .n133s-area > .adm-sumline {
+  gap: 8px 12px;
+}
+.n133-admin .n133s-step {
+  font: 800 calc(17px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+/* The QR code on its white field (qrSvg draws it, quiet zone included), in an ink frame: 4 px a module, a whole number of pixels
+   (a reader can miss modules of 3 and 4 px in turn). Nautilus's link, the longest, is a code of 85 to 101 modules: 340 to 404 px. */
+.n133-admin .n133s-qr {
+  justify-self: center;
+  max-width: 100%;
+  padding: 6px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--radius-m);
+}
+.n133-admin .n133s-qr svg {
+  display: block;
+  width: calc(var(--n133-qr-modules, 84) * 4px);
+  max-width: 100%;
+  height: auto;
+}
+.n133-admin .n133s-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---- No answer: one paper line under the header, with "Try again"; the data drawn before stays under it ----------------- */
+.n133-admin .adm-gate.adm-gate--line {
+  padding-top: 0;
+}
+.n133-admin .adm-gate--line > .cd-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: min(100%, 660px);
+  padding: 8px 10px calc(8px + var(--dlg-band)) 14px;
+}
+.n133-admin .adm-gate--line p {
+  flex: 1 1 240px;
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-gate {
+    padding-top: 36px;
+  }
 }

@@ -1,0 +1,710 @@
+/* ==========================================================================================================================
+   20-themes: the ten themes of the admin, the owner's own theme ("own"), the owner's main key colour (decision D1) and the
+   page around the panel. Ported from the design work's themes.css (written there by build/themes.mjs from one table; the
+   contrast of every theme is checked in themes-contrast.md: 0 failures).
+   How a theme works:
+   - mountAdmin's root carries data-theme="<id>" (theme.ts). Each theme is ONE block that declares every colour variable the
+     panel reads (Nanoterra's --ground, --ink*, --igs-drop and --dlg-*, and the admin's --adm-*), and the drops again, so they
+     are built from this theme's ink. Nothing is left to an outer element, so an element inside the panel that carries another
+     data-theme (a theme's picture in the picker, the editor's preview) is drawn whole in that theme.
+   - A theme changes colours and, at most, the title font (Bungee, or a system stack: no font file). It never changes a shape:
+     the block key, its cut corner and strip, the ink outline, the hard drops, the panels' corners stay.
+   - No gradient, no glass, no glow. Paper is light in every theme and its ink is dark.
+   - These blocks are the only place of the admin's sheet that writes a raw colour (test/panel-css.test.ts checks it). A tab's
+     CSS reads the variables, never a colour of its own.
+   - A root with no data-theme yet (before theme.ts runs) is drawn in Nanoterra, so the panel is never unreadable.
+   ========================================================================================================================== */
+
+/* ---- The theme hooks ---------------------------------------------------------------------------------------------------
+   The kit's own additions to Nanoterra's pieces (the status tag faces and the danger key) take the theme's colours here. In
+   the Nanoterra theme they are the faces the design work proposed (the stage colours and the cel danger face). */
+.n133-admin .bk-tag.nt-tag--ok {
+  --bk-face: var(--adm-tag-ok);
+}
+.n133-admin .bk-tag.nt-tag--info {
+  --bk-face: var(--adm-tag-info);
+}
+.n133-admin .bk-tag.nt-tag--warn {
+  --bk-face: var(--adm-tag-warn);
+}
+.n133-admin .bk-tag.nt-tag--bad {
+  --bk-face: var(--adm-tag-bad);
+}
+/* The sun tag (a picked or live state: "Live", "Selling", the owner's mark at the gate) wears the main key's face. */
+.n133-admin .bk-tag.nt-tag--sun {
+  --bk-face: var(--dlg-accent);
+}
+.n133-admin .bk.nt-key--danger {
+  --c: var(--adm-danger);
+}
+
+/* 1. Nanoterra (dark · cool · calm · the default). nanoterra.party itself: the night-blue ground, cream paper, the green chalk board and the sun key. */
+.n133-admin:not([data-theme]),
+.n133-admin[data-theme="nanoterra"],
+.n133-admin [data-theme="nanoterra"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #0c1424;
+  --ink: #e9eef8;
+  --ink-2: #9aa6bd;
+  --ink-3: #7c88a1;
+  --adm-title: #fff;
+  --adm-plot: #33415c;
+  --igs-drop: #04060c;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #1b1c3d;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fff6e4;
+  --dlg-paper-shade: #f3dfb8;
+  --dlg-paper-ink: #1b1c3d;
+  --dlg-paper-muted: #4b3d5c;
+  --dlg-key: #fffdf6;
+  --dlg-key-on: #ffe7a8;
+  --adm-line: rgb(27 28 61 / 0.14);
+  --adm-field-in: rgb(27 28 61 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #1f3b34;
+  --dlg-board-shade: #18302a;
+  --dlg-board-ink: #fff6e3;
+  --dlg-board-muted: #c9d6cf;
+  --adm-line-board: rgb(255 246 227 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffd34d;
+  --dlg-sky: #1e7fd0;
+  --adm-danger: #ffc9c4;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1565c0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #a8693a;
+  --adm-sign-base: #3a1f0c;
+  --adm-sign-ink: #fff6e3;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #86e3ad;
+  --adm-tag-ok: #86e3ad;
+  --adm-tag-info: #93cdff;
+  --adm-tag-warn: #ffcf8a;
+  --adm-tag-bad: #ffc9c4;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 2. Kiln (dark · warm). A potter's kiln after dark: a clay-brown ground, bone paper, a rust board and a flame-orange key. */
+.n133-admin[data-theme="kiln"],
+.n133-admin [data-theme="kiln"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #1c100b;
+  --ink: #f7e9dc;
+  --ink-2: #cfb19c;
+  --ink-3: #b3937e;
+  --adm-title: #fff4e8;
+  --adm-plot: #4a2e22;
+  --igs-drop: #070302;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2b130b;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbefe1;
+  --dlg-paper-shade: #efd4b7;
+  --dlg-paper-ink: #2b130b;
+  --dlg-paper-muted: #6b3f2c;
+  --dlg-key: #fffaf3;
+  --dlg-key-on: #fdc99e;
+  --adm-line: rgb(43 19 11 / 0.14);
+  --adm-field-in: rgb(43 19 11 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #5c2817;
+  --dlg-board-shade: #4b2012;
+  --dlg-board-ink: #fff0e2;
+  --dlg-board-muted: #f2cdb7;
+  --adm-line-board: rgb(255 240 226 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff9a4d;
+  --dlg-sky: #2b78c9;
+  --adm-danger: #ffc1b4;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1d5fc2;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #d06a32;
+  --adm-sign-base: #2a0d04;
+  --adm-sign-ink: #fff0e2;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #97e2ae;
+  --adm-tag-ok: #97e2ae;
+  --adm-tag-info: #a9d3ff;
+  --adm-tag-warn: #ffd88f;
+  --adm-tag-bad: #ffc1b4;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 3. Low Tide (dark · cool · calm). The sea at dusk: a deep teal ground, sea-foam paper, a petrol board and a coral key. */
+.n133-admin[data-theme="low-tide"],
+.n133-admin [data-theme="low-tide"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #071a1f;
+  --ink: #e2f3f1;
+  --ink-2: #9fc1c0;
+  --ink-3: #86a9a9;
+  --adm-title: #f3fcfa;
+  --adm-plot: #1e4048;
+  --igs-drop: #01080a;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #0b2a31;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #eaf5f1;
+  --dlg-paper-shade: #cde3dc;
+  --dlg-paper-ink: #0b2a31;
+  --dlg-paper-muted: #38575d;
+  --dlg-key: #f8fdfb;
+  --dlg-key-on: #f3c5bb;
+  --adm-line: rgb(11 42 49 / 0.14);
+  --adm-field-in: rgb(11 42 49 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #134a58;
+  --dlg-board-shade: #0e3b47;
+  --dlg-board-ink: #effbf8;
+  --dlg-board-muted: #c2dfdf;
+  --adm-line-board: rgb(239 251 248 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff8a7a;
+  --dlg-sky: #1f8fb3;
+  --adm-danger: #ffc6bd;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b64a0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #3e9aa8;
+  --adm-sign-base: #03252b;
+  --adm-sign-ink: #effbf8;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9de6c3;
+  --adm-tag-ok: #9de6c3;
+  --adm-tag-info: #acdcff;
+  --adm-tag-warn: #ffd79c;
+  --adm-tag-bad: #ffc6bd;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 4. Grape Soda (dark · loud). A loud, fizzy night: a violet ground, lilac paper, a plum board and a hot pink key. */
+.n133-admin[data-theme="grape-soda"],
+.n133-admin [data-theme="grape-soda"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #1b0b33;
+  --ink: #f6edff;
+  --ink-2: #c9b5e8;
+  --ink-3: #ad98d1;
+  --adm-title: #fff;
+  --adm-plot: #3d2463;
+  --igs-drop: #09020f;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2a0f4a;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbf3ff;
+  --dlg-paper-shade: #e9d5f9;
+  --dlg-paper-ink: #2a0f4a;
+  --dlg-paper-muted: #5b3a7d;
+  --dlg-key: #fffaff;
+  --dlg-key-on: #fdb4e4;
+  --adm-line: rgb(42 15 74 / 0.14);
+  --adm-field-in: rgb(42 15 74 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #4a1a6d;
+  --dlg-board-shade: #3b1258;
+  --dlg-board-ink: #fcf0ff;
+  --dlg-board-muted: #e2c7f3;
+  --adm-line-board: rgb(252 240 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ff66c4;
+  --dlg-sky: #7a3cff;
+  --adm-danger: #ffb8a8;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #6a2bd6;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #e05aa6;
+  --adm-sign-base: #24052e;
+  --adm-sign-ink: #fcf0ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9cf0c0;
+  --adm-tag-ok: #9cf0c0;
+  --adm-tag-info: #acd6ff;
+  --adm-tag-warn: #ffda8c;
+  --adm-tag-bad: #ffb8a8;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 5. Coal (dark · the strongest contrast). The strongest contrast: a coal-black ground, pure white paper, a cobalt board, a cyan key and heavy titles. */
+.n133-admin[data-theme="coal"],
+.n133-admin [data-theme="coal"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #0a0a0a;
+  --ink: #fff;
+  --ink-2: #d8d8d8;
+  --ink-3: #c2c2c2;
+  --adm-title: #fff;
+  --adm-plot: #4a4a4a;
+  --igs-drop: #000;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #000;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fff;
+  --dlg-paper-shade: #d6d6d6;
+  --dlg-paper-ink: #000;
+  --dlg-paper-muted: #3a3a3a;
+  --dlg-key: #fff;
+  --dlg-key-on: #a9efff;
+  --adm-line: rgb(0 0 0 / 0.14);
+  --adm-field-in: rgb(0 0 0 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #0d2f7a;
+  --dlg-board-shade: #08235e;
+  --dlg-board-ink: #fff;
+  --dlg-board-muted: #dbe4ff;
+  --adm-line-board: rgb(255 255 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #3fdcff;
+  --dlg-sky: #0050ff;
+  --adm-danger: #ffb3b3;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0040d0;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #6b6b6b;
+  --adm-sign-base: #000;
+  --adm-sign-ink: #fff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #8ff5b8;
+  --adm-tag-ok: #8ff5b8;
+  --adm-tag-info: #a3dbff;
+  --adm-tag-warn: #ffd966;
+  --adm-tag-bad: #ffb3b3;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 6. Sunroom (light · warm · calm). A warm room at noon: a sand ground, cream paper, a brick board and a sky-blue key. */
+.n133-admin[data-theme="sunroom"],
+.n133-admin [data-theme="sunroom"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #efe1c6;
+  --ink: #2b1a0e;
+  --ink-2: #5a412e;
+  --ink-3: #68503c;
+  --adm-title: #2b1a0e;
+  --adm-plot: #c4ad86;
+  --igs-drop: #2b1a0e;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #2b1a0e;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fffaf0;
+  --dlg-paper-shade: #f1e0c0;
+  --dlg-paper-ink: #2b1a0e;
+  --dlg-paper-muted: #5a4535;
+  --dlg-key: #fffdf8;
+  --dlg-key-on: #c4e3f7;
+  --adm-line: rgb(43 26 14 / 0.14);
+  --adm-field-in: rgb(43 26 14 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #7b2f1d;
+  --dlg-board-shade: #652517;
+  --dlg-board-ink: #fff4e6;
+  --dlg-board-muted: #f4d0c0;
+  --adm-line-board: rgb(255 244 230 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #7cc6ff;
+  --dlg-sky: #1e7fd0;
+  --adm-danger: #ffc4bc;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1458b0;
+  --dlg-ring: #1458b0;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #b5723c;
+  --adm-sign-base: #3a1f0c;
+  --adm-sign-ink: #fff4e6;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9fe0b4;
+  --adm-tag-ok: #9fe0b4;
+  --adm-tag-info: #c4e3ff;
+  --adm-tag-warn: #ffd08a;
+  --adm-tag-bad: #ffc4bc;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 7. Frost (light · cool · calm). A clear winter morning: an ice-blue ground, snow paper, a navy board and an apricot key. */
+.n133-admin[data-theme="frost"],
+.n133-admin [data-theme="frost"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #d9e6f3;
+  --ink: #0f2340;
+  --ink-2: #324868;
+  --ink-3: #3f5677;
+  --adm-title: #0f2340;
+  --adm-plot: #a3bad4;
+  --igs-drop: #0f2340;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #0f2340;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fbfdff;
+  --dlg-paper-shade: #d6e4f2;
+  --dlg-paper-ink: #0f2340;
+  --dlg-paper-muted: #3a5070;
+  --dlg-key: #fff;
+  --dlg-key-on: #fddbc5;
+  --adm-line: rgb(15 35 64 / 0.14);
+  --adm-field-in: rgb(15 35 64 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #1c3566;
+  --dlg-board-shade: #152a52;
+  --dlg-board-ink: #f2f7ff;
+  --dlg-board-muted: #c4d5ef;
+  --adm-line-board: rgb(242 247 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffb27e;
+  --dlg-sky: #1565c0;
+  --adm-danger: #ffcbc6;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b57d0;
+  --dlg-ring: #0b4fb3;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #5b82b4;
+  --adm-sign-base: #0c1a35;
+  --adm-sign-ink: #f2f7ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a3e8c2;
+  --adm-tag-ok: #a3e8c2;
+  --adm-tag-info: #b9ddff;
+  --adm-tag-warn: #ffda9e;
+  --adm-tag-bad: #ffcbc6;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 8. Sorbet (light · loud). Raspberry sorbet: a bright pink ground, white paper, a berry board and a periwinkle key. */
+.n133-admin[data-theme="sorbet"],
+.n133-admin [data-theme="sorbet"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #ffc2da;
+  --ink: #3d0b2a;
+  --ink-2: #6a2450;
+  --ink-3: #702a56;
+  --adm-title: #3d0b2a;
+  --adm-plot: #e892b8;
+  --igs-drop: #3d0b2a;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #3d0b2a;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fffafc;
+  --dlg-paper-shade: #fadbe8;
+  --dlg-paper-ink: #3d0b2a;
+  --dlg-paper-muted: #6e3358;
+  --dlg-key: #fff;
+  --dlg-key-on: #d4dbfd;
+  --adm-line: rgb(61 11 42 / 0.14);
+  --adm-field-in: rgb(61 11 42 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #6d1350;
+  --dlg-board-shade: #590f41;
+  --dlg-board-ink: #fff1f8;
+  --dlg-board-muted: #f6c9e2;
+  --adm-line-board: rgb(255 241 248 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #9fb4ff;
+  --dlg-sky: #3a5fe0;
+  --adm-danger: #ffb3a3;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #2443c4;
+  --dlg-ring: #2a3fb0;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #d34a8e;
+  --adm-sign-base: #3a0624;
+  --adm-sign-ink: #fff1f8;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: "Bungee", "Arial Black", Impact, sans-serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a6ebc3;
+  --adm-tag-ok: #a6ebc3;
+  --adm-tag-info: #bfe0ff;
+  --adm-tag-warn: #ffd89c;
+  --adm-tag-bad: #ffb3a3;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 9. Newsprint (light · plain · calm). A morning paper: grey newsprint, black ink boards, a highlighter key and serif titles. */
+.n133-admin[data-theme="newsprint"],
+.n133-admin [data-theme="newsprint"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #e7e5df;
+  --ink: #161616;
+  --ink-2: #3d3d3d;
+  --ink-3: #4e4e4e;
+  --adm-title: #161616;
+  --adm-plot: #b5b2a9;
+  --igs-drop: #161616;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #161616;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #fcfcfa;
+  --dlg-paper-shade: #e3e1da;
+  --dlg-paper-ink: #161616;
+  --dlg-paper-muted: #454545;
+  --dlg-key: #fff;
+  --dlg-key-on: #fdf7ab;
+  --adm-line: rgb(22 22 22 / 0.14);
+  --adm-field-in: rgb(22 22 22 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #24221f;
+  --dlg-board-shade: #171614;
+  --dlg-board-ink: #f7f6f2;
+  --dlg-board-muted: #d2d0c9;
+  --adm-line-board: rgb(247 246 242 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #fff04a;
+  --dlg-sky: #1f4fd1;
+  --adm-danger: #ffc3bd;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #1f4fd1;
+  --dlg-ring: #1f4fd1;
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #5c574f;
+  --adm-sign-base: #141311;
+  --adm-sign-ink: #f7f6f2;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: Georgia, "Times New Roman", serif;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #a8e6bd;
+  --adm-tag-ok: #a8e6bd;
+  --adm-tag-info: #bfdfff;
+  --adm-tag-warn: #ffd690;
+  --adm-tag-bad: #ffc3bd;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* 10. Cyanotype (mid-dark · cool · crisp). An old blue print: a cobalt ground, pale blue paper, a navy board, an orange pencil key and typewriter titles. */
+.n133-admin[data-theme="cyanotype"],
+.n133-admin [data-theme="cyanotype"] {
+  /* The page: its ground, its words, the page title, the line under the tabs, the hard drop. */
+  --ground: #123e8a;
+  --ink: #f1f6ff;
+  --ink-2: #c5d6f5;
+  --ink-3: #b0c6ee;
+  --adm-title: #fff;
+  --adm-plot: #3d67b0;
+  --igs-drop: #061430;
+  /* The ink (every outline, the strip's cells) and the drops, built here so they take this theme's ink. */
+  --dlg-edge: #081a40;
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  /* Paper: the panels and every key's face. */
+  --dlg-paper: #f2f7ff;
+  --dlg-paper-shade: #d3e2f8;
+  --dlg-paper-ink: #081a40;
+  --dlg-paper-muted: #334a74;
+  --dlg-key: #fbfdff;
+  --dlg-key-on: #f8d0ae;
+  --adm-line: rgb(8 26 64 / 0.14);
+  --adm-field-in: rgb(8 26 64 / 0.08);
+  /* The board: the "Set once" panel. */
+  --dlg-board: #0a2659;
+  --dlg-board-shade: #071d47;
+  --dlg-board-ink: #eef4ff;
+  --dlg-board-muted: #bccdf0;
+  --adm-line-board: rgb(238 244 255 / 0.16);
+  /* The main key (a picked key, a price tag, the board's ring), a pressed strip and a switch's band, the danger key. */
+  --dlg-accent: #ffa04a;
+  --dlg-sky: #0b4fc4;
+  --adm-danger: #ffc2bc;
+  /* The focus ring: on paper, and on the ground. */
+  --dlg-focus: #0b4fc4;
+  --dlg-ring: var(--dlg-accent);
+  /* A sign: the wood stained 40% into the base, its letters, and the title font. */
+  --dlg-wood: #4f7cc8;
+  --adm-sign-base: #061430;
+  --adm-sign-ink: #eef4ff;
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* States: the tags' faces, and a step done. */
+  --adm-ok: #9ee8c0;
+  --adm-tag-ok: #9ee8c0;
+  --adm-tag-info: #b8dbff;
+  --adm-tag-warn: #ffd88f;
+  --adm-tag-bad: #ffc2bc;
+  /* The same in every theme: a look's face (game art), the mono face, round things, a picture's tint, the gutter. */
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* ---- own · the owner's theme ---------------------------------------------------------------------------------------------
+   Not one of the ten. theme.ts sets fourteen inputs on the root with style.setProperty (style-src 'self' allows it) after the
+   contrast checks pass: the twelve colours (the owner's over the base theme's), the ring on the ground (the main key's colour
+   when it has 3:1 on the ground, else the focus colour) and the title font (theme-format.md). Every other variable is built here. */
+.n133-admin[data-theme="own"],
+.n133-admin [data-theme="own"] {
+  --ground: var(--adm-own-ground);
+  --ink: var(--adm-own-words);
+  --ink-2: color-mix(in srgb, var(--adm-own-words) 80%, var(--adm-own-ground));
+  --ink-3: color-mix(in srgb, var(--adm-own-words) 80%, var(--adm-own-ground));
+  --adm-title: var(--adm-own-words);
+  --adm-plot: color-mix(in srgb, var(--adm-own-words) 24%, var(--adm-own-ground));
+  --igs-drop: color-mix(in srgb, var(--adm-own-ink) 45%, #000);
+  --dlg-edge: var(--adm-own-ink);
+  --dlg-drop: 0 5px 0 var(--igs-drop);
+  --dlg-drop-s: 0 3px 0 var(--igs-drop);
+  --ck-drop: var(--igs-drop);
+  --dlg-paper: var(--adm-own-panel);
+  --dlg-paper-shade: color-mix(in srgb, var(--adm-own-panel) 86%, var(--adm-own-ink));
+  --dlg-paper-ink: var(--adm-own-panel-words);
+  --dlg-paper-muted: color-mix(in srgb, var(--adm-own-panel-words) 80%, var(--adm-own-panel));
+  --dlg-key: color-mix(in srgb, var(--adm-own-panel) 60%, #fff);
+  --dlg-key-on: color-mix(in srgb, var(--adm-own-main) 45%, var(--adm-own-panel));
+  --adm-line: color-mix(in srgb, var(--adm-own-panel-words) 14%, transparent);
+  --adm-field-in: color-mix(in srgb, var(--adm-own-panel-words) 8%, transparent);
+  --dlg-board: var(--adm-own-board);
+  --dlg-board-shade: color-mix(in srgb, var(--adm-own-board) 82%, #000);
+  --dlg-board-ink: var(--adm-own-board-words);
+  --dlg-board-muted: color-mix(in srgb, var(--adm-own-board-words) 82%, var(--adm-own-board));
+  --adm-line-board: color-mix(in srgb, var(--adm-own-board-words) 16%, transparent);
+  --dlg-accent: var(--adm-own-main);
+  --dlg-sky: var(--adm-own-focus);
+  --adm-danger: var(--adm-own-danger);
+  --dlg-focus: var(--adm-own-focus);
+  --dlg-ring: var(--adm-own-ring);
+  --dlg-wood: var(--adm-own-board);
+  --adm-sign-base: color-mix(in srgb, var(--adm-own-ink) 70%, #000);
+  --adm-sign-ink: var(--adm-own-board-words);
+  --adm-sign-shade: rgb(0 0 0 / 0.22);
+  --dlg-display: var(--adm-own-font);
+  --adm-ok: var(--adm-own-good);
+  --adm-tag-ok: var(--adm-own-good);
+  --adm-tag-info: color-mix(in srgb, var(--adm-own-focus) 35%, var(--adm-own-panel));
+  --adm-tag-warn: var(--adm-own-warning);
+  --adm-tag-bad: var(--adm-own-danger);
+  --adm-skin: #f6d2a8;
+  --adm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --adm-round: 50%;
+  --adm-pic-tint: 40%;
+  --adm-gutter: 16px;
+}
+
+/* ---- The owner's main key (decision D1) -----------------------------------------------------------------------------------
+   Settings > Theme > Main key: the owner's own colour for the main key, over any of the ten themes and over "Your theme".
+   theme.ts (setMainKey) sets these on the root with style.setProperty (the CSSOM: style-src 'self' allows it), and the
+   attribute data-main-key="on", or "faint" when the colour has under 3:1 against the ground:
+     --dlg-accent       the colour: the main key's face, a picked key or tab, a switch that is on, a price tag, the board's ring
+     --adm-main-words   the words on that face: the theme's ink or its paper, whichever reads better (so any colour reads)
+     --adm-main-ring    when the colour is faint: the theme's own ring on the ground, so the keyboard's focus still shows
+     --adm-board-ring   when the colour has under 3:1 against the board: the theme's own main key, the ring on the board
+   A faint colour keeps its ink outline (every key has it) and Settings says so; it is never refused. setMainKey(null) takes
+   it all away, and the theme's own main key is back. A theme's picture in the picker and the editor's preview carry their
+   own data-theme, so they keep their own main key: the rules below skip what is inside them. */
+.n133-admin[data-main-key] :is(.bk--main:not(.nt-key--danger), .bk[aria-pressed="true"], .bk[aria-selected="true"], .bk[aria-checked="true"], .bk[aria-current="page"], .bk.is-on, .bk-tag.nt-tag--sun):not(.n133-admin [data-theme] *),
+.n133-admin[data-main-key] .adm-q[aria-expanded="true"] > span:not(.n133-admin [data-theme] *) {
+  --dlg-paper-muted: var(--adm-main-words);
+  color: var(--adm-main-words);
+}
+.n133-admin[data-main-key="faint"] {
+  --dlg-ring: var(--adm-main-ring);
+}
+/* The board's ring is the main key's colour (10-nanoterra), and a colour can pass on the ground and still vanish on the board:
+   there the ring is the theme's own main key, which passes on its own board. Not inside a theme's picture: it keeps its own. */
+.n133-admin[data-main-key] .cd-panel--board:not(.n133-admin [data-theme] *) {
+  --dlg-ring: var(--adm-board-ring, var(--dlg-accent));
+}
+
+/* ---- The page around the panel ------------------------------------------------------------------------------------------
+   While the panel is mounted, theme.ts sets data-n133-theme on <html> to the ground of the theme in use ("dark" for Nanoterra,
+   Kiln, Low Tide, Grape Soda, Coal and Cyanotype; "light" for Sunroom, Frost, Sorbet and Newsprint), and a game's own rules
+   for its admin page follow it. This sheet adds one thing there: the browser's own parts of the page (its scroll bars) take
+   the same ground. These are the only rules of the sheet for the page outside the panel, and they hold only while the panel
+   is on the page. The panel keeps the light scheme itself: its fields stand on paper. */
+html[data-n133-theme="dark"]:has(.n133-admin) {
+  color-scheme: dark;
+}
+html[data-n133-theme="light"]:has(.n133-admin) {
+  color-scheme: light;
+}

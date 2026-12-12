@@ -1,0 +1,37 @@
+/* ==========================================================================================================================
+   70-players: the Players tab (views/players.ts, players.ts). The players agent owns this file.
+   Find, the filter keys and the sort (D5) in one .adm-listhead line, and the players in two columns of rows (the address,
+   the looks owned, the rounds ready, a Copy key), then "Show 12 more" in .adm-foot; "Nobody owns a paid look yet." is a
+   p.nt-note. From the design work's final.css; the mock is players.html. Rows, find, filters, the sort, the line over the
+   list and the foot are shared pieces (30-base): this file holds only the two columns and the round tags.
+   ========================================================================================================================== */
+
+/* ---- Players ---------------------------------------------------------------------------------------------------------- */
+.n133-admin .adm-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.n133-admin .adm-players > li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-players > li:nth-child(-n + 2) {
+  border-top: 0;
+}
+.n133-admin .adm-owns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.n133-admin .adm-owns .bk-tag {
+  padding: 3px 7px;
+}
+/* A panel under 900 px: one column. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-players > li:nth-child(2) {
+    border-top: 2px solid var(--adm-line);
+  }
+}

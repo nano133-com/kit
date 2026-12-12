@@ -1,0 +1,32 @@
+/* ==========================================================================================================================
+   32-tabs: the five tabs (tabs.ts): Home, Looks, Sales, Players, Settings. Each is a block key (bk bk--s adm-tab, role tab,
+   aria-selected: the open one has the main key's face) with its icon and its word, in one row over a 2 px line. On a
+   phone, five equal cells with the icon over the word. The row is not sticky: no glass, no blur, no shadow.
+   From the design work's final.css; the markup is final/build/pages.mjs `chrome()`.
+   ========================================================================================================================== */
+
+/* ---- The tabs: five block keys; on a phone, five equal cells with the icon over the word ------------------------------- */
+.n133-admin .adm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--adm-plot);
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding-bottom: 14px;
+  }
+  .n133-admin .adm-tabs .bk.adm-tab {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 6px 2px;
+    font-size: calc(12px * var(--text-scale, 1));
+  }
+}

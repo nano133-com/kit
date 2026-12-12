@@ -1,6 +1,6 @@
 ---
 name: add-paid-rounds
-description: Charge for a round in a Nanoterra game with @nano133/nanoterra/shop - one-time purchases ("plays": a round, a level, a life or a continue that a player buys and uses once), pay to play only, paid in Nano (XNO) straight to the creator's address with no key on the server; plays.json, the plays' routes, the round's start that uses one credit once, the "I am 18 or older" step, the creator's Legal card in /admin, and refunds by hand. Use when the user asks to charge for a round, a turn, a level, an extra life or a continue, to sell plays or attempts, or to add pay to play, in a game made with the Nanoterra kit or the game starter that already has the kit's shop.
+description: Charge for a round in a Nanoterra game with @nano133/nanoterra/shop - one-time purchases ("plays": a round, a level, a life or a continue that a player buys and uses once), pay to play only, paid in Nano (XNO) straight to the creator's address with no key on the server; plays.json, the plays' routes, the round's start that uses one credit once, the "I am 18 or older" step, the creator's Paid rounds rules in /admin, and refunds by hand. Use when the user asks to charge for a round, a turn, a level, an extra life or a continue, to sell plays or attempts, or to add pay to play, in a game made with the Nanoterra kit or the game starter that already has the kit's shop.
 ---
 
 # Add paid rounds
@@ -26,8 +26,9 @@ neither, say so and stop.
    that sells plays. Firestore needs none.
 5. The server: `createShop(env, { catalogue: looks, plays, legal: () => loadLegal(adminStore), player })`,
    with `adminStore = createD1Store(env.DB, { plays: true })` on D1. The admin handler gets `plays` and
-   `unmatched: shop.unmatched`; `mountAdmin` gets `plays`. Never change the Legal card's defaults (18 and
-   up on, a life or a continue off, 14 days of refunds) and never press the owner's confirmation.
+   `unmatched: shop.unmatched`; `mountAdmin` gets `plays`. Never change the defaults of the admin's
+   Paid rounds (18 and up on, a life or a continue off, 14 days of refunds) and never press the owner's
+   confirmation.
 6. The page: `mountShop` with `plays` and `onCredit`; place `shop.playKey(playId, start)` and call
    `shop.ready()` after the sign-in. `start` makes a NEW round id, posts `{ playId, ref }` to
    `/api/plays/use`, and starts the round only after `{ used: true }`, once for each ref. The credit is
@@ -36,8 +37,9 @@ neither, say so and stop.
    "Play now", run: () => start(item.play.id, item.play) } : null` so the key starts the round.
 7. A paid round never pauses (leave `pauseWhenLeft` out of it). A round that used a paid life or
    continue posts no board score and earns nothing. A paid round gives no ticket, prize or reward.
-8. Refunds are by hand: the admin lists them ("To send back", "Unmatched payments"). Never add a key, a
-   seed or a send to return money.
+8. Refunds are by hand: the admin's Sales tab lists them ("Send back", "Payment with no sale"); the
+   owner sends each one from the wallet and presses "I sent it". Never add a key, a seed or a send to
+   return money.
 9. The listing file gets `"paidRounds": paidRoundsOn(plays)` beside `"freePlay"`.
 10. Test with no money: keep `TEST_MODE` on. Test on a phone first (upright and sideways), then a tablet,
     then a computer: the Play key shows its price, the "18 or older" step comes first, the pay sheet says

@@ -20,16 +20,28 @@ export { DEFAULT_LOGINS_NOTE, signinsCard } from "./signins.js";
 export type { ShelfData, ShelfFilter, ShelfSort } from "./shelf.js";
 export { orderMatches, ordersView } from "./orders.js";
 export type { OrderFilter, OrdersView } from "./orders.js";
-export { bestSellers, overviewView } from "./overview.js";
-export type { BestSeller, OverviewView } from "./overview.js";
-export { playerMatches, playersView } from "./players.js";
+export { bestSellers } from "./overview.js";
+export type { BestSeller } from "./overview.js";
+export { PLAYERS_PAGE, playerFilter, playerMatches, playerSort, playersView } from "./players.js";
+export type { PlayerFilter, PlayerSort } from "./players.js";
 export { unmatchedCard } from "./unmatched.js";
 export type { UnmatchedCard } from "./unmatched.js";
 export { TABS, tabBar } from "./tabs.js";
 export type { TabBar, TabId } from "./tabs.js";
-export { THEME_CHOICES, THEME_KEY, createTheme, readThemeChoice, resolveTheme, themeKey, themeLabel } from "./theme.js";
-export type { Theme, ThemeChoice, ThemeControl, ThemeOptions } from "./theme.js";
+// The themes (the ten, the owner's own, the main key): everything ./theme.ts exports.
+export * from "./theme.js";
 export { icon } from "./icons.js";
 export type { IconName } from "./icons.js";
+export { ADMIN_ICONS, adminIcon } from "./adminIcons.js";
+export type { AdminIconName } from "./adminIcons.js";
+// The pieces of the panel, for a card of the game's own (`cards`) that should look like the rest: the block key, the copy key, and the shared parts.
+export { copyKey } from "./dom.js";
+export { key, cell, chevron, confirmStep, copyBox, copyIconKey, dangerKey, filterKeys, fold, listRow, panel, rowFold, searchField, selectBox, sortControl, sortRows, stateTag, switchKey, tip } from "./ui.js";
+export type { KeyOptions, KeyVariant, ConfirmOptions, ConfirmStep, CopyBoxOptions, FilterKey, FilterKeys, Fold, FoldOptions, Panel, PanelOptions, SortControl, SortDir, SortField, SwitchKey, TagKind } from "./ui.js";
+export { date, day, dayTime, exactXno, padXno, rawXno, time, timeAgo, usd, xno } from "./format.js";
+export type { Clock } from "./format.js";
+export type { GameHub, GateState, GateView, PanelCtx, TabView } from "./context.js";
 export { aiPrompt, centsOf, changeText, ownedIds, shelfStats, soldText } from "./shelfData.js";
 export type { LookStats, ShelfOrder, ShelfPlayer } from "./shelfData.js";
+// The Settings tab's short words (titles, tips, keys), so a game's test can pin them.
+export { COLOUR_WORDS, DETAILS_WORDS, EDITOR_WORDS, MAINTENANCE_ROW, ROUNDS_WORDS, SIGNINS_WORDS, SWITCH_WORDS, THEME_WORDS } from "./settingsWords.js";

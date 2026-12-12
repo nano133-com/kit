@@ -1,4 +1,4 @@
-// The admin store's contract (adminStoreConformance, the maintenance case included) on a REAL Firestore (the emulator), through the Admin SDK: proof that
+// The admin store's contract (adminStoreConformance, the maintenance and send-back cases included) on a REAL Firestore (the emulator), through the Admin SDK: proof that
 // the Firestore adapter's small interface is what the Admin SDK gives, not only what the in-memory fake of test/admin-adapters.test.ts gives. It runs only
 // when asked, because the package has no Firebase dependency and the emulator needs Java:
 //
@@ -62,5 +62,16 @@ else {
     assert.equal(await loadMaintenance(h.store), true);
     await h.store.saveSettings({ maintenance: "off", maintenanceAt: 11 }, 11);
     assert.equal(await loadMaintenance(h.store), false);
+  });
+
+  test("admin Firestore emulator: a send-back mark is the document meta/sentback:<order id> { value, at } beside the settings, and is read back with the whole collection", async () => {
+    const meta = `m${process.pid}_${n++}_meta`;
+    const store = createFirestoreStore(db as unknown as FirestoreLike, { meta });
+    await store.saveSettings({ signin: "none" }, 1);
+    await store.markSentBack!({ id: "0123456789abcdef01234567", sent: true, at: 5, by: "owner" });
+    const doc = await db.collection(meta).doc("sentback:0123456789abcdef01234567").get();
+    assert.deepEqual(doc.data(), { value: "owner", at: 5 });
+    await store.markSentBack!({ id: "0123456789abcdef01234567", sent: false, at: 6, by: "owner" });
+    assert.deepEqual(await store.sentMarks!(), [{ id: "0123456789abcdef01234567", sent: false, at: 6, by: "owner" }]);
   });
 }

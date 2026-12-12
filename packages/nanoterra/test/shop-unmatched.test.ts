@@ -88,6 +88,11 @@ for (const [name, make] of stores) {
       assert.equal(r.since, T0);
       assert.equal(r.more, false, "the read reached the shop's first order");
       assert.equal(r.entries, history.length);
+      // The address's own sends, for the admin's automatic mark (0.21.0): each with its time, and the one that answered the wrong amount is paired.
+      assert.deepEqual(r.sends, [
+        { to: stranger, amountRaw: wrong, at: Number(sec(T0 + 900_000)) * 1000, paired: true },
+        { to: String(history[4].account), amountRaw: (5n * STEP_RAW).toString(), at: Number(sec(T0 + 600_000)) * 1000, paired: false },
+      ]);
       // ONE read, of this address, on the game's node, bounded; nothing else is asked.
       assert.deepEqual(node.calls, [{ url: NODE.url, body: { action: "account_history", account: creator, count: String(UNMATCHED_ENTRIES), raw: "true" } }]);
     });
@@ -123,7 +128,7 @@ test("no address, no order, a new address: no read when there is nothing to comp
   forgetNodeHealth();
   assert.deepEqual(await findUnmatched(store, { address: creator, nodes: [NODE], since: T0, rpc: node.rpc }), { read: true, payments: [], since: T0, entries: 0, more: false, waiting: 0 });
   forgetNodeHealth();
-  assert.deepEqual(await findUnmatched(store, { address: creator, nodes: [NODE], since: T0, rpc: mockNode(() => ({ account: creator, history: "" })).rpc }), { read: true, payments: [], since: T0, entries: 0, more: false, waiting: 0 });
+  assert.deepEqual(await findUnmatched(store, { address: creator, nodes: [NODE], since: T0, rpc: mockNode(() => ({ account: creator, history: "" })).rpc }), { read: true, payments: [], since: T0, entries: 0, more: false, waiting: 0, sends: [] });
 });
 
 test("the bound: at most UNMATCHED_ENTRIES entries are read (also when a node gives more), `more` says so, and the store is asked in chunks of 50", async () => {

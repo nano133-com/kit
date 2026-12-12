@@ -1,100 +1,105 @@
-// The "Unmatched payments" card of the Overview tab: the payments to the game's address that match no order (a second payment of an amount after its
-// order was paid, a wrong amount, a payment with no order). The game holds no key, so it sends nothing back: the creator checks each one, and sends it
-// back by hand from their wallet or keeps it. The card reads nothing until the owner presses "Check the address", so the admin's normal load asks no
-// node. Text only: nothing the node said is read as HTML.
+// "Payment with no sale" in the Sales tab (the Overview's "Unmatched payments" before 0.21.0): the payments to the game's address that match no sale (a
+// second payment of an amount after its order was paid, a wrong amount, a payment with no order). The game holds no key, so it sends nothing back: the
+// owner checks each one, and sends it back by hand from their wallet or keeps it. The panel reads nothing until the owner presses "Check the address",
+// so the admin's normal load asks no node. Each payment is a row that folds open: where it came from and its block, each with Copy. A payment that a
+// send of the same amount to its sender followed has the tag "Sent back". When the read marked a payment to send back as sent (the chain's mark, the
+// answer's `marked`), the summary is read again. Text only: nothing the node said is read as HTML.
 
 import type { UnmatchedPayment, UnmatchedResult } from "../../shop/unmatched.js";
 import type { AdminSummary } from "../store.js";
+import { adminIcon } from "./adminIcons.js";
 import { ApiError, type Api } from "./api.js";
-import { ago, copyKey, h, plural, shortAddress } from "./dom.js";
-import { icon } from "./icons.js";
+import { h, shortAddress } from "./dom.js";
+import { timeAgo, xno } from "./format.js";
+import { cell, copyIconKey, key, panel, rowFold, stateTag, tip } from "./ui.js";
 
 export type UnmatchedCard = {
   el: HTMLElement;
-  /** Shows the card only when the game gave the read (the summary's canListUnmatched). A new summary keeps the last list. */
+  /** Shows the panel only when the game gave the read (the summary's canListUnmatched). A new summary keeps the last list. */
   update(s: AdminSummary): void;
 };
 
-const when = (ms: number) => new Date(ms).toLocaleString();
-const day = (ms: number) => new Date(ms).toLocaleDateString();
-/** "A1B2C3D4…E5F6A7" */
-const shortHash = (hash: string) => (hash.length > 16 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash);
+/** How many entries of the address one read takes (the shop's UNMATCHED_ENTRIES; not imported, so the panel does not load the shop's read). */
+const ENTRIES = 200;
+const tipWords = (entries: number) =>
+  `A payment to your address that matches no sale. Check it before you send it back. The check reads the last ${entries} ${entries === 1 ? "entry" : "entries"} of your address, since the first sale.`;
+const NOT_READ = "Could not read your address. Nothing is listed. Try again in a moment.";
 
-/** One payment: the amount (XNO and raw), where it came from, when, its block, and a mark when a send of the same amount went back to that address. */
-function row(p: UnmatchedPayment): HTMLElement {
-  return h(
-    "li",
-    { class: "unmatched-row", "data-hash": p.hash },
-    h("div", { class: "unmatched-line" }, h("strong", {}, `${p.xno} XNO`), h("span", { class: "fine", title: when(p.at) }, ago(p.at)), p.sentBack ? h("span", { class: "pill pill-on", title: "A send of the same amount to this address came after it." }, "Looks sent back") : null),
-    h("div", { class: "unmatched-line fine" }, h("span", {}, "Raw "), h("code", { class: "unmatched-raw" }, p.amountRaw)),
-    h(
-      "div",
-      { class: "unmatched-line" },
-      h("span", { class: "fine" }, "From "),
-      p.sender ? h("code", { title: p.sender }, shortAddress(p.sender)) : h("span", {}, "an address the node did not give"),
-      p.sender ? copyKey(p.sender, "Copy the address it came from", icon("copy", 14)) : null,
-    ),
-    h("div", { class: "unmatched-line" }, h("span", { class: "fine" }, "Block "), h("code", { title: p.hash }, shortHash(p.hash)), copyKey(p.hash, "Copy the block hash", icon("copy", 14))),
-  );
+/** One payment: the amount (4 decimals) and when, the sender (short); open, the sender and the block in full, each with Copy. */
+function row(p: UnmatchedPayment, open: boolean): HTMLLIElement {
+  const shown = `${xno(p.xno)} XNO`;
+  const when = document.createDocumentFragment();
+  when.append(timeAgo(p.at));
+  if (p.sentBack) when.append(" ", stateTag("ok", "Sent back"));
+  const amount = cell(shown, when, "amt");
+  // 4 decimals on screen (decision D4); the exact amount stays at hand when it has more.
+  if (shown !== `${p.xno} XNO`) amount.querySelector("b")?.setAttribute("title", `${p.xno} XNO`);
+  const fold = rowFold({
+    three: true,
+    open,
+    cells: [amount, cell(null, p.sender ? shortAddress(p.sender) : "Not known", "who")],
+    more: [
+      h(
+        "p",
+        {},
+        h("span", { class: "adm-k" }, "From"),
+        p.sender ? h("span", { class: "nt-mono" }, p.sender) : h("span", {}, "The node did not give the address."),
+        p.sender ? copyIconKey(p.sender, "Copy the address it came from", "Copy the address") : null,
+      ),
+      h("p", {}, h("span", { class: "adm-k" }, "Block"), h("span", { class: "nt-mono" }, p.hash), copyIconKey(p.hash, "Copy the block", "Copy the block")),
+    ],
+  });
+  return h("li", { "data-hash": p.hash }, fold);
 }
 
-export function unmatchedCard(api: Api): UnmatchedCard {
-  const check = h("button", { class: "btn", type: "button" }, icon("search", 18), "Check the address");
-  const note = h("p", { class: "fine", role: "status", "aria-live": "polite" });
-  const list = h("ul", { class: "send-back-list unmatched-list" });
-  const foot = h("p", { class: "fine" });
-  foot.hidden = true;
-  const el = h(
-    "section",
-    { class: "admin-card unmatched-card", "aria-labelledby": "n133-unmatched-title" },
-    h("div", { class: "card-head" }, h("h2", { id: "n133-unmatched-title" }, "Unmatched payments"), check),
-    h("p", { class: "fine" }, "Payments to your address that match no order. Check each one before you send it back."),
-    note,
-    list,
-    foot,
-  );
-  el.hidden = true;
+/** The panel, made once. `onMarked`: the read marked a payment to send back as sent (read the summary again). */
+export function unmatchedCard(api: Api, onMarked?: () => void): UnmatchedCard {
+  const facts = h("p", { class: "adm-and" }, h("span", {}, "Not checked yet"));
+  const [q, note] = tip("a payment with no sale", tipWords(ENTRIES));
+  const list = h("ul", { class: "adm-list" });
+  list.hidden = true;
+  const check = key("Check the address", { variant: "s", icon: adminIcon("refresh", 18), strip: "Check the address" });
+  const said = h("span", { class: "adm-muted adm-said", role: "status" });
+  const p = panel({ id: "sales-stray", title: "Payment with no sale", class: "adm-stray" }, h("div", { class: "adm-sumline" }, facts, q, note), list, h("div", { class: "adm-foot" }, check, said));
+  p.el.hidden = true;
+
+  const say = (...parts: (string | null | false)[]) => facts.replaceChildren(...parts.filter((x): x is string => Boolean(x)).map((x) => h("span", {}, x)));
 
   function draw(r: UnmatchedResult) {
     list.replaceChildren();
-    foot.hidden = true;
-    if (!r.read) {
-      note.textContent = "Could not read your address. Nothing is listed. Try again in a moment.";
-      return;
-    }
-    if (r.since === null) {
-      note.textContent = "No order yet, so no payment can be compared with one.";
-      return;
-    }
-    note.textContent = r.payments.length ? `${r.payments.length === 1 ? "1 payment matches" : `${r.payments.length} payments match`} no order.` : "No unmatched payment.";
-    list.replaceChildren(...r.payments.map(row));
-    const parts = [`Read the last ${r.entries} ${r.entries === 1 ? "entry" : "entries"} of your address, since the first order (${day(r.since)}).`];
-    if (r.more) parts.push("Older entries were not read.");
-    if (r.waiting) parts.push(`${plural(r.waiting, "payment")} may still pay an open order: the payment check decides.`);
-    parts.push("The game holds no key, so it sends nothing back.");
-    foot.textContent = parts.join(" ");
-    foot.hidden = false;
+    list.hidden = true;
+    if (!r.read) return say(NOT_READ);
+    if (r.since === null) return say("No sale yet, so no payment can be compared with one.");
+    note.textContent = tipWords(r.entries);
+    say(r.payments.length ? `${r.payments.length.toLocaleString("en-US")} found` : "None found", r.waiting > 0 && `${r.waiting.toLocaleString("en-US")} may still pay a waiting sale`, r.more && "Older entries were not read");
+    list.replaceChildren(...r.payments.map((x, i) => row(x, i === 0)));
+    list.hidden = !r.payments.length;
   }
 
   check.addEventListener("click", async () => {
     check.disabled = true;
-    note.textContent = "Reading your address…";
+    said.textContent = "Reading your address…";
     try {
-      const answer = await api.post<{ unmatched: UnmatchedResult }>("/unmatched");
+      const answer = await api.post<{ unmatched: UnmatchedResult; marked?: string[] }>("/unmatched");
+      said.textContent = "";
       draw(answer.unmatched && typeof answer.unmatched === "object" ? answer.unmatched : { read: false, error: "no answer" });
+      if (Array.isArray(answer.marked) && answer.marked.length) onMarked?.();
     } catch (e) {
+      said.textContent = "";
       list.replaceChildren();
-      foot.hidden = true;
-      note.textContent = e instanceof ApiError && e.status === 429 ? e.message : "Could not read your address. Nothing is listed. Try again in a moment.";
+      list.hidden = true;
+      say(e instanceof ApiError && e.status === 429 ? e.message : NOT_READ);
     } finally {
       check.disabled = false;
+      // After the first read the key reads "Check again"; its strip keeps its name.
+      if (check.lastChild?.nodeType === 3) check.lastChild.textContent = "Check again";
     }
   });
 
   return {
-    el,
+    el: p.el,
     update(s) {
-      el.hidden = !s.canListUnmatched;
+      p.el.hidden = !s.canListUnmatched;
     },
   };
 }

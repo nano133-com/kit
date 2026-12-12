@@ -24,7 +24,7 @@ export type { PriceFeed, Rate } from "./price.js";
 export { SCAN_GAP_MS, forgetBlocks, scanPayments } from "./scan.js";
 export type { ScanOptions, ScanResult } from "./scan.js";
 export { UNMATCHED_ENTRIES, findUnmatched } from "./unmatched.js";
-export type { UnmatchedOptions, UnmatchedPayment, UnmatchedResult } from "./unmatched.js";
+export type { UnmatchedOptions, UnmatchedPayment, UnmatchedResult, UnmatchedSend } from "./unmatched.js";
 export { FORGOTTEN, kindOf } from "./store.js";
 export type { Credit, ForgetResult, KeptRate, OrderKind, OrderStatus, Payment, ReadyCredits, Settled, ShopOrder, ShopStore, UseResult } from "./store.js";
 export { DAY_MS, MAX_READY_PER_PLAY, USE_REF_PATTERN, checkRef, creditEnd, useDaysOf } from "./plays.js";

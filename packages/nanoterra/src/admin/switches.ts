@@ -217,14 +217,14 @@ export const LEGAL_WORDS = {
     sellLives: {
       title: "Sell an extra life or a continue",
       on: "On: plays whose use is a life or a continue are on sale. A round that used one must post no score and earn nothing: your game does that.",
-      off: "Off: a life or a continue is not on sale, and the game does not offer it. A credit that a player already paid for stays usable.",
+      off: "Off: a life or a continue is not on sale, and the game does not offer it. A round that a player already paid for stays usable.",
     },
   },
   affects: "This switch affects:",
   affectsNone: "None of your plays is a life or a continue now.",
   refundTitle: "The refund rule and the words shown before the player pays",
   refundNote:
-    "The pay screen of a round shows your words before any step. {days} stands for the days. The game holds no key: you send a refund by hand. The Overview tab lists the payments to send back.",
+    "The pay screen of a round shows your words before any step. {days} stands for the days. The game holds no key: you send a refund by hand. The Sales tab lists the payments to send back.",
   daysLabel: "Days to ask for a refund",
   wordsLabel: "The words players read (plain text, one line)",
   previewLabel: "Players read:",
@@ -234,5 +234,5 @@ export const LEGAL_WORDS = {
   confirmKey: "I confirm",
   confirmedOn: (date: string) => `Confirmed on ${date}:`,
   fixedTitle: "Fixed in the kit, never a switch",
-  fixed: ["No cash prize", "No prize of value", "Nothing random is bought", "No credit is converted or moved"],
+  fixed: ["No cash prize", "No prize of value", "Nothing random is bought", "No round is converted or moved"],
 } as const;

@@ -1,14 +1,15 @@
 // The admin store for a game on Cloudflare D1, with the tables of the game starter (migrations/0001_init.sql): `meta`, `orders` and `owned`.
 // It writes ONLY the thirteen settings (SETTING_KEYS in `meta`: the Game card's `setting:character`, `setting:signin`, `setting:friends`, `setting:emotes`, `setting:freePlay`, and the Legal card's
 // `setting:adultsOnly`, `setting:sellLives`, `setting:refundDays`, `setting:refundWords`, `setting:lawsConfirmedAt`, and the Maintenance card's
-// `setting:maintenance`, `setting:maintenanceAt`, `setting:maintenanceToldAt`); everything else it does is a read, except when the game turns the sign-in list on
-// (`logins: true`): then the one other write is `DELETE FROM sessions WHERE scope = 'admin'` ("sign out everywhere").
+// `setting:maintenance`, `setting:maintenanceAt`, `setting:maintenanceToldAt`) and the marks of the payments sent back (`sentback:<order id>` in `meta`:
+// "owner", "chain" or "undone", with the mark's time in `at`; the table every game has, so 0.21.0 needs no migration); everything else it does is a read,
+// except when the game turns the sign-in list on (`logins: true`): then the one other write is `DELETE FROM sessions WHERE scope = 'admin'` ("sign out everywhere").
 //
 //   import { createD1Store } from "@nano133/nanoterra/admin/d1";
 //   const store = createD1Store(env.DB);
 
-import { ORDERS_SHOWN, addPlays, moneyOf, parseRate, shapeOrders, shapePlayers, type OrderRow } from "../summary.js";
-import { SETTING_KEYS, settingRows, type AdminStore, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
+import { ORDERS_SHOWN, addPlays, lateBack, moneyOf, parseRate, shapeOrders, shapePlayers, type OrderRow } from "../summary.js";
+import { SENT_BACK_PREFIX, SETTING_KEYS, sentMarkOf, sentMarkValue, settingRows, type AdminStore, type SentMark, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
 import type { GamePatch } from "../switches.js";
 
 /** The part of D1 that the adapter uses. Cloudflare's `D1Database` fits it. */
@@ -80,6 +81,8 @@ export function createD1Store(db: D1Like, options: { logins?: boolean; plays?: b
       const sums = (await db.prepare("SELECT status, amount, usd FROM orders WHERE status IN ('paid', 'paid_late')").all<{ status: string; amount: string; usd: string }>()).results;
       const grouped = (await db.prepare("SELECT status, expires_at < ? AS past, COUNT(*) AS n FROM orders GROUP BY status, past").bind(now).all<{ status: string; past: number; n: number }>()).results;
       const rate = await db.prepare("SELECT value, at FROM meta WHERE key = 'rate'").first<{ value: string; at: number }>();
+      // Every late payment, past the list's cap too: each one is a payment to send back, and "I sent it" needs its id.
+      const lateRows = (await db.prepare(`SELECT ${COLS} FROM orders WHERE status = 'paid_late'`).all<Row>()).results.map(toRow);
 
       const counts = { open: 0, paid: 0, expired: 0, paid_late: 0 };
       for (const c of grouped) {
@@ -94,6 +97,7 @@ export function createD1Store(db: D1Like, options: { logins?: boolean; plays?: b
         orders: shapeOrders(orders.map(toRow), now),
         players: shapePlayers(owned.map((o) => ({ player: o.player, lookId: o.look_id, at: o.granted_at }))),
         rate: parseRate(rate?.value, rate?.at),
+        late: lateBack(lateRows),
       };
       if (!plays) return addPlays(base, late, [], [], now, summaryOptions);
       // Every paid play order (in time or late, of any player) and every credit: the plays' numbers and what to send back.
@@ -107,6 +111,20 @@ export function createD1Store(db: D1Like, options: { logins?: boolean; plays?: b
         now,
         summaryOptions,
       );
+    },
+
+    // The marks of the payments sent back: one meta row each, read as a range of keys ("sentback:" up to "sentback;", the next character), so any
+    // number of them is one statement.
+    async sentMarks(): Promise<SentMark[]> {
+      const rows = (await db.prepare("SELECT key, value, at FROM meta WHERE key >= ? AND key < ?").bind(SENT_BACK_PREFIX, `${SENT_BACK_PREFIX.slice(0, -1)};`).all<{ key: string; value: string; at: number }>()).results;
+      return rows.map((r) => sentMarkOf(r.key, r.value, r.at)).filter((m): m is SentMark => m !== null);
+    },
+
+    async markSentBack(mark: SentMark) {
+      await db
+        .prepare("INSERT INTO meta (key, value, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at")
+        .bind(`${SENT_BACK_PREFIX}${mark.id}`, sentMarkValue(mark), Math.floor(mark.at))
+        .run();
     },
   };
   if (options.logins) {

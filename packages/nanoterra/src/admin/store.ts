@@ -44,6 +44,45 @@ export type PlayStats = { playId: string; sold: number; used: number; ready: num
 export type SendBack = { orderId: string; playId: string; payer: string; xno: string; usd: string; paidAt: number | null; why: "not_used_in_time" | "no_play" | "deleted_player" };
 
 /**
+ * A late payment to send back by hand: an order that was paid after it ended (status "paid_late"; the shop gave nothing for it). `why` is always
+ * "paid_late", so a list of these and the `SendBack` plays reads the same. `kind` is "play" for a play's order (`lookId` then holds the play's id).
+ */
+export type LateBack = { orderId: string; why: "paid_late"; lookId: string; kind?: "play"; player: string; payer: string | null; xno: string; usd: string; paidAt: number | null; hash: string | null };
+
+/** Who said that a payment went back: the owner ("I sent it" in the panel), or the chain (the unmatched read saw the owner's own send to that payer, of that amount). */
+export type SentBy = "owner" | "chain";
+
+/**
+ * The mark of one payment to send back, by its order id (a late payment's, or a paid play's: a credit's id is its order's), as a store keeps it.
+ * `sent: false` is the owner's Undo. It stays kept: the chain then leaves that payment alone, so the owner's word always wins over the chain's.
+ */
+export type SentMark = { id: string; sent: boolean; at: number; by: SentBy };
+
+/** What each payment to send back says in the summary: whether it went back, when (the press, or the send on the chain), and who said so. */
+export type SentState = { sent: boolean; sentAt: number | null; sentBy: SentBy | null };
+
+/** The id of a payment to send back, as the route takes it: an order id (the shop's are 24 hex characters). Never a "/" or a space. */
+export const SEND_BACK_ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Where an adapter keeps a mark: the row "sentback:<order id>" of the game's meta table (D1) or meta collection (Firestore), the same place as the
+ * settings, so a game needs no new table and no migration. Its value is who marked it sent ("owner", "chain"), or "undone" (the owner's Undo); its
+ * `at` is the mark's time.
+ */
+export const SENT_BACK_PREFIX = "sentback:";
+export const sentMarkValue = (m: Pick<SentMark, "sent" | "by">): string => (m.sent ? m.by : "undone");
+/** A kept mark read back from its meta row, or null when the row is not one (another key, an odd value, a time that is not a number). */
+export function sentMarkOf(key: unknown, value: unknown, at: unknown): SentMark | null {
+  if (typeof key !== "string" || !key.startsWith(SENT_BACK_PREFIX)) return null;
+  const id = key.slice(SENT_BACK_PREFIX.length);
+  const time = typeof at === "number" ? at : typeof at === "string" && /^\d{1,16}$/.test(at) ? Number(at) : NaN;
+  if (!SEND_BACK_ID.test(id) || !Number.isFinite(time)) return null;
+  if (value === "owner" || value === "chain") return { id, sent: true, at: time, by: value };
+  if (value === "undone") return { id, sent: false, at: time, by: "owner" };
+  return null;
+}
+
+/**
  * What the store needs to know of the plays: whether a play id is in plays.json (`isPlay`; the handler passes it when it was given plays). A credit of
  * a play that is not can never be used: it is not ready, and is listed to send back. Each credit's end is its own (fixed when it was paid).
  */
@@ -64,6 +103,11 @@ export type StoreSummary = {
   plays?: PlayStats[];
   /** The paid plays to send back by hand, oldest payment first. */
   sendBack?: SendBack[];
+  /**
+   * Every late payment (status "paid_late"), oldest payment first: the late part of what to send back, with no cap (`orders` holds only the newest
+   * ORDERS_SHOWN). A store that leaves it out gets the late orders of `orders` from the handler.
+   */
+  late?: LateBack[];
 };
 
 /**
@@ -119,10 +163,10 @@ export function settingRows(patch: GamePatch, now: number): [SettingName, string
 }
 
 /**
- * The game's database, as the handler needs it. An adapter writes ONLY what these calls say: the thirteen settings (SETTING_KEYS) and, when the game turns it
- * on, the deletion of the admin sessions (`signOutEverywhere`). Nothing else.
+ * The game's database, as the handler needs it. An adapter writes ONLY what these calls say: the thirteen settings (SETTING_KEYS), the marks of the payments
+ * sent back (`markSentBack`) and, when the game turns it on, the deletion of the admin sessions (`signOutEverywhere`). Nothing else.
  * (There is no call that writes a look, a play, a price, an order or a credit: the Shelf gives text to copy, and a change of looks or plays is a change of
- * the repository.)
+ * the repository. A mark is the owner's note beside an order, never a change of it.)
  */
 export interface AdminStore {
   /** The settings that /admin has saved. A value that is not a known word is ignored by the handler, so an adapter returns what it holds. */
@@ -141,6 +185,13 @@ export interface AdminStore {
    * the route `POST {base}/signout-all` and the panel has "Sign out everywhere". An adapter must delete only sessions of the ADMIN scope.
    */
   signOutEverywhere?(): Promise<number>;
+  /**
+   * Optional, with `markSentBack` (both or neither). Every mark of a payment to send back that the store keeps (see `SentMark`). With both, the handler has
+   * the route `POST {base}/sendback` ("I sent it" and its Undo) and the summary says which payments went back.
+   */
+  sentMarks?(): Promise<SentMark[]>;
+  /** Optional, with `sentMarks`. Keeps one mark: one per id, a new one in place of the old. It writes the mark and nothing else. */
+  markSentBack?(mark: SentMark): Promise<void>;
 }
 
 /** What the game says about itself on the Status card: only the game knows its address, its test mode and what is still off. */
@@ -149,6 +200,10 @@ export type AdminStatus = {
   testMode: boolean;
   /** Whether Turnstile (the bot check) is on. */
   turnstile?: boolean;
+  /** Whether payments are checked on more than the public nodes (NODE_API_KEY, or the game's own nodes). Left out: read from the kit's own warning (`no_node_key`). */
+  nodeKey?: boolean;
+  /** Whether the game has its id on Nanoterra (game.config.json "nanoterraId"). Left out: read from the starter's warning line (`no_nanoterra_id`). */
+  nanoterraId?: boolean;
   /** The names of the Nano nodes that check payments. */
   nodes?: string[];
   /** "owner/repo" on GitHub, for the link to looks.json. */
@@ -157,16 +212,46 @@ export type AdminStatus = {
   warnings: string[];
 };
 
+/**
+ * The code of a warning line that the kit wrote, or that the game starter wrote and every game copied word for word (the summary's `notes`):
+ *  - test_mode        the shop is in test mode (TEST_MODE)
+ *  - no_address       test mode because no receive address is set
+ *  - no_turnstile     the bot check is off (or half set)
+ *  - no_node_key      payments are checked on public nodes only
+ *  - no_nanoterra_id  the Nanoterra friends list is on and game.config.json has no "nanoterraId"
+ *  - paid_late        the starter's line "N payments came late": the panel's To do says it, from the marks
+ *  - rounds_back      the starter's line "N paid rounds go back": the panel's To do says it, from the marks
+ */
+export type NoteCode = "test_mode" | "no_address" | "no_turnstile" | "no_node_key" | "no_nanoterra_id" | "paid_late" | "rounds_back";
+
+/** One warning line of the status as data: the text word for word, and a code when the kit knows the line. A line with no code is the game's own. */
+export type AdminNote = { code?: NoteCode; text: string };
+
+/** What the panel's setup steps need, as facts: no English to parse. */
+export type SetupFacts = { testMode: boolean; turnstile: boolean; nodeKey: boolean; nanoterraId: boolean };
+
 /** The whole of GET summary. */
 export type AdminSummary = AdminStatus &
-  Omit<StoreSummary, "orders" | "players" | "plays" | "sendBack" | "totals"> & {
-    totals: { paid: Money; paidLate: Money; sendBack: Money };
+  Omit<StoreSummary, "orders" | "players" | "plays" | "sendBack" | "late" | "totals"> & {
+    /**
+     * `sendBack`: the payments still to send back (the late payments and the paid plays that are NOT marked sent). `sentBack`: the ones marked sent
+     * (the "Sent back" list). With no mark kept, `sendBack` is all of them, as before 0.21.0.
+     */
+    totals: { paid: Money; paidLate: Money; sendBack: Money; sentBack: Money };
     orders: AdminOrder[];
     players: AdminPlayer[];
     /** Every play of plays.json (and any play that sold and is no longer in it), with its name. None when the game sells no plays. */
     plays: (PlayStats & { name: string })[];
-    /** The paid plays to send back by hand, with the play's name. */
-    sendBack: (SendBack & { name: string })[];
+    /** The paid plays to send back by hand, with the play's name and whether each went back. */
+    sendBack: (SendBack & SentState & { name: string })[];
+    /** Every late payment to send back by hand (no cap), oldest payment first, with the look's or the play's name and whether each went back. */
+    late: (LateBack & SentState & { name: string })[];
+    /** The setup facts (the panel's steps): test mode, the bot check, the node key, the Nanoterra id. */
+    setup: SetupFacts;
+    /** `warnings` as data, in the same order: each line word for word, with a code when the kit knows it. */
+    notes: AdminNote[];
+    /** Whether the route `POST {base}/sendback` exists (the store keeps marks). The panel shows "I sent it" only then. */
+    canSendBack?: boolean;
     /** Whether the game gave a payment check (POST check). The panel shows "Check payments now" only then. */
     canCheck: boolean;
     /** The last admin sign-ins (newest first), when the store can list them. */

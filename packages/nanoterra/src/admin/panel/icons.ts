@@ -1,5 +1,8 @@
 // The panel's small line icons, drawn as inline SVG with createElementNS (no icon font, no innerHTML: fine under a strict CSP). Each is 24 units square, drawn
 // with the text colour (currentColor), and hidden from screen readers: the word next to it says what it is.
+//
+// Every panel of the kit (the shop, the emotes, the sign-ins, the friends, the options) loads this file, so it holds only the icons they share. The admin's
+// own set (the mocks' heavier icons: the tabs, the header, the copy boxes, the sort keys) is in ./adminIcons.ts, which only the admin panel loads.
 
 const NS = "http://www.w3.org/2000/svg";
 

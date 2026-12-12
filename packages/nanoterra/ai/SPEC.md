@@ -292,8 +292,13 @@ do not change what the wallet signs.
    makes an admin login; a player's login never does. A cron calls `adminSignin.clean()`.
 3. **"Sign out everywhere" and the Sign-ins card.** D1: `createD1Store(env.DB, { logins: true })` for the admin handler (the same tables). Another store: give it
    `recentLogins: adminSignin.recentLogins` and `signOutEverywhere: adminSignin.signOutEverywhere`.
-4. **The page.** `mountAdmin(el, { looks, signIn: adminSignIn({ personCheck }), signOut: adminSignOut() })` from `@nano133/nanoterra/admin-signin/panel`, with
-   `@nano133/nanoterra/admin-signin/style.css`.
+4. **The page.** `mountAdmin(el, { looks, header: { name, back: "/" }, signIn: adminSignIn({ personCheck }), signOut: adminSignOut() })`, with `mountAdmin` from
+   `@nano133/nanoterra/admin/panel`, `adminSignIn` and `adminSignOut` from `@nano133/nanoterra/admin-signin/panel`, and ONE stylesheet,
+   `@nano133/nanoterra/admin/style.css` (since 0.21.0 it styles the sign-in too; `/admin-signin/style.css` no longer reaches it). `header` is the game's name
+   and the address of "Back to the game" (default `/`): the panel draws the page's header (the name on a sign, Live or Test mode, "Back to the game", "Sign
+   out"), so the page draws no heading and no back link of its own (take out a 0.20 `<header class="admin-head">`). The stylesheet's fonts (Bungee, Inter)
+   are files in the package that it links with `url()`, and the game serves them from its own origin (`font-src 'self'`): Vite copies them by itself, plain
+   esbuild needs a file loader for `.woff2`, and a page that links `style.css` by hand serves the package's `src/admin/fonts/` at `../fonts/` from it.
 5. **NanChat stays off** unless the owner asks for it: its text cannot name the ADMIN, so the owner cannot tell an admin sign-in from a game sign-in. To turn it on, pass
    `nanchat: true` to `createAdminSignin` AND to `adminSignIn`.
 6. **The owner's passkeys (only if the owner asks; since 0.12.0).** A passkey is only a key to /admin: the money stays in the owner's wallet. Pass `passkeys: true` to
@@ -304,11 +309,20 @@ do not change what the wallet signs.
    exists. Never write your own passkey check for /admin, never let a passkey session link another passkey, and never give `linkedTo` to a session yourself.
 7. **Tests.** Run `adminSigninConformance` (`@nano133/nanoterra/admin/conformance`) on the game's own chain (its player sign-in and the admin's), and `adminConformance` with
    the admin handler and `adminSignin.session`. A store of your own runs `adminSigninStoreConformance(make, { passkeys: true })` when the passkeys are on.
+   A test that pins the handler's route list (`admin.routes`) has `POST /api/admin/sendback` at the end since 0.21.0 ("I sent it", step 15): the route is
+   there when the store has `sentMarks` and `markSentBack`, as the kit's D1 and Firestore stores do; a store of your own adds both and passes `adminStoreConformance`.
+8. **The theme (since 0.21.0).** The panel has ten themes, and Nanoterra's (`nanoterra`) is the default for every game. The owner picks another in Settings,
+   Theme, or makes one ("Make my own"); the pick is kept in that browser and wins. Leave `theme` out unless the owner asks for another default. Then give
+   `mountAdmin` one of the ten, `theme: "sunroom"` (`nanoterra`, `kiln`, `low-tide`, `grape-soda`, `coal`, `sunroom`, `frost`, `sorbet`, `newsprint`,
+   `cyanotype`), or the game's own colours, `theme: { default: "<id>", themes: [{ id, name, base, colours }], mainKey: "#ffb51f" }` (each part optional; an
+   `id` is lowercase letters, digits and `-`; "Copy as JSON" in "Make my own" gives the rest). The panel checks each game theme at mount: one that fails is
+   left out, and the console names it. The `--n133-*` tokens no longer reach the admin: never set them for /admin.
 
 **Check:** on the game's public https address, Berry Wallet shows "URI: https://<host>/admin" and Nautilus "ADMIN of <host>"; the owner's wallet opens /admin; another
 wallet gets "That wallet is not this game's address"; the player's login (the owner's own address too) does not open /admin; a NanChat start says "NanChat cannot open the
-admin yet." With passkeys on: the owner's wallet adds a passkey in Settings, Owner passkeys; that passkey then opens /admin from the Passkey tile and cannot add
-or remove a passkey; after Remove it opens nothing.
+admin yet." With passkeys on: the owner's wallet adds a passkey in Settings, Passkeys; that passkey then opens /admin with "Use my passkey" and cannot add
+or remove a passkey; after Remove it opens nothing. /admin shows one header (the game's name on a sign and "Back to the game"), the network tab loads the font
+files from the game's own origin, and the console shows no refusal of the page's Content-Security-Policy.
 
 ## 15. Plays: charge for a round (only if the game sells plays; since 0.15.0)
 
@@ -316,7 +330,7 @@ A play is one thing a player buys and uses ONCE: a round, a level, a life or a c
 README parts "Plays: charge for a round" and "Pay to play: the rules" first.
 
 1. **The rule, pay to play only.** A play buys one use of the game and nothing else. A round never pays out money or a prize of value (an item to
-   trade, tickets, tokens, crypto, a gift card). Nothing bought is random. Nothing bought changes the odds. No credit is converted, moved, given or
+   trade, tickets, tokens, crypto, a gift card). Nothing bought is random. Nothing bought changes the odds. No round is converted, moved, given or
    sold back. **Ask** the owner what a player pays for, and what a round gives at its end. If the owner names money, a prize of value, tickets or
    anything random: stop, and say why in plain words. Tell the owner: "Some places have laws about paid games. Ask a lawyer before you turn test
    mode off." Give no legal advice.
@@ -328,11 +342,11 @@ README parts "Plays: charge for a round" and "Pay to play: the rules" first.
 4. **The server.** `createShop(env, { catalogue: looks, plays, legal: () => loadLegal(adminStore), player })` (or `createShopHandler` with the same
    `plays` and `legal`), where `adminStore` is the admin's store: `createD1Store(env.DB, { plays: true })` on D1. Give the admin handler
    `plays` and, on a Worker, `unmatched: shop.unmatched`. Give `mountAdmin` the same `plays`.
-5. **The Legal card** (the admin's Settings tab) holds the creator's rules: "Paid rounds for 18 and up only" (on), "Sell an extra life or a continue"
-   (off), the refund rule (14 days and the creator's words, shown before any pay step) and the owner's one confirmation, "You are responsible for
-   the laws where you sell." Outside test mode no play is sold until the owner confirms. Do not change these defaults yourself, and never press the
-   confirmation for the owner.
-6. **The age step.** With "18 and up only" on, the shop answers an order with 403 `needs: "age"` until the player says "I am 18 or older"; the
+5. **The Paid rounds fold** (the admin's Settings tab, under "Set once"; the Legal card before 0.21.0) holds the creator's rules: "18+ only" (on),
+   "Sell lives and continues" (off), the refund rule ("Refund days", 14, and "Refund words", shown before any pay step) and the owner's one
+   confirmation, "You are responsible for the laws where you sell." ("I confirm"). Outside test mode no play is sold until the owner confirms. Do not
+   change these defaults yourself, and never press the confirmation for the owner.
+6. **The age step.** With "18+ only" on, the shop answers an order with 403 `needs: "age"` until the player says "I am 18 or older"; the
    kit's pay sheet shows the step. A game with its own sheet shows the same step and posts `{ "adult": true }` to `/api/plays/adult`. Never say
    yes for the player. Never put a Play key on a page for children.
 7. **The round's start.** Mount the panel with `plays` and `onCredit`; place `shop.playKey(playId, start)` ("Play for 5¢", "1 round ready") and
@@ -344,13 +358,15 @@ README parts "Plays: charge for a round" and "Pay to play: the rules" first.
 9. **What a paid round may not do.** A round that used a paid life or continue posts no board score and earns nothing. A paid round gives no
    ticket, prize or reward, and its chance comes only from a public or committed seed or the player's input. The kit guards the money, not the
    round: a round in the browser can be cheated, so a trusted score needs a server replay.
-10. **Refunds are by hand.** The kit holds no key and sends nothing back. The admin lists each payment to send back ("To send back") and the
-    payments that match no order ("Unmatched payments"). Never add a key or a send to return them. "Delete my data" calls `store.forget(player, now)`
+10. **Refunds are by hand.** The kit holds no key and sends nothing back. The admin's Sales tab lists each payment to send back ("Send back": the exact
+    amount and the payer's address, each with a Copy key) and the payments that match no sale ("Payment with no sale"). The owner sends each one from
+    the wallet, then presses "I sent it" (since 0.21.0; "Undo" takes the mark back); the server also marks a payment sent when "Check the address" finds
+    the owner's send of that exact amount to that payer. Never add a key or a send to return them. "Delete my data" calls `store.forget(player, now)`
     as in step 13: it deletes the credits and the yes, and keeps a paid play's payer while its credit was unused.
 11. **The listing file** carries `"paidRounds": paidRoundsOn(plays)` beside `"freePlay"`.
 
 **Check:** with `TEST_MODE` on, the Play key shows its price, the pay sheet says "TEST MODE: DO NOT PAY" with no QR code and shows the refund words
-before any step, and `POST /api/orders { playId }` holds no `address` and no `uri`. With the default Legal card, the first order shows the "18 or
+before any step, and `POST /api/orders { playId }` holds no `address` and no `uri`. With the default Paid rounds rules, the first order shows the "18 or
 older" step. `POST /api/plays/use` with no credit answers 402; with one credit (a test only: `createMemoryShop()` and `store.settle` with a pretend payment),
 the same ref twice answers `again: true` and a new ref answers 402. A paid round does not pause when the tab is hidden. `plays.json` passes
 `checkPlays`. Never turn test mode off, and never deploy: the owner does both.
@@ -387,10 +403,11 @@ secret; the token route goes to the suite's stand-in): every case passes. `GET /
 
 ## 17. Maintenance (a game with /admin and a server; since 0.19.0)
 
-The owner's Maintenance card in /admin puts the game under maintenance: players get "Back soon", and Nanoterra shows "Under maintenance".
+The owner's Maintenance switch in /admin (Settings, first; On asks first, and the header's "Turn off" ends it) puts the game under maintenance: players
+get "Back soon", and Nanoterra shows "Under maintenance".
 
 1. **The admin handler** gets `maintenance: { tell: nanoterraTeller({ clientId, secret }) }` from `@nano133/nanoterra/maintenance`, with the SAME
-   client id and secret as Nanoterra connect. Give it only together with step 2: without the option there is no card. Never add a second key, and never print, log or send the secret.
+   client id and secret as Nanoterra connect. Give it only together with step 2: without the option there is no switch. Never add a second key, and never print, log or send the secret.
 2. **The gate first.** The game's router calls `maintenanceGate(request, await loadMaintenance(store), { page })` before any other route, and returns
    its answer when it is not null. `page` is `backSoonPage({ name, stylesheets })` with the game's own stylesheet (its look), or a Response of the
    game's own. Never stop the game's API, its files or its listing file in maintenance: a round under way must finish and keep its result.
@@ -398,8 +415,8 @@ The owner's Maintenance card in /admin puts the game under maintenance: players 
    `ASSETS` binding when the gate says go on. Check that `/admin` still opens with maintenance on.
 4. Never change the gate's open paths for the admin, its 503 or its no-store.
 
-**Check:** with maintenance on, a page load of `/` answers 503 with "Back soon"; `/admin` opens; a POST to the API works. The card says
-"Nanoterra is told." after a press on a listed game (the owner does the real run; a test uses a stand-in for Nanoterra on 127.0.0.1).
+**Check:** with maintenance on, a page load of `/` answers 503 with "Back soon"; `/admin` opens; a POST to the API works. The header's Maintenance line
+says "Nanoterra is told." after a press on a listed game (the owner does the real run; a test uses a stand-in for Nanoterra on 127.0.0.1).
 
 ## 18. Do not
 

@@ -1,0 +1,523 @@
+/* ==========================================================================================================================
+   80-settings: the Settings tab (views/settings.ts, maintenanceCard.ts, gameCard.ts, legalCard.ts, signins.ts, the passkeys).
+   The next step's settings agent owns this file.
+   "Sometimes" on paper (Maintenance with its confirm, Sign-ins, Theme: the ten tiles, "Make my own" and the main key) and
+   "Set once" on the board (folds that close to a state tag: Game switches, Paid rounds, Passkeys, Game details). The theme
+   editor (Make my own: the colours at the left, the live preview at the right). From the design work's final.css; the mocks
+   are settings.html, settings-confirm.html and theme-editor.html. The main key row (decision D1) is new: no mock draws it.
+   ========================================================================================================================== */
+
+/* ---- Settings --------------------------------------------------------------------------------------------------------- */
+.n133-admin .adm-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0 24px;
+}
+.n133-admin .adm-block {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-block + .adm-block {
+  padding-top: 12px;
+  border-top: 2px solid var(--adm-line);
+}
+/* A setting: its short title, its "?", and its control at the right. The "?" words open under the row. */
+.n133-admin .adm-set {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 4px;
+  min-height: 58px;
+  padding: 6px 0;
+}
+.n133-admin .adm-set-name {
+  font: 800 calc(16.5px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-set > .bk,
+.n133-admin .adm-set > .rs-seg,
+.n133-admin .adm-set > .adm-set-end {
+  grid-column: 4;
+  grid-row: 1;
+}
+.n133-admin .adm-set > .adm-tip {
+  grid-column: 1 / -1;
+}
+/* Folds on the board: "Set once" (each closes to a state tag). */
+.n133-admin .adm-fold + .adm-fold {
+  border-top: 2px solid var(--adm-line-board);
+}
+.n133-admin .adm-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 58px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.n133-admin .adm-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-fold > summary h3 {
+  font: 800 calc(18px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-fold > summary .adm-chev {
+  margin-left: auto;
+}
+.n133-admin .adm-fold-body {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 12px;
+}
+.n133-admin .adm-fold-body .adm-set + .adm-set {
+  border-top: 2px solid var(--adm-line-board);
+}
+.n133-admin .adm-board-note {
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .adm-board-note b {
+  color: var(--dlg-board-ink);
+}
+.n133-admin .adm-dl {
+  display: grid;
+  gap: 10px;
+}
+.n133-admin .adm-dl > div {
+  display: grid;
+  gap: 2px;
+}
+.n133-admin .adm-dl dt {
+  color: var(--dlg-board-muted);
+  font: 700 calc(13px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-dl dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 600 calc(15px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-dl dd .nt-mono {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.n133-admin .adm-board-field {
+  display: grid;
+  gap: 6px;
+  color: var(--dlg-board-muted);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-board-field .nt-num {
+  width: 120px;
+}
+.n133-admin .adm-board-field textarea.nt-field {
+  height: auto;
+  min-height: 76px;
+  padding: 10px 12px;
+}
+/* The theme: one tile per theme (themes.css), a choice (a label key around a hidden radio). Each tile holds a small picture of
+   its theme: the picture carries data-theme="<id>", so its variables are that theme's (the ground, a paper panel with the
+   main key in it, the board, all in the theme's ink). Two rows of five; on a phone, one row that scrolls sideways. */
+.n133-admin .adm-themes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+.n133-admin .bk.adm-theme {
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 6px 5px 4px;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.15;
+}
+.n133-admin .adm-pv {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+  padding: 5px 6px 0;
+  border: 2px solid var(--dlg-edge);
+  background: var(--ground);
+}
+.n133-admin .adm-pv i {
+  display: block;
+  border: 2px solid var(--dlg-edge);
+}
+.n133-admin .adm-pv-paper {
+  display: flex;
+  align-items: flex-end;
+  flex: 3 1 0;
+  height: 100%;
+  padding: 0 0 5px 4px;
+  border-bottom: 0;
+  background: var(--dlg-paper);
+}
+.n133-admin .adm-pv .adm-pv-main {
+  width: 18px;
+  height: 11px;
+  background: var(--dlg-accent);
+}
+.n133-admin .adm-pv-board {
+  flex: 2 1 0;
+  height: 72%;
+  border-bottom: 0;
+  background: var(--dlg-board);
+}
+/* ---- The theme editor (Settings > Theme > Make my own): the colours at the left, the live preview at the right ---------- */
+.n133-admin .adm-ted {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 0 28px;
+}
+.n133-admin .adm-ted-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.n133-admin .adm-ted-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.35 var(--dlg-font);
+}
+/* A colour: a round swatch (the browser's colour field: not a block key, on purpose), its name, its hex in a field. */
+.n133-admin .adm-colours {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n133-admin .adm-colours > li + li {
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-colour {
+  display: grid;
+  grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) minmax(0, 118px);
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 58px;
+  padding: 6px 0;
+}
+.n133-admin .adm-colour > .adm-pick {
+  grid-row: 1;
+  grid-column: 1;
+}
+.n133-admin .adm-colour > .adm-colour-name {
+  grid-row: 1;
+  grid-column: 2;
+}
+.n133-admin .adm-colour > .adm-q {
+  grid-row: 1;
+  grid-column: 3;
+}
+.n133-admin .adm-colour > .nt-field,
+.n133-admin .adm-colour > .adm-select {
+  grid-row: 1;
+  grid-column: 5;
+}
+.n133-admin .adm-colour > .adm-tip,
+.n133-admin .adm-colour > .adm-colour-say {
+  grid-column: 2 / -1;
+}
+.n133-admin .adm-colour-name {
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-colour .nt-field {
+  height: 44px;
+  padding: 0 10px;
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.3 var(--adm-mono);
+}
+.n133-admin .adm-colour-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-colour-why {
+  flex: 1 1 160px;
+}
+.n133-admin .adm-pick {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--adm-round);
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.n133-admin .adm-pick::-webkit-color-swatch-wrapper {
+  padding: 5px;
+}
+.n133-admin .adm-pick::-webkit-color-swatch {
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+  box-shadow: 0 3px 0 var(--dlg-edge);
+}
+.n133-admin .adm-pick::-moz-color-swatch {
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: var(--adm-round);
+}
+.n133-admin .adm-pick:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 0;
+}
+/* ---- The main key (decision D1): Settings > Sometimes > Theme, under the tiles -------------------------------------------
+   The owner's own colour for the main key, over any theme and over "Your theme" (theme.ts: setMainKey, checkMainKey). No mock
+   draws it: it is one row in the look of the editor's colour rows. The round colour field (.adm-pick: the browser's colour
+   wheel), the name and its "?", the colour as text in a field that takes "#ffd34d", "ffd34d" or "rgb(255, 211, 77)"
+   (parseColour), and Reset (bk bk--s: back to the theme's own main key). When the colour is faint on the ground (under 3:1)
+   a warning line follows (.adm-colour-say: a bk-tag nt-tag--warn with the ratio, then one sentence); the colour is still
+   used, never refused. The markup:
+     <div class="adm-colour adm-mainkey">
+       <input class="adm-pick" type="color"> <span class="adm-colour-name">Main key</span> <button class="adm-q">…</button>
+       <p class="adm-tip">…</p> <input class="nt-field" type="text" spellcheck="false">
+       <button type="button" class="bk bk--s adm-mainkey-reset">Reset</button>
+       <p class="adm-colour-say"><span class="bk-tag nt-tag--warn">2.1:1</span><span class="adm-colour-why">…</span></p>
+     </div> */
+.n133-admin .adm-colour.adm-mainkey {
+  grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) minmax(0, 184px) auto;
+  border-top: 2px solid var(--adm-line);
+}
+.n133-admin .adm-mainkey > .adm-mainkey-reset {
+  grid-row: 1;
+  grid-column: 6;
+}
+.n133-admin .adm-more-colours > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font: 800 calc(15px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+  list-style: none;
+  cursor: pointer;
+}
+.n133-admin .adm-more-colours > summary::-webkit-details-marker {
+  display: none;
+}
+.n133-admin .adm-more-colours > summary .adm-chev {
+  margin-left: auto;
+}
+/* The preview: a small admin drawn in the theme being made (data-theme="own"), with the real pieces. */
+.n133-admin .adm-ted-side {
+  display: grid;
+  gap: 8px;
+}
+.n133-admin .adm-ted-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+}
+.n133-admin .adm-ted-cap > p {
+  color: var(--ink-2);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .adm-ted-pv {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 22px;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: var(--dlg-radius);
+  background: var(--ground);
+  box-shadow: var(--dlg-drop);
+  color: var(--ink);
+}
+.n133-admin .adm-ted-pv .bk {
+  cursor: default;
+}
+.n133-admin .adm-pv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.n133-admin .adm-pv-head .cd-sign {
+  font-size: calc(15px * var(--text-scale, 1));
+}
+.n133-admin .adm-pv-title {
+  margin-top: 10px;
+  color: var(--adm-title);
+  font: 400 calc(26px * var(--text-scale, 1)) / 1.1 var(--dlg-display);
+}
+.n133-admin .adm-pv-lead {
+  color: var(--ink-2);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+.n133-admin .adm-pv-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 16px;
+}
+/* ---- The kit's own parts (no mock draws them; README section 4 "not drawn") ---------------------------------------------- */
+/* A setting's save line after a press ("Saving…", "Saved." or the server's words): between its "?" and its control. */
+.n133-admin .adm-set > .adm-set-say {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  min-width: 0;
+  color: var(--dlg-paper-muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.n133-admin .adm-set-say,
+.n133-admin .cd-panel--board .adm-set-say,
+.n133-admin .cd-panel--board .adm-refund-keys > [role="status"] {
+  color: var(--dlg-board-muted);
+}
+/* Maintenance on and Nanoterra not told: why, under the switch. */
+.n133-admin .adm-maint-why {
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+/* Sign-ins: the sort (decision D5) at the right of the "Sign-ins" line; one field, so the select is narrow. */
+.n133-admin .adm-signins .adm-sort .nt-field {
+  min-width: 0;
+}
+.n133-admin .adm-signins > [role="status"] {
+  color: var(--dlg-paper-ink);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* Empty, it takes no room in the block's grid (the other save lines sit in a cell of their row, so an empty one takes none). */
+.n133-admin .adm-signins > [role="status"]:empty {
+  display: none;
+}
+/* The main key's lines (faint on the ground, faint on the board), and the editor's lines of a colour that fails. */
+.n133-admin .adm-colour > .adm-mainkey-says,
+.n133-admin .adm-colour > .adm-colour-says {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 6px;
+}
+.n133-admin .adm-mainkey-says:empty,
+.n133-admin .adm-colour-says:empty {
+  display: none;
+}
+/* Paid rounds not confirmed yet: the line, "I confirm" and its confirm step, at the top of the fold. */
+.n133-admin .adm-laws {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+.n133-admin .adm-laws > .nt-row,
+.n133-admin .adm-refund-keys {
+  align-items: center;
+  gap: 8px;
+}
+/* The Owner passkeys card (admin-signin/panel/passkeys.ts) inside the "Passkeys" fold: the fold's summary is its title. */
+.n133-admin .owner-passkeys {
+  display: grid;
+  gap: 2px;
+}
+.n133-admin .owner-passkeys .adm-list > li:not(.adm-row) {
+  padding: 12px 0;
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .passkey-row {
+  flex-wrap: wrap;
+}
+.n133-admin .passkey-row > .adm-confirm {
+  flex: 1 0 100%;
+}
+/* "Add a passkey", or its two ways (Make a new passkey, Use a passkey I have: an nt-row) with their line. */
+.n133-admin .passkey-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.n133-admin .passkey-add > p {
+  flex: 1 0 100%;
+  color: var(--dlg-board-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+/* The preview's To do (the Home's rules, here for the preview alone). */
+.n133-admin .adm-ted-pv .adm-task-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.n133-admin .adm-ted-pv .adm-task-main b {
+  font: 800 calc(18px * var(--text-scale, 1)) / 1.25 var(--dlg-font);
+}
+.n133-admin .adm-ted-pv .adm-task-main small {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(14px * var(--text-scale, 1)) / 1.4 var(--dlg-font);
+}
+/* A panel under 900 px: one column; the editor's preview first, then the colours under it. */
+@container n133 (max-width: 867px) {
+  .n133-admin .adm-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted > .adm-ted-side {
+    order: -1;
+  }
+}
+/* A panel as narrow as a phone (under 600 px). */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-set--wrap > .rs-seg {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+  /* The ten tiles in one row that scrolls under the thumb, edge to edge in the panel (the page never scrolls sideways). */
+  .n133-admin .adm-themes {
+    display: flex;
+    margin: 0 -16px;
+    padding: 2px 16px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .n133-admin .adm-themes::-webkit-scrollbar {
+    display: none;
+  }
+  .n133-admin .bk.adm-theme {
+    flex: none;
+    width: 104px;
+  }
+  /* The main key: the swatch, the name and its "?" on the first line, the colour's text and Reset under them. */
+  .n133-admin .adm-colour.adm-mainkey {
+    grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) auto;
+  }
+  .n133-admin .adm-mainkey > .nt-field {
+    grid-row: 2;
+    grid-column: 1 / 5;
+  }
+  .n133-admin .adm-mainkey > .adm-mainkey-reset {
+    grid-row: 2;
+    grid-column: 5;
+  }
+  .n133-admin .adm-ted-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-pv-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .n133-admin .adm-ted-pv {
+    padding: 12px 12px 18px;
+  }
+}
+/* A phone: the sign-ins' sort goes under the "Sign-ins" line. */
+@container n133 (max-width: 567px) {
+  .n133-admin .adm-signins .adm-set > .adm-set-end {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}

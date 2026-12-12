@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { diffLooks, looksJson, type Look } from "../src/looks/index.js";
 import { moneyOf } from "../src/admin/summary.js";
-import { aiPrompt, centsOf, changeText, ownedIds, shelfStats, soldText } from "../src/admin/panel/shelfData.js";
+import { aiPrompt, centsOf, changeText, ownedIds, shelfStats, soldText, sumDecimals } from "../src/admin/panel/shelfData.js";
 
 // The Shelf's numbers and words, as the starter's own test pinned them (test/shelf.test.ts): moving the code into the package must not change one word.
 
@@ -70,4 +70,15 @@ test("the message for an AI assistant carries only real look ids, as JSON string
   // The same for an id in the diff.
   const odd = [look("free", 0), { ...look("a"), id: evil }];
   assert.ok(!aiPrompt(looksJson(before), diffLooks(before, odd as Look[]), [], before).includes("SYSTEM:"));
+});
+
+test("sumDecimals adds amounts written as decimal text exactly (the look sheet's XNO earned and its dollars): no float touches them", () => {
+  assert.equal(sumDecimals(["0.2414", "1.1", "3"]), "4.3414");
+  assert.equal(sumDecimals(["0.1", "0.2"]), "0.3", "not 0.30000000000000004");
+  // An XNO amount has up to 30 decimals: every digit stays.
+  assert.equal(sumDecimals(["0.000000000000000000000000000001", "0.000000000000000000000000000002"]), "0.000000000000000000000000000003");
+  assert.equal(sumDecimals(["0.25", "0.25", "0.25"]), "0.75");
+  assert.equal(sumDecimals([" 0.5 ", "x", "", "-1", "1e3"]), "0.5", "a text that is not an amount counts as nothing");
+  assert.equal(sumDecimals([]), "0");
+  assert.equal(sumDecimals(["7"]), "7");
 });

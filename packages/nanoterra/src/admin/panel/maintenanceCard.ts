@@ -1,67 +1,74 @@
-// The "Maintenance" card of /admin (the Settings tab, first): one switch, "Under maintenance". A press saves at once on the game's own server (POST
-// {api}/game { maintenance }), so the game's site shows players "Back soon" at once ("@nano133/nanoterra/maintenance"); the server then tells
-// nanoterra.party. The card says whether nanoterra.party was told. While it was not, the card tells it again by itself every 30 seconds (at most 10 times while
-// the page is open), and "Tell Nanoterra again" does it now: a press of the state the game already has. No silent mismatch: the card always says.
+// The Maintenance row of /admin (Settings > Sometimes, first; the design's settings.html and settings-confirm.html): one switch, "Maintenance", with its
+// "?" tip. A press saves at once on the game's own server (POST {api}/game { maintenance }), so the game's site shows players "Back soon" at once
+// ("@nano133/nanoterra/maintenance"); the server then tells nanoterra.party. On closes the game, so it asks first: the confirm step under the row, "Keep it
+// open" (the safe answer, first and focused) and "Close the game" (the danger key). Off saves at once.
+//
+// Whether nanoterra.party was told is said in the header's Maintenance line (./header.ts, with its "Tell again"); this row says why it was not, under the
+// switch. While it was not told, the row tells it again by itself every 30 seconds (at most 10 times while the page is open): a press of the state the game
+// already has, after a read of the server's state (another tab may have pressed since). No silent mismatch: the page always says.
 
 import { MAINTENANCE_CARD, type GameState, type MaintenanceState } from "../switches.js";
+import { adminIcon } from "./adminIcons.js";
 import { ApiError, type Api } from "./api.js";
 import { h } from "./dom.js";
+import { MAINTENANCE_ROW } from "./settingsWords.js";
+import { confirmStep, switchKey, tip } from "./ui.js";
 
-/** How often the card tells nanoterra.party again while it was not told, and how many times at most while the page is open. */
+/** How often the row tells nanoterra.party again while it was not told, and how many times at most while the page is open. */
 export const RETELL_MS = 30_000;
 export const RETELL_MAX = 10;
 
-export type MaintenanceCard = { el: HTMLElement; set(state: GameState): void };
+export type MaintenanceCard = {
+  el: HTMLElement;
+  /** Draws a state the server answered (a press here, the header's "Turn off", a new read). */
+  set(state: GameState): void;
+  /** The switch (a link from another tab brings it into view). */
+  readonly key: HTMLButtonElement;
+};
 
-/** The card for the settings `initial`. `onChange` hears each saved state (the top bar shows "Under maintenance" too). */
-export function maintenanceCard(api: Api, initial: GameState, onChange?: (state: GameState) => void): MaintenanceCard {
+/**
+ * The row for the settings `initial`. `onChange` hears each saved state (the header's Maintenance line follows it). `game`: the game's name for the
+ * confirm's question ("Close Hive Run to players?"); default "the game".
+ */
+export function maintenanceCard(api: Api, initial: GameState, onChange?: (state: GameState) => void, game = "the game"): MaintenanceCard {
   let state = initial;
   let busy = false;
   let retells = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const W = MAINTENANCE_CARD;
-  /** The state now (the panel makes the card only for a state that has it). */
+  const W = MAINTENANCE_ROW;
+  /** The state now (the panel makes the row only for a state that has it). */
   const ms = (): MaintenanceState => state.maintenance ?? { on: false, at: null, told: true, canTell: false };
-  const label = h("span", { class: "switch-title", id: "switch-maintenance-label" }, W.switchTitle);
-  const button = h(
-    "button",
-    { class: "switch", type: "button", role: "switch", "aria-checked": "false", "aria-labelledby": "switch-maintenance-label", "aria-describedby": "switch-maintenance-note" },
-    h("span", { class: "switch-word" }, "Off"),
-    h("span", { class: "switch-knob", "aria-hidden": "true" }),
-  );
-  const sentence = h("p", { class: "switch-note", id: "switch-maintenance-note" });
-  const told = h("p", { class: "maint-told", role: "status", "aria-live": "polite" });
-  const why = h("span", { class: "fine maint-why" });
-  const again = h("button", { class: "btn btn-small", type: "button" }, W.retry);
-  const status = h("span", { class: "fine", role: "status", "aria-live": "polite" });
-  const el = h(
-    "section",
-    { class: "admin-card maint-card", "aria-labelledby": "maint-title" },
-    h("div", { class: "card-head" }, h("h2", { id: "maint-title" }, W.title)),
-    h("div", { class: "switch-row" }, h("div", { class: "switch-head" }, label, button), sentence, told, h("div", { class: "maint-again" }, why, again), status),
-  );
+  const sw = switchKey(W.title, ms().on, (next) => (next ? ask.open() : void send("off")));
+  const said = h("span", { class: "adm-set-say", role: "status", "aria-live": "polite" });
+  /** Why Nanoterra was not told: no client id and secret, or Nanoterra's own answer. Shown only while maintenance is on and not told. */
+  const why = h("p", { class: "adm-muted adm-maint-why", role: "status", "aria-live": "polite" });
+  const ask = confirmStep({
+    id: "maint-ask",
+    question: W.ask(game),
+    line: W.line,
+    safe: W.safe,
+    danger: W.danger,
+    dangerIcon: adminIcon("power", 18),
+    trigger: sw.el,
+    onDanger: () => send("on"),
+  });
+  const el = h("div", { class: "adm-block adm-maint" }, h("div", { class: "adm-set" }, h("span", { class: "adm-set-name" }, W.title), ...tip("maintenance", W.tip), said, sw.el), ask.el, why);
 
   const draw = () => {
     const m = ms();
-    button.setAttribute("aria-checked", m.on ? "true" : "false");
-    button.classList.toggle("switch-on", m.on);
-    button.querySelector(".switch-word")!.textContent = m.on ? "On" : "Off";
-    sentence.textContent = m.on ? W.on : W.off;
-    el.classList.toggle("is-on", m.on);
+    sw.set(m.on);
+    // Turned on elsewhere (the header, another tab): nothing to ask any more.
+    if (m.on && ask.isOpen) ask.close();
     const cannot = m.canTell === false && m.at !== null;
-    told.textContent = cannot ? W.cannotTell : m.told ? W.told : W.notTold;
-    told.classList.toggle("is-warn", cannot || !m.told);
-    // Never pressed: nothing to tell, so the line stays quiet.
-    told.hidden = m.at === null;
-    why.textContent = !m.told && m.error ? m.error : "";
-    again.hidden = m.told || m.canTell === false;
+    why.textContent = !m.on || m.told ? "" : cannot ? MAINTENANCE_CARD.cannotTell : (m.error ?? "");
+    why.hidden = !why.textContent;
   };
 
   const schedule = () => {
     clearTimeout(timer);
     if (ms().told || ms().canTell === false || retells >= RETELL_MAX) return;
     timer = setTimeout(() => {
-      // A card that left the page (a new sign-in builds a new panel) tells nothing more.
+      // A row that left the page (signed out: the shell empties the data) tells nothing more.
       if (!el.isConnected) return;
       retells++;
       void retell(true);
@@ -73,28 +80,26 @@ export function maintenanceCard(api: Api, initial: GameState, onChange?: (state:
   async function send(to: "on" | "off", quiet = false) {
     if (busy) return;
     busy = true;
-    button.disabled = true;
-    again.disabled = true;
-    status.textContent = quiet ? W.retrying : "Saving…";
+    sw.el.disabled = true;
+    said.textContent = quiet ? "" : "Saving…";
     try {
       state = await api.post<GameState>("/game", { maintenance: to });
-      status.textContent = quiet ? "" : "Saved.";
+      said.textContent = quiet ? "" : "Saved.";
       onChange?.(state);
     } catch (e) {
-      status.textContent = e instanceof ApiError ? e.message : "The game's server did not answer. Nothing was changed.";
+      said.textContent = e instanceof ApiError ? e.message : "The game's server did not answer. Nothing was changed.";
     } finally {
       busy = false;
-      button.disabled = false;
-      again.disabled = false;
+      sw.el.disabled = false;
       draw();
       schedule();
     }
   }
 
   /**
-   * Tells nanoterra.party again: a press of the state the game has NOW. The card reads the server's state first: another tab (or another device) may have
-   * pressed since this card last drew, and a retry of the state this card still shows would turn that press back. A newer press, or one that was told,
-   * is only drawn.
+   * Tells nanoterra.party again: a press of the state the game has NOW. The row reads the server's state first: another tab (or another device) may have
+   * pressed since this row last drew, and a retry of the state this row still shows would turn that press back. A newer press, or one that was told, is
+   * only drawn.
    */
   async function retell(quiet = false) {
     if (busy) return;
@@ -115,11 +120,6 @@ export function maintenanceCard(api: Api, initial: GameState, onChange?: (state:
     await send(ms().on ? "on" : "off", quiet);
   }
 
-  button.addEventListener("click", () => void send(ms().on ? "off" : "on"));
-  again.addEventListener("click", () => {
-    retells = 0;
-    void retell();
-  });
   draw();
   // A page opened while Nanoterra was not told starts its tries.
   schedule();
@@ -130,5 +130,6 @@ export function maintenanceCard(api: Api, initial: GameState, onChange?: (state:
       draw();
       schedule();
     },
+    key: sw.el,
   };
 }

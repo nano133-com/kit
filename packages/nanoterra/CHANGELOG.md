@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.21.0 (2026-12-12)
+
+- **New: the admin panel in Nanoterra's look** (`/admin/panel`, `/admin/style.css`; Wes, 2026-12-11: the design "Setup, then run"). A header (the
+  game's sign, "Live" or "Test mode", "Back to the game", "Sign out"; while maintenance is on, a line with "Turn off"), then five tabs, ids unchanged.
+  **Home**: numbered setup steps with "How to fix" for a game that cannot earn yet; else its money as the title, one To do, the Latest sales and the
+  Best sellers. **Looks**: the tiles, a sheet, the Rounds (for a game that passes `plays`), one Draft bar (still no request). **Sales**: Send back, the sales, "Payment with no sale".
+  **Players**: a search, filters, Copy. **Settings**: "Sometimes" (Maintenance, which asks first; Sign-ins; Theme) and "Set once" (Game switches, Paid
+  rounds, the game's cards, Game details). The gate: one "Sign in" panel, "Use my passkey" first. Every key is a Nanoterra block key.
+- **What a game must change:**
+  1. Update to this version (the caret of `^0.20.0` does not take it) and deploy.
+  2. **If it draws its own admin heading** (`<header class="admin-head">`): take it away and pass the new `header: { name, back }` to `mountAdmin`
+     (the sign, and "Back to the game" to `back`). Without it the panel draws neither, so a page of 0.20 still works.
+  3. **If a test pins the admin's route list** (Don't Tip the Raft, the Unreal starter): add `"POST /api/admin/sendback"`.
+  4. **The fonts:** Vite follows the sheet's `url()` and copies them. Plain esbuild needs `loader: { ".woff2": "file" }`. A page that links the sheet
+     by hand serves `src/admin/fonts/` at `../fonts/` from it.
+  5. **If it set the admin's `--n133-*` colour tokens** (Coin Bees, Nano Puzzles, Sunk Cost): they no longer reach it. Pass
+     `theme: { default, themes }`.
+  6. **If its CSS styled the admin's sign-in by `.n133-signin .n133s-*`:** the gate has no `.n133-signin` now. `/admin-signin/style.css` no longer
+     styles it either.
+  7. **The page's box** (the starter's `src/client/admin.css`): take away the `.admin` width box and its padding (Sunk Cost's is 900 px), the
+     `.admin-head` rules and the page's background rules; keep only what lets the page scroll (and the body's `margin: 0`). The panel's root is the
+     page now: it paints the theme's ground, is at least the window's height and centres a frame of 1,120 px at most. With the old box the frame is
+     1,056 px (5 look tiles a row, not 7) and the old ground shows around the panel. The root pads for a phone's notch and home bar
+     (`env(safe-area-inset-*)`), so the old box's safe-area padding goes too. `<html>` has `data-n133-theme="dark"` by default (Nanoterra's
+     ground), so the page's own dark rules apply.
+  8. **The Content-Security-Policy:** nothing. No inline style (`style.setProperty` only), no `data:` URL, the fonts from `'self'`.
+- **New: ten themes and the owner's own** (Settings > Theme; per browser, in `localStorage`): `nanoterra` (the default), `kiln`, `low-tide`,
+  `grape-soda`, `coal`, `sunroom`, `frost`, `sorbet`, `newsprint`, `cyanotype`. "Make my own" checks its twelve colours at each change ("Fix" moves a
+  failing one) and keeps a theme only when nothing fails; "Copy as JSON" gives the format `"n133-admin-theme/1"`. The mount option `theme`: an id, or
+  `{ default, themes, mainKey }` with the game's own themes, each checked at mount (one that fails is left out, with a console line).
+- **New: the main key's colour** (Settings > Theme): a colour wheel, a field for `#ffd34d`, `ffd34d` or `rgb(255, 211, 77)`, and Reset. Its words turn
+  dark or light (4.5:1). Never refused: under 3:1 on the ground or the board, or near the paper, Settings warns (`checkMainKey()`).
+- **New: sorting**: a "Sort" select and a direction key on Best sellers, Sales, Send back, Players, Looks and Sign-ins.
+- **New: "I sent it".** Send back shows the exact amount and the full address in copy boxes; "I sent it" moves a payment to "Sent back", with "Undo":
+  `POST {base}/sendback` `{ id, sent }` (30 a minute, `ADMIN_LIMITS.sendBack`) answers its state and the summary. **The chain's mark:** when "Check
+  the address" sees the owner's own send of that exact amount to the payer after the payment (and no other order of that payer has that amount), the
+  payment is marked `"chain"` and the answer has `marked`. An owner's mark or Undo always wins. `findUnmatched` gives `sends` (`UnmatchedSend`).
+- **New in the store:** `sentMarks()` and `markSentBack()`, both or neither (`SentMark`: `id`, `sent`, `at`, `by`). D1 keeps a mark as the `meta` row
+  `sentback:<order id>` (value `owner`, `chain` or `undone`; its time in `at`), Firestore as `meta/sentback:<order id>`, memory in `marks`; both
+  conformance suites test it. **In the summary:** `late` (every late payment, no cap) and `sendBack` items carry `sent`, `sentAt`, `sentBy`;
+  `totals.sentBack`; `canSendBack`; `setup` (`testMode`, `turnstile`, `nodeKey`, `nanoterraId`); `notes` (`warnings` as `{ code?, text }`). The panel
+  reads the codes, not the English: a line with no code shows in "Notes from your game"; the starter's late and rounds-back lines are dropped.
+- **New:** amounts with 4 decimals ("0.0580 XNO"; a copy box shows "0.5000 XNO" and copies the exact "0.5"). `@nano133/nanoterra/keys.css`:
+  Nanoterra's block key for a game's own page. Bungee and Inter in `src/admin/fonts/`, with their licences (`OFL-Bungee.txt`, `OFL-Inter.txt`).
+  Exports for a game's own card (`key`, `panel`, `copyBox`, `sortControl`, `xno`, …) and the summary's parts (`notesOf`, `setupOf`, `rawOfXno`, …).
+- **Changed: the legal words say "round"**: "A round that a player already paid for stays usable.", "No round is converted or moved" and "The Sales
+  tab lists the payments to send back." The data names stay (`credits`, `notUsedInTime`).
+- **Changed:** `totals.sendBack` counts only what is not marked sent. Retired: `overviewView`, `OverviewView`, `THEME_CHOICES`, `resolveTheme`,
+  `themeKey`, `themeLabel`, `Theme`, `TabBar.setCount`. New shapes: `playersView()`, `ordersView(api, onSummary)`, `unmatchedCard(api, onMarked?)`,
+  `bestSellers(s, looks)` (`{ id, name, sold, xno, usd, round }`), `createTheme(root, option?, options?)` (its options lose `matchMedia`),
+  `readThemeChoice(storage?, gameIds?)` (null for no pick), and `MountedAdmin.theme`'s `choice()` and `resolved()` (calls now, not values).
+  `ThemeChoice` is one of the ten, `own` or a game theme's id (`set("dark")` changes nothing). `onChange(fn)` calls `fn()` with no arguments: read
+  `choice()` and `resolved()` in it. A stored `device`, `light` or `dark` counts as no pick.
+- **Changed: the gate's words** ("Sign in", "This wallet is not the owner", "Use your wallet", `ADMIN_SIGNIN_INTRO`); the Passkey tile is gone; "Owner
+  passkeys" is "Passkeys". The admin sheet retires the 0.20 tokens (`--n133-*`, `--n133-dark-*`, `--tabs-room`) and classes (`btn`, `admin-card`,
+  `topbar`, `kpi*`, …).
+- Sizes (gzip, the size test): `/shop/worker` 14,497 B (ceiling 14.6 kB, was 14.5 kB). New ceilings: `/admin/style.css` 11.7 kB (11,493 B),
+  `/keys.css` 1.95 kB (1,845 B). `/admin-signin/panel` 9,870 B (ceiling 10.0 kB, unchanged).
+- **Unchanged:** the money, the shop, the plays, the sign-in's checks, the player panels and their tokens, the tab ids, `#n133-gate`, the other mount
+  options. The stores add only the `sentback:` rows of `meta`: no table, no migration, `SETTING_KEYS` still 13; no order, owned look or credit
+  changes.
+
 ## 0.20.1 (2026-12-10)
 
 - **Fixed: the closed sign-in sheet (`/player-signin/panel`) covered the game** in a game with no `[hidden]` rule of its own: the dark

@@ -7,14 +7,19 @@
 //                         { maintenance } (only with the `maintenance` option) is saved first (the game's own site follows it at once), then told
 //                         to nanoterra.party (`maintenance.tell`); a press of the state it already has tells nanoterra.party again
 //   POST {base}/check     the payment check, when the game gives one
-//   POST {base}/unmatched the receives on the game's address that no order recorded, when the game gives the read (a POST: it asks the nodes)
+//   POST {base}/unmatched the receives on the game's address that no order recorded, when the game gives the read (a POST: it asks the nodes). When the
+//                         read's answer carries the owner's own sends (`sends`), a payment to send back that one of them answers is marked sent ("chain")
+//   POST {base}/signout-all "sign out everywhere", when the store can do it
+//   POST {base}/sendback  "I sent it" and its Undo: { id, sent: true | false } for one payment to send back (a late payment's or a paid play's order id),
+//                         when the store keeps the marks (`sentMarks` and `markSentBack`; the kit's three stores do, in the meta table they have)
 //
 // EVERY request under the base goes through `adminAccess` first, before the route is even looked up: a visitor who is not the owner gets 401 or 403
 // for any path, a real one or not, and learns nothing about the routes. The handler sets no CORS header. A POST must come from the game's own page.
 
 import { adminAccess, type AdminAccess, type AdminSession } from "./guard.js";
 import { fail, foreignOrigin, json, memoryLimiter, readLimited, sameOrigin } from "./http.js";
-import { ADMIN_LOGINS_SHOWN, type AdminLogin, type AdminOrder, type AdminPlayer, type AdminStatus, type AdminStore, type AdminSummary, type StoreSummary } from "./store.js";
+import { ADMIN_LOGINS_SHOWN, SEND_BACK_ID, type AdminLogin, type AdminOrder, type AdminPlayer, type AdminStatus, type AdminStore, type AdminSummary, type LateBack, type SentMark, type SentState, type StoreSummary } from "./store.js";
+import { NOT_SENT, chainSends, chainSent, notesOf, sendBackTotals, sentStateOf, setupOf } from "./summary.js";
 import { checkPlays } from "../looks/play.js";
 import type { LegalState } from "./legal.js";
 import { mergeLegal } from "./legalRules.js";
@@ -46,6 +51,8 @@ export type AdminHandlerOptions = {
   /**
    * The unmatched payments (POST unmatched): `findUnmatched` of "@nano133/nanoterra/shop", or the Worker shop's `unmatched`. `since` is the time of the
    * oldest order the summary lists (null: no order yet). Its answer is sent as `unmatched`. With none given, the route does not exist.
+   * An answer `{ read: true, sends }` that also lists the address's own sends (`ChainSend`: to, amountRaw, at, paired) gives the automatic mark of the
+   * payments sent back (`chainSent`); the sends are read here and never sent to the panel. An answer with no `sends` marks nothing.
    */
   unmatched?: (now: number, since: number | null) => Promise<unknown>;
   /**
@@ -88,9 +95,35 @@ export const ADMIN_LIMITS = {
   unmatched: { limit: 6, windowMs: 60_000 },
   /** "Sign out everywhere". */
   signOutAll: { limit: 5, windowMs: 60_000 },
+  /**
+   * A press of "I sent it" or its Undo. Each one reads the summary, as the unmatched read does, so it has a limit of its own; it is a press's (30), not the
+   * read's (6), so the owner can mark a whole list of payments in one go.
+   */
+  sendBack: { limit: 30, windowMs: 60_000 },
   /** The biggest body a press can have (the Legal card's refund words are the longest: 280 characters). */
   gameBodyMax: 2048,
+  /** The biggest body of a send-back press ({ id, sent }: an id has at most 100 characters). */
+  sendBackBodyMax: 512,
 } as const;
+
+/** A send-back press: the id of one payment to send back and its new state, or the reason it is refused, in words. */
+function parseSendBack(body: unknown): { ok: true; id: string; sent: boolean } | { ok: false; error: string } {
+  const shape = 'Send { "id": the id of a payment to send back, "sent": true or false }.';
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: shape };
+  const { id, sent, ...rest } = body as Record<string, unknown>;
+  const extra = Object.keys(rest)[0];
+  if (extra !== undefined) return { ok: false, error: `"${extra.slice(0, 40)}" is not part of a send-back press. ${shape}` };
+  if (typeof id !== "string" || !SEND_BACK_ID.test(id)) return { ok: false, error: `"id" must be the id of a payment to send back. ${shape}` };
+  if (typeof sent !== "boolean") return { ok: false, error: `"sent" must be true or false. ${shape}` };
+  return { ok: true, id, sent };
+}
+
+/** The unmatched read's answer as the panel gets it: the owner's own sends (`sends`, read for the chain's mark only) are left out. */
+function withoutSends(answer: unknown): unknown {
+  if (!answer || typeof answer !== "object" || Array.isArray(answer) || !("sends" in answer)) return answer;
+  const { sends: _, ...rest } = answer as Record<string, unknown>;
+  return rest;
+}
 
 /**
  * Whether a request path could be read as under the admin base by anything: in any case, with backslashes for slashes, doubled slashes, and percent codes (decoded again and
@@ -129,7 +162,10 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     ...(options.check ? [{ method: "POST" as const, path: `${base}/check` }] : []),
     ...(options.unmatched ? [{ method: "POST" as const, path: `${base}/unmatched` }] : []),
     ...(options.store.signOutEverywhere ? [{ method: "POST" as const, path: `${base}/signout-all` }] : []),
+    ...(options.store.sentMarks && options.store.markSentBack ? [{ method: "POST" as const, path: `${base}/sendback` }] : []),
   ];
+  /** Whether the store keeps the marks of the payments sent back (both calls, or neither is used). */
+  const marking = Boolean(options.store.sentMarks && options.store.markSentBack);
 
   const tell = options.maintenance?.tell ?? null;
   const settings = async (): Promise<GameState> => {
@@ -157,9 +193,22 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
   const plays = options.plays === undefined || options.plays === null ? [] : checkPlays(options.plays);
   const playOf = (id: string) => plays.find((p) => p.id === id);
 
+  /** The store's numbers. A credit of a play that left plays.json cannot be used: the summary lists it to send back. (No plays given: the store does not judge.) */
+  const storeSummary = (at: number) => options.store.summary(at, options.plays === undefined || options.plays === null ? {} : { isPlay: (id) => Boolean(playOf(id)) });
+
+  /** The marks by order id; none when the store keeps none. */
+  const marksOf = async (): Promise<Map<string, SentMark>> => new Map(marking ? (await options.store.sentMarks!()).map((m) => [m.id, m]) : []);
+
+  /** The late payments to send back: the store's full list, or (a store that gives none) the late orders of its list. */
+  const lateOf = (s: StoreSummary): LateBack[] =>
+    s.late ??
+    s.orders
+      .filter((o) => o.status === "paid_late")
+      .map((o): LateBack => ({ orderId: o.id, why: "paid_late", lookId: o.lookId, ...(o.kind === "play" ? { kind: "play" as const } : {}), player: o.player, payer: o.payer, xno: o.xno, usd: o.usd, paidAt: o.paidAt, hash: o.hash }))
+      .sort((a, b) => (a.paidAt ?? 0) - (b.paidAt ?? 0) || (a.orderId < b.orderId ? -1 : 1));
+
   async function summary(at: number): Promise<AdminSummary> {
-    // A credit of a play that left plays.json cannot be used: the summary lists it to send back. (No plays given: the store does not judge.)
-    const s = await options.store.summary(at, options.plays === undefined || options.plays === null ? {} : { isPlay: (id) => Boolean(playOf(id)) });
+    const s = await storeSummary(at);
     const status = options.status ? await options.status(at, s) : { address: options.owner, testMode: false, warnings: [] as string[] };
     const name = (id: string) => options.lookName?.(id) ?? id;
     const playName = (id: string) => playOf(id)?.name ?? id;
@@ -173,9 +222,14 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     const stats = s.plays ?? [];
     const zero = (playId: string) => ({ playId, sold: 0, used: 0, ready: 0, late: 0, notUsedInTime: 0 });
     const playRows = [...plays.map((p) => stats.find((x) => x.playId === p.id) ?? zero(p.id)), ...stats.filter((x) => !playOf(x.playId))].map((x) => ({ ...x, name: playName(x.playId) }));
-    const sendBack = (s.sendBack ?? []).map((x) => ({ ...x, name: playName(x.playId) }));
-    const totals = { paid: s.totals.paid, paidLate: s.totals.paidLate, sendBack: s.totals.sendBack ?? s.totals.paidLate };
-    const out: AdminSummary = { ...status, counts: s.counts, totals, rate: s.rate, orders, players, plays: playRows, sendBack, canCheck: Boolean(options.check) };
+    // What went back: each payment to send back carries its state, and "To send back" counts only the ones that did not.
+    const marks = await marksOf();
+    const sendBack = (s.sendBack ?? []).map((x) => ({ ...x, name: playName(x.playId), ...sentStateOf(marks, x.orderId) }));
+    const late = lateOf(s).map((x) => ({ ...x, name: x.kind === "play" ? playName(x.lookId) : name(x.lookId), ...sentStateOf(marks, x.orderId) }));
+    const money = sendBackTotals(s.totals.sendBack ?? s.totals.paidLate, [...late, ...sendBack].filter((x) => x.sent));
+    const totals = { paid: s.totals.paid, paidLate: s.totals.paidLate, sendBack: money.sendBack, sentBack: money.sentBack };
+    const notes = notesOf(status.warnings);
+    const out: AdminSummary = { ...status, setup: setupOf(status, notes), notes, counts: s.counts, totals, rate: s.rate, orders, players, plays: playRows, sendBack, late, canCheck: Boolean(options.check) };
     if (options.store.recentLogins) {
       // Only the three things of a sign-in go out, whatever the store gave (a store that returns an address or a browser text by mistake does not show it).
       const rows = await options.store.recentLogins(ADMIN_LOGINS_SHOWN);
@@ -183,7 +237,21 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     }
     if (options.store.signOutEverywhere) out.canSignOutEverywhere = true;
     if (options.unmatched) out.canListUnmatched = true;
+    if (marking) out.canSendBack = true;
     return out;
+  }
+
+  /**
+   * The automatic mark: the payments to send back that the unmatched read's own sends answer (`chainSent` says when that is safe), each marked sent by
+   * "chain" at the time of its send. A read with no `sends`, or a store that keeps no marks, marks nothing. Returns the ids it marked.
+   */
+  async function markFromChain(s: StoreSummary, answer: unknown): Promise<string[]> {
+    if (!marking) return [];
+    const sends = chainSends(answer);
+    if (!sends.length) return [];
+    const found = chainSent([...lateOf(s), ...(s.sendBack ?? [])], s.orders, await marksOf(), sends);
+    for (const f of found) await options.store.markSentBack!({ id: f.id, sent: true, at: f.at, by: "chain" });
+    return found.map((f) => f.id);
   }
 
   /** Tells the game about a fault. A fault in the game's own `onError` is not the visitor's business: it is swallowed. */
@@ -262,9 +330,33 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
       }
       if (route.path === `${base}/unmatched`) {
         if (!(await limit(lkey("admin-unmatched"), ADMIN_LIMITS.unmatched.limit, ADMIN_LIMITS.unmatched.windowMs, at))) return fail(429, "Too many checks. Wait a minute.");
-        const s = await options.store.summary(at, options.plays === undefined || options.plays === null ? {} : { isPlay: (id) => Boolean(playOf(id)) });
+        const s = await storeSummary(at);
         const since = s.orders.reduce((m, o) => (Number.isFinite(o.createdAt) ? Math.min(m, o.createdAt) : m), Infinity);
-        return json({ unmatched: await options.unmatched!(at, Number.isFinite(since) ? since : null) });
+        const answer = await options.unmatched!(at, Number.isFinite(since) ? since : null);
+        // `marked`: the payments that the chain showed as sent back just now (only when there are some: the panel then reads the summary again).
+        const marked = await markFromChain(s, answer);
+        return json({ unmatched: withoutSends(answer), ...(marked.length ? { marked } : {}) });
+      }
+      if (route.path === `${base}/sendback`) {
+        if (!(await limit(lkey("admin-sendback"), ADMIN_LIMITS.sendBack.limit, ADMIN_LIMITS.sendBack.windowMs, at))) return fail(429, "Too many presses. Wait a minute.");
+        const text = await readLimited(req, ADMIN_LIMITS.sendBackBodyMax);
+        if (text === null) return fail(413, "That is too much to send.");
+        let body: unknown;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          return fail(400, "Send JSON.");
+        }
+        const press = parseSendBack(body);
+        if (!press.ok) return fail(400, press.error);
+        // Only a payment that is to send back now: a late payment, or a paid play listed to send back. Any other id is refused, and nothing is kept.
+        const s = await storeSummary(at);
+        if (![...lateOf(s), ...(s.sendBack ?? [])].some((x) => x.orderId === press.id)) return fail(404, "No payment to send back has this id. Reload the page.");
+        // A press of the state it already has writes nothing: the first mark and its time stay (the chain's too). An Undo is kept as the owner's word.
+        if (sentStateOf(await marksOf(), press.id).sent !== press.sent) await options.store.markSentBack!({ id: press.id, sent: press.sent, at, by: "owner" });
+        const out = await summary(now());
+        const item: SentState = [...out.late, ...out.sendBack].find((x) => x.orderId === press.id) ?? NOT_SENT;
+        return json({ id: press.id, sent: item.sent, sentAt: item.sentAt, sentBy: item.sentBy, summary: out });
       }
       // POST check
       if (!(await limit(lkey("admin-check"), ADMIN_LIMITS.check.limit, ADMIN_LIMITS.check.windowMs, at))) return fail(429, "Too many checks. Wait a minute.");

@@ -1,0 +1,9 @@
+/* ==========================================================================================================================
+   05-block-key: Nanoterra's block key, the block switch and the block tag, byte for byte (src/keys/block-key.css, a copy of
+   Nanoterra's app/components/block-key.css; scripts/sync-block-key.mjs brings it again, test/keys-css.test.ts pins its hash).
+   scripts/admin-css.mjs puts the file in place of the line below. These are the only rules of the sheet that are not under
+   .n133-admin: they are the site's own text, and they style only an element that carries the class bk or bk-tag.
+   The admin never sets border, border-radius, background or box-shadow on a .bk: a key's face is --bk-face, its band
+   --bk-band, the main key's colour --c (or the theme's --dlg-accent), and a surface sets only a key's layout.
+   ========================================================================================================================== */
+/* @include ../../../keys/block-key.css */

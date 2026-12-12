@@ -1,0 +1,232 @@
+/* ==========================================================================================================================
+   10-nanoterra: the pieces of Nanoterra's site that the admin uses (the paper panel, the board, the sign, the page title, the
+   segmented choice, the panel's inside, the words, the cel field and its label), ported from the design work's
+   nanoterra.css (Nanoterra origin/main 551172f2; each piece names the file and the lines it comes from).
+   What changed from the site's text, and why:
+   - The site puts its tokens on :root and its classes on the whole page. The admin lives inside a game's page, so the
+     tokens sit on the panel's root (.n133-admin) and every rule is under it.
+   - Only the tokens that are not colours stay here (the strokes, the band, the corners, the text scale, the fonts). Every
+     colour is declared by the theme in use (20-themes), so the ten themes and the owner's theme can change it.
+   - The colours the site writes raw in these rules (the sign's dark base, its letters and its inner shade, the inner shade
+     of a field, the white page title) read theme variables. In the Nanoterra theme they are the same colours.
+   - select.nt-field drew its arrow with a data: image, which two games refuse (img-src 'self'). The arrow is an inline SVG
+     beside the select now (.adm-select, 30-base).
+   - The status tag faces and the danger key (the kit's own additions to the site) take the theme's colours (20-themes).
+   ========================================================================================================================== */
+
+/* The tokens that are not colours: cel-dialog.css :root (lines 8-46) and tokens.css :root (lines 1-94). The text scale is the
+   site's: every size is calc(Npx * var(--text-scale, 1)), and 1.1 is one browser zoom step. */
+.n133-admin {
+  --text-scale: 1.1;
+  --dlg-stroke: 3px;
+  --dlg-stroke-s: 2.5px;
+  --dlg-band: 7px;
+  --dlg-radius: 16px;
+  --dlg-font: Inter, system-ui, sans-serif;
+  --frame-wide: 1120px;
+  --frame-gutter: 16px;
+  --radius-s: 10px;
+  --radius-m: 12px;
+  --radius-l: 14px;
+  --radius-xl: 16px;
+  --measure: 62ch;
+}
+
+/* The dark 2D page ground (the kit's .nt-page): the panel's root is the page. The site paints --ground on the page
+   (listing.css .igs-page), sets the text size on <body> and Inter on its frame; the panel has neither, so its root does it.
+   The drops set darker than the ground and the ring on the ground (the sun) are the theme's (20-themes). */
+.n133-admin {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--dlg-font);
+  font-size: calc(16px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+/* On paper the ring is the paper's blue again (the sun does not read on cream): cards-cel.css 15-19 does the same. A board
+   panel keeps the theme's ring (its own rule below). */
+.n133-admin .cd-panel:not(.cd-panel--board) {
+  --dlg-ring: var(--dlg-focus);
+}
+/* A key that is a link keeps the key's ink, whatever the game's page does to its links (launch.css 635-640 `.learn a.bk`). */
+.n133-admin a.bk {
+  color: var(--dlg-paper-ink);
+  text-decoration: none;
+}
+
+/* cel-dialog.css lines 48-59: a panel (a card, a prompt, a HUD box): paper, the ink outline, the shade band at its foot, the
+   hard drop. */
+.n133-admin .cd-panel {
+  box-sizing: border-box;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: var(--dlg-radius);
+  background: var(--dlg-paper);
+  color: var(--dlg-paper-ink);
+  box-shadow:
+    inset 0 calc(-1 * var(--dlg-band)) 0 var(--dlg-paper-shade),
+    var(--dlg-drop);
+}
+/* The board: a long panel whose controls are drawn for a dark ground; its ring is the main key's colour. Not on Nanoterra's
+   origin/main (commit a7c3e46a removed it as unused); design.md still names it, and this is its text at a7c3e46a^. */
+.n133-admin .cd-panel--board {
+  --dlg-ring: var(--dlg-accent);
+  background: var(--dlg-board);
+  color: var(--dlg-board-ink);
+  box-shadow:
+    inset 0 calc(-1 * var(--dlg-band)) 0 var(--dlg-board-shade),
+    var(--dlg-drop);
+}
+
+/* cel-dialog.css lines 60-96: a title on a sign board, wood stained with the place's colour (--c) into the theme's dark base,
+   the theme's letters, the ink outline and the small drop. --hang: the sign hangs over the panel's top edge (a panel that
+   does not scroll; give that panel no top padding). */
+.n133-admin .cd-sign {
+  --cd-sign: color-mix(in srgb, var(--c, var(--dlg-wood)) 40%, var(--adm-sign-base));
+  justify-self: center;
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 14px 8px;
+  border: var(--dlg-stroke) solid var(--dlg-edge);
+  border-radius: 10px;
+  background: var(--cd-sign);
+  box-shadow:
+    inset 0 -4px 0 var(--adm-sign-shade),
+    var(--dlg-drop-s);
+  color: var(--adm-sign-ink);
+  font: 400 calc(16px * var(--text-scale, 1)) / 1.15 var(--dlg-display);
+  letter-spacing: 0.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.n133-admin .cd-sign--hang {
+  margin-top: calc(-1 * (var(--dlg-stroke) + 18px));
+}
+
+/* home.css lines 17-35: the page title (the display face on the ground) and its line. The title's colour is the theme's
+   (white in Nanoterra, as the site). */
+.n133-admin .hm-hero {
+  margin: 0 0 22px;
+}
+.n133-admin .hm-title {
+  max-width: 16em;
+  margin: 0;
+  color: var(--adm-title);
+  font: 400 clamp(calc(28px * var(--text-scale, 1)), 6.4vw, calc(52px * var(--text-scale, 1))) / 1.04 var(--dlg-display);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.n133-admin .hm-lead {
+  max-width: 34em;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: clamp(calc(15px * var(--text-scale, 1)), 2.2vw, calc(18px * var(--text-scale, 1)));
+  line-height: 1.45;
+}
+@container n133 (min-width: 568px) {
+  .n133-admin .hm-hero {
+    margin-bottom: 28px;
+  }
+}
+
+/* world/settings.css lines 196-207: a segmented choice (role radiogroup; bk bk--s keys with role radio, aria-checked and
+   .is-on). It stands at the right of a settings row. */
+.n133-admin .rs-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.n133-admin .rs-seg .bk {
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+/* A panel's inside. .cd-panel has no padding of its own: this is the username card's (cards-cel.css 234-239 `.name-pane`:
+   16 px round, the shade band added at the foot, one 14 px gap). */
+.n133-admin .nt-panel-in {
+  display: grid;
+  gap: 14px;
+  padding: 16px 16px calc(16px + var(--dlg-band));
+}
+.n133-admin .nt-panel-in > * {
+  min-width: 0;
+  margin: 0;
+}
+
+/* Words. Nanoterra writes these inline in each surface's own class; the kit names them once.
+   .nt-note: a quiet line on paper. .nt-note-dark: a quiet line on the ground. .nt-board-note: a quiet line on the board.
+   .nt-mono: an address or an exact amount (it wraps anywhere). .nt-num: numbers that change (tabular figures). */
+.n133-admin .nt-note {
+  color: var(--dlg-paper-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-note-dark {
+  color: var(--ink-2);
+  font: 500 calc(14px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-board-note {
+  color: var(--dlg-board-muted);
+  font: 600 calc(13.5px * var(--text-scale, 1)) / 1.45 var(--dlg-font);
+}
+.n133-admin .nt-mono {
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.n133-admin .nt-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A row of keys: they wrap, 8 px apart (home.css `.hm-chips` and the site's header use 8 px). */
+.n133-admin .nt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The cel field: a paper-white box with the ink outline (cards-cel.css 136-147 and 288-299), with Inter at 16 px so iOS does
+   not zoom. Its corners are 14 px: a field is not a key, and only the key is a block. .nt-field--mono: an address. */
+.n133-admin .nt-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: var(--dlg-stroke-s) solid var(--dlg-edge);
+  border-radius: 14px;
+  background: var(--dlg-key);
+  box-shadow: inset 0 3px 0 var(--adm-field-in);
+  color: var(--dlg-paper-ink);
+  font: 600 calc(16px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}
+.n133-admin .nt-field--mono {
+  font: 600 calc(13px * var(--text-scale, 1)) / 1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.n133-admin .nt-field::placeholder {
+  color: var(--dlg-paper-muted);
+  opacity: 1;
+}
+.n133-admin .nt-field:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 2px;
+}
+.n133-admin .nt-field:disabled {
+  opacity: 0.55;
+}
+/* A select: the cel field with the browser's arrow taken away (WebKit ignores a select's min-height otherwise). Its arrow is
+   the inline SVG of .adm-select (30-base): no data: image. */
+.n133-admin select.nt-field {
+  padding-right: 40px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+/* A field's label: the launch page's (launch.css 907-911), in the paper's quiet ink. */
+.n133-admin .nt-label {
+  display: grid;
+  gap: 6px;
+  color: var(--dlg-paper-muted);
+  font: 700 calc(14px * var(--text-scale, 1)) / 1.3 var(--dlg-font);
+}

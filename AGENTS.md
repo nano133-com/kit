@@ -114,10 +114,10 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   `SHOP_CSP` into the game's policy; never replace it. "Delete my data" calls `store.forget(player, now)`.
 - **Plays: charge for a round** (`/shop`, `plays.json`; since 0.15.0; SPEC step 15): a play is a round, a level, a life or a continue that a player
   buys and uses ONCE. Pay to play only: a round never pays out money or a prize of value, nothing bought is random or changes the odds, and no
-  credit converts or moves. Ask the owner what a player pays for; stop if the answer is money, a prize of value, tickets or anything random. Check
-  `plays.json` with `checkPlays`. D1: apply `/shop/d1-plays.sql` BEFORE the Worker that sells plays. Wire the Legal card: `legal: () =>
-  loadLegal(adminStore)` and `createD1Store(db, { plays: true })`; give the admin `plays` (and `unmatched: shop.unmatched`). Never change the Legal
-  card's defaults or press the owner's confirmation. The round's start posts a NEW `ref` to `/api/plays/use` and starts only after `used`; a paid
+  bought round is converted or moved. Ask the owner what a player pays for; stop if the answer is money, a prize of value, tickets or anything random. Check
+  `plays.json` with `checkPlays`. D1: apply `/shop/d1-plays.sql` BEFORE the Worker that sells plays. Wire the admin's Paid rounds rules (the Legal card
+  before 0.21.0): `legal: () => loadLegal(adminStore)` and `createD1Store(db, { plays: true })`; give the admin `plays` (and `unmatched: shop.unmatched`).
+  Never change their defaults or press the owner's confirmation. The round's start posts a NEW `ref` to `/api/plays/use` and starts only after `used`; a paid
   round never pauses, and one that used a paid life or continue posts no score and earns nothing. Refunds are by hand: never add a key to send
   them. The listing file carries `"paidRounds": paidRoundsOn(plays)`. Say "ask a lawyer before you turn test mode off"; give no legal advice.
 
@@ -135,6 +135,11 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   the owner asks: only a wallet admin session links one, and a passkey opens /admin only while its link to the current owner exists. Never set `linkedTo` on a
   session yourself, and never loosen `adminAccess` beyond its one passkey rule.
 
+- **The admin page** (`/admin/panel`, `/admin/style.css`; its look since 0.21.0): give `mountAdmin` `header: { name, back }` and let the panel draw the
+  header (the game's name, "Back to the game", "Sign out"); the page draws no heading of its own. Load only `/admin/style.css` (it styles the sign-in too)
+  and serve its font files from the game's own origin (`font-src 'self'`). Nanoterra's theme is the default; a game's own default or colours go in
+  `theme`, never in `--n133-*` tokens, which no longer reach the admin.
+
 - **Nanoterra connect** (`/connect`, `/connect/worker`, `/connect/node`, `/connect/d1`, `/connect/firestore`, `/connect/conformance`; since 0.17.0):
   Sign in from Nanoterra for a game with a server. Install it; never write or copy a state, a state cookie, a token call, a compare or a confirm
   screen. The game gives the client id and the secret (a secret: never print, log or commit it; a placeholder secret is refused, and a test uses
@@ -143,7 +148,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   a form or the order of the screens. `after` is a fixed path on the game's site. Run `connectConformance` on the game's mounted routes with test
   values only; never sign in to a live site to test it.
 
-- **Maintenance** (`/maintenance`; since 0.19.0): the owner's Maintenance card in /admin. Give the admin handler `maintenance: { tell:
+- **Maintenance** (`/maintenance`; since 0.19.0): the owner's Maintenance switch in /admin (Settings). Give the admin handler `maintenance: { tell:
   nanoterraTeller({ clientId, secret }) }` with the SAME client id and secret as the connect (never a second key; never print, log or send the secret).
   The game's router calls `maintenanceGate(request, await loadMaintenance(store), { page })` FIRST, with the game's own "Back soon" look; it stops
   only a player's page load, never the API, the files or the listing file, so a round under way finishes and keeps its result. A Worker with static

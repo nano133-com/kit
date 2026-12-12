@@ -1,0 +1,280 @@
+/* The block key, the block tag and the block switch: docs/agents/design.md, "The block key". The one key of this site
+   (Wes, 2026-12-11: "Do all of them"; the cel pill, `cd-key`, is gone). The cel base loads it (dialog/cel-dialog.css imports this
+   file, and has the tokens).
+   A block of Nano's block lattice: square corners, the top right one cut, the cel ink as its outline, and a strip of cells at its
+   foot made from the key's own name (blockStrip.ts `strip`, as the element's style). No pill, no drop.
+
+   ONE element, any element (a button, a link, a label, a span), with whatever it holds (words, an icon, a key hint): the outline is
+   its ::before and the face with the strip its ::after, each cut by a clip-path (a border cannot follow a cut corner). So the
+   element itself is never cut and its focus ring shows whole. The outline and the foot are the element's own transparent BORDERS:
+   a surface that sets the key's padding, width or height keeps the words in the middle of the face, above the strip. A surface
+   must not set the key's `border`, `border-radius`, `background` or `box-shadow`: the face is `--bk-face`, its band `--bk-band`,
+   and a page sets `--c` for the main key's colour.
+
+     bk            the key (52 px)                 bk--main     the main key (the accent, or the page's --c)
+     bk--s         a key of a bar or a card (44 px) bk--icon     an icon alone: square, the strip from its name
+     bk--big       a page's one big key            bk--tile     an icon over a word
+     aria-pressed, aria-selected or aria-checked "true", aria-current="page", .is-on: the picked one (the main key's face) */
+
+.bk {
+  --bk-cut: 12px;
+  --bk-edge: var(--dlg-stroke);
+  --bk-foot: 8px;
+  --bk-ink: var(--dlg-edge);
+  --bk-face: var(--dlg-paper);
+  --bk-band: var(--dlg-paper-shade);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 20px;
+  border: solid transparent;
+  border-width: var(--bk-edge) var(--bk-edge) calc(var(--bk-edge) + var(--bk-foot) + 2px);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dlg-paper-ink);
+  font: 800 calc(16px * var(--text-scale, 1)) / 1.1 var(--dlg-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s;
+}
+/* The outline: the ink, as wide as the element with its borders. */
+.bk::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: calc(-1 * var(--bk-edge));
+  bottom: calc(-1 * (var(--bk-edge) + var(--bk-foot) + 2px));
+  background: var(--bk-ink);
+  clip-path: polygon(0 0, calc(100% - var(--bk-cut)) 0, 100% var(--bk-cut), 100% 100%, 0 100%);
+}
+/* The face, and at its foot the strip: the cells (288 px, then the same row again), a 2 px line of ink over them, the band under them.
+   The face's cut is the outline's less 0.59 of the stroke, so the outline is as wide on the cut as on the sides. */
+.bk::after {
+  --bk-in: calc(var(--bk-cut) - 0.59 * var(--bk-edge));
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  bottom: calc(-1 * (var(--bk-foot) + 2px));
+  background:
+    var(--bk-strip, none) left bottom / 288px var(--bk-foot) repeat-x,
+    linear-gradient(var(--bk-ink), var(--bk-ink)) left 0 bottom var(--bk-foot) / 100% 2px no-repeat,
+    linear-gradient(var(--bk-band), var(--bk-band)) left bottom / 100% var(--bk-foot) no-repeat,
+    var(--bk-face);
+  clip-path: polygon(0 0, calc(100% - var(--bk-in)) 0, 100% var(--bk-in), 100% 100%, 0 100%);
+  transition: background-color 0.15s;
+}
+.bk--main,
+.bk[aria-pressed="true"],
+.bk[aria-selected="true"],
+.bk[aria-checked="true"],
+.bk[aria-current="page"],
+.bk.is-on {
+  --bk-face: var(--c, var(--dlg-accent));
+  --bk-band: color-mix(in srgb, var(--c, var(--dlg-accent)) 80%, var(--dlg-edge));
+}
+.bk--s {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+.bk--big {
+  --bk-cut: 16px;
+  --bk-foot: 10px;
+  min-height: 68px;
+  padding: 0 36px;
+  font-size: calc(19px * var(--text-scale, 1));
+}
+.bk--icon {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.bk--tile {
+  --bk-cut: 14px;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 84px;
+  padding: 8px 6px;
+  text-align: center;
+  white-space: normal;
+}
+/* A key hint in a key ("E", "Esc"): a small square of paper with the ink round it. A touch screen has no such key. */
+.bk kbd {
+  flex: none;
+  padding: 2px 5px;
+  border: 2px solid var(--bk-ink);
+  background: var(--dlg-paper);
+  color: var(--dlg-edge);
+  font: 800 calc(12px * var(--text-scale, 1)) / 1 var(--dlg-font);
+}
+@media (pointer: coarse) {
+  .bk kbd {
+    display: none;
+  }
+}
+
+/* A press: the key goes down and its strip fills, the sky's blue (a block, confirmed). */
+.bk:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.bk:active:not(:disabled)::after {
+  background:
+    linear-gradient(var(--bk-ink), var(--bk-ink)) left 0 bottom var(--bk-foot) / 100% 2px no-repeat,
+    linear-gradient(var(--dlg-sky), var(--dlg-sky)) left bottom / 100% var(--bk-foot) no-repeat,
+    var(--bk-face);
+}
+.bk:disabled,
+.bk[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (hover: hover) {
+  .bk:hover:not(:disabled) {
+    --bk-face: var(--dlg-key);
+  }
+  .bk--main:hover:not(:disabled),
+  .bk[aria-pressed="true"]:hover:not(:disabled),
+  .bk[aria-selected="true"]:hover:not(:disabled),
+  .bk[aria-checked="true"]:hover:not(:disabled),
+  .bk[aria-current="page"]:hover,
+  .bk.is-on:hover:not(:disabled) {
+    --bk-face: color-mix(in srgb, #fff 22%, var(--c, var(--dlg-accent)));
+  }
+}
+/* The ring is the surface's (--dlg-ring: the sun on a dark ground), else the paper's blue. */
+.bk:focus-visible {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+
+/* A choice: a label as the key, with its radio or checkbox over the whole face, not seen. The label has `.is-on` when it is chosen;
+   the keyboard's focus is on the input, so the ring is the label's. */
+.bk > input:is([type="radio"], [type="checkbox"]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.bk:has(> input:focus-visible) {
+  outline: 3px solid var(--dlg-ring, var(--dlg-focus));
+  outline-offset: 3px;
+}
+
+/* The block switch (`role="switch"`): a block with a square knob (its `i`) and the state's word. On: the knob at the far side, the
+   main key's face, and the strip full, the sky's blue. The word says the state, never the colour alone. */
+.bk--switch {
+  --bk-cut: 9px;
+  --bk-foot: 6px;
+  flex: none;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 10px 0 5px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+.bk--switch > i {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: var(--dlg-stroke-s) solid var(--bk-ink);
+  background: var(--dlg-key);
+}
+.bk--switch[aria-checked="true"],
+.bk--switch.is-on {
+  --bk-face: var(--c, var(--dlg-accent));
+  --bk-band: var(--dlg-sky);
+  flex-direction: row-reverse;
+  padding: 0 5px 0 10px;
+}
+@media (hover: hover) {
+  .bk--switch[aria-checked="true"]:hover:not(:disabled) {
+    --bk-face: color-mix(in srgb, #fff 22%, var(--c, var(--dlg-accent)));
+  }
+}
+
+/* The block tag: a fact beside a key ("18+", a game's stage). No strip, and nothing to press. `--bk-face` is its colour. */
+.bk-tag {
+  --bk-cut: 7px;
+  --bk-edge: var(--dlg-stroke-s);
+  --bk-ink: var(--dlg-edge);
+  --bk-face: var(--dlg-paper);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border: var(--bk-edge) solid transparent;
+  color: var(--dlg-paper-ink);
+  font: 800 calc(12.5px * var(--text-scale, 1)) / 1.2 var(--dlg-font);
+  white-space: nowrap;
+}
+.bk-tag::before,
+.bk-tag::after {
+  content: "";
+  position: absolute;
+}
+.bk-tag::before {
+  z-index: -2;
+  inset: calc(-1 * var(--bk-edge));
+  background: var(--bk-ink);
+  clip-path: polygon(0 0, calc(100% - var(--bk-cut)) 0, 100% var(--bk-cut), 100% 100%, 0 100%);
+}
+.bk-tag::after {
+  --bk-in: calc(var(--bk-cut) - 0.59 * var(--bk-edge));
+  z-index: -1;
+  inset: 0;
+  background: var(--bk-face);
+  clip-path: polygon(0 0, calc(100% - var(--bk-in)) 0, 100% var(--bk-in), 100% 100%, 0 100%);
+}
+
+/* Forced colours paint no fill, so the outline would go: the element's own borders stand in for it. */
+@media (forced-colors: active) {
+  .bk,
+  .bk-tag {
+    border-color: ButtonText;
+  }
+  .bk::before,
+  .bk::after,
+  .bk-tag::before,
+  .bk-tag::after {
+    display: none;
+  }
+  .bk--main,
+  .bk[aria-pressed="true"],
+  .bk[aria-selected="true"],
+  .bk[aria-checked="true"],
+  .bk[aria-current="page"],
+  .bk.is-on {
+    border-color: Highlight;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk,
+  .bk::after {
+    transition: none;
+  }
+}
