@@ -56,7 +56,25 @@ test("the buyer pays: pending while unconfirmed, then paid with a receipt", asyn
   assert.equal(claims?.hash, h);
   assert.equal(verifyReceipt(SECRET, r.receipt, { item: "post:2" }), null, "a receipt names its item");
   assert.equal(verifyReceipt("another secret", r.receipt, { item: "post:1" }), null, "another site's secret fails");
-  assert.equal(verifyReceipt(SECRET, r.receipt!.slice(0, -2) + "xx", { item: "post:1" }), null, "a changed receipt fails");
+  // A changed receipt fails. Each change below is certain to be another text (the old line put "xx" at the end, which about 1 receipt in 1,000
+  // already has in the bits that count). The MAC's last character holds 4 bits of the MAC and 2 unused bits: a change of only the unused bits
+  // must fail too, and so must every other spelling of the same bytes ("=", a space, the "+/" alphabet), so one receipt has one text.
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const [body, sig] = r.receipt!.split(".");
+  const last = B64.indexOf(sig.at(-1)!);
+  assert.equal(last & 3, 0, "the kit writes the unused bits as 0");
+  const changed: [string, string][] = [
+    ["a bit of the MAC", `${body}.${sig.slice(0, -1)}${B64[last ^ 4]}`],
+    ...[1, 2, 3].map((k): [string, string] => [`the unused bits (${k})`, `${body}.${sig.slice(0, -1)}${B64[last | k]}`]),
+    ["the first character of the MAC", `${body}.${B64[(B64.indexOf(sig[0]) + 1) % 64]}${sig.slice(1)}`],
+    ["a character of the claims", `${B64[(B64.indexOf(body[0]) + 1) % 64]}${body.slice(1)}.${sig}`],
+    ["padding", `${r.receipt}=`],
+    ["a space in the MAC", `${body}.${sig.slice(0, 5)} ${sig.slice(5)}`],
+    ["a third part", `${r.receipt}.${sig}`],
+  ];
+  const plain = sig.replace(/-/g, "+").replace(/_/g, "/");
+  if (plain !== sig) changed.push(["the +/ alphabet", `${body}.${plain}`]);
+  for (const [what, token] of changed) assert.equal(verifyReceipt(SECRET, token, { item: "post:1" }), null, `a changed receipt fails: ${what}`);
   assert.equal(verifyReceipt(SECRET, r.receipt, { item: "post:1", now: Date.now() + 31 * 86_400_000 }), null, "it expires");
   const again = await claimCheckout(o, c.id, null);
   assert.ok(again.state === "paid" && again.again, "claiming again is safe");

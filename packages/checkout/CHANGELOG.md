@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2
+
+- Fix: `verifyReceipt` took several texts for one receipt. It compared the MAC after
+  a lenient base64 decode, so a receipt with other unused bits in its last
+  character, with `=` or a space added, or with the MAC in the `+/` alphabet was
+  still valid. Nobody could make a receipt without the secret, and the claims
+  could not be changed. But a site that keeps a list of receipt texts (used or
+  revoked ones) could be passed with another spelling. It now compares the MAC
+  as text: one receipt has one text. A receipt that `signReceipt` made is
+  unchanged and still valid.
+- The test "a changed receipt fails" failed about once in 1,000 runs for this
+  reason. Its changes are now certain ones.
+
 ## 0.3.1
 
 - Fix: when a recorded sweep's frontier had moved, `sweepCheckout` looked for an

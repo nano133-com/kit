@@ -21,8 +21,10 @@ export function verifyReceipt(secret: string | Buffer, token: unknown, want: { i
   if (typeof token !== "string" || token.length > 2048) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig || token.split(".").length !== 2) return null;
-  const expected = mac(secret, body);
-  const given = Buffer.from(sig, "base64url");
+  // Compare the MAC as text, not as decoded bytes. Node's base64 decoder is lenient: it drops the 2 unused bits of the last character and
+  // skips "=", spaces and the "+/" alphabet, so several texts decoded to the same MAC and all of them were valid. One receipt has one text.
+  const expected = Buffer.from(b64(mac(secret, body)));
+  const given = Buffer.from(sig);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
     const c = JSON.parse(Buffer.from(body, "base64url").toString()) as ReceiptClaims;

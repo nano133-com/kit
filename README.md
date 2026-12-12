@@ -8,7 +8,7 @@ AI setup prompt and spec, and manual steps.
 
 | Tool | Where | On npm | Stage |
 |---|---|---|---|
-| Nano Checkout | [`@nano133/checkout`](packages/checkout) | [0.2.1](https://www.npmjs.com/package/@nano133/checkout) | Beta |
+| Nano Checkout | [`@nano133/checkout`](packages/checkout) | [0.3.2](https://www.npmjs.com/package/@nano133/checkout) | Beta |
 | Late Payment Return | [`@nano133/late-returns`](packages/late-returns) | [0.3.0](https://www.npmjs.com/package/@nano133/late-returns) | Beta |
 | Sign in with Nano | [`@nano133/signin`](packages/signin) | [0.5.0](https://www.npmjs.com/package/@nano133/signin) | Alpha |
 | Nano for Three.js | [`@nano133/three`](packages/three) | [0.1.0](https://www.npmjs.com/package/@nano133/three) | Alpha |
