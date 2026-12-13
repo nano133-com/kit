@@ -317,6 +317,8 @@ do not change what the wallet signs.
    `cyanotype`), or the game's own colours, `theme: { default: "<id>", themes: [{ id, name, base, colours }], mainKey: "#ffb51f" }` (each part optional; an
    `id` is lowercase letters, digits and `-`; "Copy as JSON" in "Make my own" gives the rest). The panel checks each game theme at mount: one that fails is
    left out, and the console names it. The `--n133-*` tokens no longer reach the admin: never set them for /admin.
+9. **The listing file (since 0.21.3)** names the admin page's path: `"admin": "/admin"` (the path your page is on, on the game's own site). Nanoterra's
+   Launch my game then shows the owner an Admin key that opens it. Leave the word out of a game with no admin page.
 
 **Check:** on the game's public https address, Berry Wallet shows "URI: https://<host>/admin" and Nautilus "ADMIN of <host>"; the owner's wallet opens /admin; another
 wallet gets "That wallet is not this game's address"; the player's login (the owner's own address too) does not open /admin; a NanChat start says "NanChat cannot open the

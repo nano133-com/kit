@@ -607,6 +607,16 @@ const settings = await loadGameSettings(store, defaults);
 const listing = { nanoGame: 1, /* name, line, play, art, creator, ... */ signin: settings.signin, freePlay: freePlayOn(settings) };
 ```
 
+**The admin page's path** (since 0.21.3). Your listing file names where your admin page is: `"admin": "/admin"`, a path on your game's own
+site (it starts with `/`; letters, digits, `.`, `_`, `~`, `-` and `/`; 100 characters at most). Nanoterra's Launch my game then shows you an
+Admin key beside your game, and the key opens that page. A file without the word says that the game has no admin page: no Admin key. The word is
+for you alone: no listing shows it, and a change of it does not wait for Nanoterra's review. The page is still yours to guard (the admin's
+sign-in, below): the word opens nothing by itself.
+
+```ts
+const listing = { nanoGame: 1, /* name, line, play, art, creator, ... */ signin: settings.signin, freePlay: freePlayOn(settings), admin: "/admin" };
+```
+
 **The conformance suite** proves your whole chain, not only the guard: the cookie you read, the session lookup, the owner you pass.
 
 ```ts

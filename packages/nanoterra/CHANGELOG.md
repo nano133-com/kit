@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.3 (2026-12-13)
+
+- **New word in the listing file: `"admin"`** (the README, "The admin page's path"; `ai/SPEC.md`, step 14). A game says where its admin page is,
+  `"admin": "/admin"`, and Nanoterra's Launch my game shows its owner an Admin key that opens it. A file without the word says that the game has no
+  admin page. No code of the kit changed: the listing file is the game's own. **What a game changes:** one word in its listing file, then a deploy.
+  Nanoterra reads the word at its next check of the game (Send, or the review's Re-check); a change of it does not wait for a review.
+
 ## 0.21.2 (2026-12-12)
 
 - **Fixed: one token has one text** (`/ticket`: `verifyTicket`, `readTicket`; `/connect`: the pending sign-in's cookie). The checks decoded a
