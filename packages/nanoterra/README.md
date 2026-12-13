@@ -1656,6 +1656,16 @@ These are the game starter's own routes and answers, so its page works unchanged
 - **Firestore:** `createFirestorePlayerSignin(db, { requests, sessions, once })` (default `signin_requests`, `sessions`, `signin_once`). Each document
   carries `deleteAt`: set a TTL policy on it for each collection. Firestore's own single-field indexes are enough.
 - **Your own database:** a `PlayerSigninStore` that passes `playerSigninStoreConformance` from `@nano133/nanoterra/player-signin/conformance`.
+  Give each case its own test and an EMPTY store; `dump` gives every row that the store keeps (requests, sessions, once-only keys) as one text:
+
+  ```ts
+  import { playerSigninStoreConformance } from "@nano133/nanoterra/player-signin/conformance";
+  for (const c of playerSigninStoreConformance(async () => ({ store: newEmptyStore(), dump: () => allRowsAsText() }))) it(c.name, c.run);
+  ```
+
+  The suite runs on the kit's own stores too. A game on D1 can run it on `createD1PlayerSignin(db)`, on a test database made from the game's own
+  migrations, to prove that its migrations hold the kit's tables: empty `signin_requests`, `sessions` and `signin_once` before each case, and let
+  `dump` read those three tables. The suite exports no time limit: the test runner's own is enough (the shop's `SHOP_CASE_TIMEOUT_MS` fits too).
 
 ### The sheet
 
@@ -1688,6 +1698,15 @@ const player = await signin.open();              // the shop's "sign in first": 
   player link is 356 px at 4 px a module, the admin's 372 px, which a phone's camera reads from a laptop's screen. Set `--n133-qr-size` to change it,
   or a rule of your own (the kit's has the weight of one class). A `qr` hook that throws (a text
   longer than its code holds) gets the sheet's own words, "Open this page on your phone to use <wallet>." (`openOnPhone`), never its message.
+- **No passkey:** `passkey: false` leaves the passkey out, and the sheet shows the wallet apps only. `scheme` is not needed then (it is checked
+  only while the passkey is offered). Say it in both places: with `passkey: false` in `createPlayerSignin` too, the server has no passkey route (`handle` gives null for `POST {base}/passkey`).
+  ```ts
+  const signin = mountPlayerSignin(document.body, { name: "My Game", passkey: false, qr: (text) => qrSvg(text, "QR code") });
+  ```
+- **What `mountPlayerSignin` gives:** `open()` (above; a second call while the sheet is open gets the same promise), `close()`, `isOpen` (read it in
+  the game's own key handler: the sheet has no `onOpen` or `onClose` hook) and `destroy()` (removes the sheet and stops every wait).
+- **The game's own keys.** The sheet is a `div`, not a `<dialog>`: a key pressed in it still reaches a listener on `window`. A game that listens
+  there must not act while `signin.isOpen` (or the shop's sheet) is true. The first focus is on the first way to sign in, so Space or Enter chooses it.
 - `signInView(options)` is the same content for a game with a sheet of its own (`{ node, stop, reset }`).
 - The focus stays in the sheet (since 0.17.1): when the passkey check answers and the ways are drawn again, the same choice gets the focus back; a
   focus on another control is never taken. A game's own focus keeper (Coin Bees' `holdFocus`) can go.
@@ -1696,7 +1715,9 @@ const player = await signin.open();              // the shop's "sign in first": 
   a card in the middle on a wide or sideways screen; Escape, the close key and the scrim close it; no browser dialog. Light and dark like the options panel (`data-n133-theme` on `<html>`, else the device), every colour a
   `--n133-*` variable with a `--n133-dark-*` twin; `--n133-signin-z` (default 1200) for its z-index. Since 0.17.1 the text on the passkey's row and the main
   keys is `--n133-on-gem-dark`, and the links and "Signed in as" are `--n133-gem-text` (see "The colour tokens of the panels").
-- The page loads the purse's signing code (`@nano133/signin/purse`, 40 kB gzip) only when a passkey signs in.
+- The page loads the purse's signing code (`@nano133/signin/purse`, 40 kB gzip) only when a passkey signs in. **A bundler still writes that file
+  with `passkey: false`** (a `purse-*.js` of about 105 kB: the import is in the sheet's code), and the page never asks for it. On each build Vite
+  (Rollup) can print "Use of direct `eval`" for `nanocurrency-web`, the purse's Nano library. That is a warning, not a failed build.
 - The browser remembers, in `localStorage["n133.player-signin.v1:<rpId>"]`, the ids of its passkeys, which were made here and never opened, and the last
   way: no secret and no address.
 
@@ -1743,12 +1764,17 @@ import looks from "../../looks.json";
 
 // In the Worker's fetch, after the game's own sign-in has read the PLAYER session:
 const shop = createShop(env, { catalogue: looks, player: async () => session?.address ?? null });
-const answer = await shop.handle(request);  // POST /api/orders, GET /api/orders/{id}, POST /api/orders/{id}/check; null for any other path
+const answer = await shop.handle(request);  // the orders' routes under /api/orders and the plays' routes under /api/plays; null for any other path
 if (answer) return answer;
 
 // The cron (wrangler.jsonc "triggers": { "crons": ["*/10 * * * *"] }): finds a payment of a player who closed the page.
 async scheduled(_event, env, ctx) { ctx.waitUntil(createShop(env, opts).scan()); }
 ```
+
+`shop.handle` answers `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/check`, and the three plays' routes (`GET /api/plays`,
+`POST /api/plays/use`, `POST /api/plays/adult`). **It answers the plays' routes in a game with no plays too:** 401 "Sign in first." for a visitor, and
+`{ plays: [] }` for a signed-in player's `GET /api/plays`. So a game's own route must not live under `/api/orders` or `/api/plays` (`base` and
+`playsBase` move them), and a test that expects a 404 there fails.
 
 `createShop` reads the starter's settings: `RECEIVE_ADDRESS` (the creator's address), `TEST_MODE`, `NODE_API_KEY` (a secret, optional),
 `NANO_NODES` (optional), `TURNSTILE_SITE_KEY` and the secret `TURNSTILE_SECRET` (both, or no person check). `"none"`, `"skip"`, `"off"` and
@@ -1878,6 +1904,8 @@ A test like this one may run with a payee and test mode off, because nothing in 
 ```ts
 import { shopStoreConformance, SHOP_CASE_TIMEOUT_MS } from "@nano133/nanoterra/shop/conformance";
 for (const c of shopStoreConformance(async () => ({ store: newEmptyStore(), dump: () => allRowsAsText() }))) it(c.name, c.run, SHOP_CASE_TIMEOUT_MS);
+// A game that sells no plays: shopStoreConformance(make, { plays: false }). The suite runs on the kit's own createD1Shop(db) too, on a test
+// database made from the game's migrations (empty the store's tables before each case; dump reads them all).
 ```
 
 **"Delete my data":** `store.forget(player, now)`. While an order of the player may still be paid (its amount is held) it deletes nothing and
@@ -2769,6 +2797,33 @@ Every sheet and panel of the package reads the same `--n133-*` tokens (each list
 theme. **The admin panel is the one exception since 0.21.0:** it reads none of them (its themes and its main key replace them: see "Themes"), and the
 admin's sign-in, drawn in its gate, reads none either. The dark gem colour has two jobs, and since 0.17.1 each job has a token of its own, so a light sheet can pass 4.5:1 both ways. A game that sets
 neither of the new tokens sees no change: each defaults to the value it had.
+
+**The base tokens.** The shop's sheets and the player's sign-in sheet read these. The first comment of each stylesheet has that sheet's own list
+(`src/shop/panel/style.css`, `src/player-signin/panel/style.css`); the pay sheet's skin tokens (`--n133-display`, `--n133-edge`, `--n133-key-radius`
+and the others) are in "The pay sheet".
+
+| Token | What it paints | Default (light; dark) |
+|---|---|---|
+| `--n133-ink` | the text | `#16202e`; `#e7edf5` |
+| `--n133-ink-soft` | the quieter text | `#4a5568`; `#a9b5c5` |
+| `--n133-paper` | a sheet's background | `#ffffff`; `#171f2b` |
+| `--n133-ground` | a well inside a sheet (a tile, the address) | `#eef2f7`; `#0f151e` |
+| `--n133-line` | the thin lines and the keys' edges | `#dbe4ee` (the sign-in: `#d3dce7`); `#34415a` |
+| `--n133-gem` | the main colour as a fill | `#20c9a6`; `#20c9a6` |
+| `--n133-on-gem` | the text on a `--n133-gem` fill | the shop `#062b23`, the sign-in `#ffffff`; `#062b23` |
+| `--n133-sun` | the shop's Buy key | `#ffd23f`; `#ffd23f` |
+| `--n133-on-sun` | the text on the Buy key | `#3a2a00`; `#3a2a00` |
+| `--n133-warn` | the shop's test stamp | `#d6223b`; `#ff5d73` |
+| `--n133-radius` | a sheet's corners | `18px` |
+| `--n133-font` | the font | the system's |
+
+Each colour has a twin for the dark theme with `dark-` in its name (`--n133-dark-ink`, `--n133-dark-paper`, …). **Where to set them:** on `:root`,
+or on any element that holds the sheets. A sheet reads a token from its own parents, and `mountShop` and `mountPlayerSignin` put a sheet where their
+first argument says (often `document.body`): a token set on an inner element of the game (`#app`) does not reach a sheet that is mounted on the body.
+A game with one colour scheme holds every sheet to it with `data-n133-theme="light"` (or `"dark"`) on the page's `<html>`; else the device's
+setting chooses.
+
+**The gem's two jobs.**
 
 | Token | What it paints | Default |
 |---|---|---|
