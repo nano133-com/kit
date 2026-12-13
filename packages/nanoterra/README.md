@@ -16,6 +16,7 @@ themselves. This package gives your game these things:
 - **Emotes** (`/emotes`, since 0.8.0): Nano Island's eleven emotes on the player's character (the Wave, Cheer, Clap, Dance and seven more, made in Blender), and the emote wheel of eight that the player picks, which also plays a game's own animations.
 - **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
 - **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's rules for paid rounds in /admin.
+- **The clock** (`/clock`, since 0.22.0): one small Cloudflare Worker that holds one cron trigger and starts the timed job of every game of the account (the shop's payment scan and the clean-ups). For an account with more than 5 games: the Workers Free plan gives one account 5 cron triggers. Server code: two lines for the clock, and 10 lines in each game.
 
 It replaces `@nano133/character` 0.1.0, `@nano133/ticket` 0.1.0 and `@nano133/looks` 0.1.0
 (see "Moving from the three old packages"). The signature checks, checkout and late returns stay in their own packages
@@ -105,8 +106,9 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/connect/conformance` | the protocol's rules as test cases, run on a game's own mounted routes (since 0.17.0) | no | n/a |
 | `@nano133/nanoterra/connect/style.css` | the screens' stylesheet on the `--n133-*` tokens (since 0.17.0) | no | 8.4 kB of CSS (not minified) |
 | `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nano133.com, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
+| `@nano133/nanoterra/clock` | the clock Worker, for a Cloudflare account with more than 5 games: `createClock` (one cron trigger starts every game's timed job through service bindings, and "Run now" for the owner), `runClock`, `clockGames` (server code; since 0.22.0; see "The clock") | no | 1.0 kB (988 B; 1.7 kB minified); it imports nothing |
 
-Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
+Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock 2026-12-13, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
 All four paths together: 23.6 kB. A test of the package proves that the record, the ticket, the looks and the small part import no package at all.
 
 ## The character
@@ -1781,6 +1783,9 @@ if (answer) return answer;
 async scheduled(_event, env, ctx) { ctx.waitUntil(createShop(env, opts).scan()); }
 ```
 
+The Workers Free plan gives one Cloudflare account 5 cron triggers: on an account with more than 5 games, one small Worker holds one trigger and
+starts this scan in every game (see "The clock").
+
 `shop.handle` answers `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/check`, and the three plays' routes (`GET /api/plays`,
 `POST /api/plays/use`, `POST /api/plays/adult`). **It answers the plays' routes in a game with no plays too:** 401 "Sign in first." for a visitor, and
 `{ plays: [] }` for a signed-in player's `GET /api/plays`. So a game's own route must not live under `/api/orders` or `/api/plays` (`base` and
@@ -2800,6 +2805,361 @@ already has). A game with no Nanoterra secret says that Nanoterra is not told, a
 The settings are three rows of the admin store (`setting:maintenance`, `setting:maintenanceAt`, `setting:maintenanceToldAt`): the D1 and Firestore
 adapters keep them with no change of tables, and `adminStoreConformance` holds them. There is no note ("Back at 3 PM") in this first version: one
 short label, the same words everywhere.
+
+## The clock (`/clock`; since 0.22.0)
+
+**One timed job for all your games.** A game that sells for Nano needs a timed job. Every 10 minutes the shop's scan (`shop.scan()`) looks for a
+payment that arrived after the player closed the pay screen, and the game deletes rows that nobody needs any more (`signin.clean()`). On Cloudflare a
+timed job is a **cron trigger**, and the Workers Free plan gives one account **5** of them. Your sixth game gets none.
+
+The clock is one small Worker. It holds one cron trigger and starts the timed job of every game of the account. Each game keeps its own code, its
+own database and its own limits. A new game costs one line in the clock's `wrangler.jsonc`. This is the whole clock:
+
+```ts
+import { createClock } from "@nano133/nanoterra/clock";
+export default createClock();
+```
+
+The clock moves no Nano and holds no key. It has no database and no address on the internet. Six games of nano133 run from one clock on the Free
+plan since 2026-12-13.
+
+### Who needs the clock
+
+| You have | Do this |
+|---|---|
+| 1 to 5 games on one Cloudflare account | Nothing. Give each game its own trigger: `"triggers": { "crons": ["*/10 * * * *"] }` (see "On a Worker with D1"). |
+| 6 games or more, on the Free plan | Use the clock. Or pay for Workers Paid (5 USD each month at least, 1,000 triggers). |
+| Any number, and you want one log that shows every game's timed job | Use the clock. |
+
+The clock is for games on Cloudflare Workers. A game on another server (Node) uses that server's own timer.
+
+### How the clock works
+
+- Each game exports a named entry, a class `Clock` with one method, `tick()`. The method runs the game's timed job and answers with a small result.
+- The clock has one **service binding** to each game, named `GAME_<NAME>`, with `"entrypoint": "Clock"`. A service binding is a call from one
+  Worker to another inside your account. It does not go over the internet, and nobody else can make it.
+- Every 10 minutes Cloudflare starts the clock, and the clock calls every `tick()` at the same time. Cloudflare starts each game's Worker for its
+  call, so the work counts against that game (its CPU time, its subrequests, its database), not against the clock.
+- A game that fails, throws or is slow does not stop the others. The clock writes one log line for each game and one for the run.
+
+There are two parts to set up: 10 lines in each game, then the clock Worker.
+
+### In each game
+
+About 10 lines in the Worker's entry file (the starter's `src/worker/index.ts`): a function `timedJob`, and the class `Clock`. The game's own cron
+handler and the new entry call the one function, so the two can never drift apart.
+
+```ts
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { createShop } from "@nano133/nanoterra/shop/worker";
+
+/** What one run of the timed job tells its caller. Never a secret: it goes into the clock's log. */
+export type TimedJobResult = { scanError: string | null };
+
+/** The game's timed job. Safe to run again at any time: the pay screen's check runs the same scan. */
+export async function timedJob(env: Env, now: number): Promise<TimedJobResult> {
+  const scan = await createShop(env, shopOptions).scan(now); // the shop: finds a payment of a player who closed the page
+  if (scan.error) console.warn("payment scan", scan.error);
+  await playerSignin(env).clean(now);                        // the game's clean-ups: the two sign-ins' old rows,
+  await adminSignin(env).clean(now);                         // and everything else that its cron did
+  return { scanError: scan.error ?? null };
+}
+
+/** The entry for the clock. Only a Worker of the same Cloudflare account with a service binding to it can call this. */
+export class Clock extends WorkerEntrypoint<Env> {
+  tick(): Promise<TimedJobResult> {
+    return timedJob(this.env, Date.now());
+  }
+}
+
+export default {
+  async fetch(request, env) { /* the game, as before */ },
+  // Keep this. It costs nothing, and the game still works alone on an account with a free trigger.
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(timedJob(env, Date.now()));
+  },
+} satisfies ExportedHandler<Env>;
+```
+
+`shopOptions`, `playerSignin` and `adminSignin` stand for the game's own (`createShop(env, { catalogue, player })`, `createPlayerSignin`,
+`createAdminSignin`): put in `timedJob` exactly what the game's `scheduled` handler did before. A game with no shop yet has no scan: answer
+`{ scanError: null }` after its clean-ups.
+
+**Why the package does not ship the class.** `Clock` extends `WorkerEntrypoint` from the module `cloudflare:workers`. That module exists only
+inside Cloudflare. Node cannot load it from a dependency, so a package that imported it would break every test that runs in Node: this package's,
+and many games'. So these lines stay in the game, and `@nano133/nanoterra/clock` imports nothing at all.
+
+Rules for the entry:
+
+- **One method.** Every public method of the class is callable through the binding. Keep `tick()` the only one.
+- **No argument.** `tick()` takes none. The clock can start the work; it cannot steer it.
+- **The result holds no secret.** It goes into the clock's log. The clock reads only `scanError` (a text or null) and cuts it at 300 characters; a
+  game may answer more, or nothing.
+- **Keep `scheduled`.** It calls the same function. A game that moves to an account with a free trigger needs no change.
+
+**A test in Node needs a stand-in** for `cloudflare:workers`, because the game's entry file now imports it. One small file, for example
+`test/cloudflare-workers.ts`. Cloudflare makes an entry with the call's context and the Worker's bindings; so does a test:
+
+```ts
+export class WorkerEntrypoint<Env = unknown> {
+  constructor(
+    protected ctx: unknown,
+    protected env: Env,
+  ) {}
+}
+```
+
+Point the module at that file in the test runner. In Vitest (`vitest.config.ts`):
+
+```ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: { alias: { "cloudflare:workers": new URL("./test/cloudflare-workers.ts", import.meta.url).pathname } },
+  // and the game's own test settings
+});
+```
+
+With Node's own test runner and tsx, in a package with `"type": "module"`, a small hook does the same (`test/cloudflare-hook.mjs`, then
+`node --import tsx --import ./test/cloudflare-hook.mjs --test test/*.test.ts`; checked on Node 24):
+
+```js
+import { register } from "node:module";
+
+const standIn = new URL("./cloudflare-workers.ts", import.meta.url).href;
+register(`data:text/javascript,export const resolve = (s, c, next) => next(s === "cloudflare:workers" ? ${JSON.stringify(standIn)} : s, c);`);
+```
+
+Then test that the entry and `scheduled` do the same work, and that the entry has one method (`testEnv()` stands for the bindings that the game's
+other tests already make):
+
+```ts
+import worker, { Clock } from "../src/worker/index";
+
+it("the clock's entry does the timed job and answers with its result", async () => {
+  const clock = new (Clock as unknown as new (ctx: unknown, env: Env) => Clock)({}, testEnv());
+  expect(await clock.tick()).toEqual({ scanError: null });           // no order waits: no node is asked
+  expect(Object.getOwnPropertyNames(Clock.prototype).sort()).toEqual(["constructor", "tick"]);
+});
+
+it("the game's own cron trigger runs the same job in the background", async () => {
+  const waited: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (p: Promise<unknown>) => void waited.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+  await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, testEnv(), ctx);
+  expect(await waited[0]).toEqual({ scanError: null });
+});
+```
+
+Deploy the game. The entry does nothing until a clock calls it, and nothing on the internet can call it: it has no address.
+
+### The clock Worker
+
+A folder of its own with three files (its own repository, or a folder beside the games).
+
+**`src/index.ts`**, the whole Worker:
+
+```ts
+import { createClock } from "@nano133/nanoterra/clock";
+export default createClock();
+```
+
+**`wrangler.jsonc`**, with one line in `services` for each game:
+
+```jsonc
+// The clock's Cloudflare setup. Docs: https://developers.cloudflare.com/workers/wrangler/configuration/
+{
+  "name": "my-clock",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+
+  // No address on the internet: no workers.dev name, no preview address, no route. The cron trigger needs none.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // One log line for each game and each run (Workers Logs).
+  "observability": { "enabled": true },
+
+  // One line for each game. The binding's name is GAME_<NAME>; the service is the game's Worker name (the "name" of
+  // the game's own wrangler.jsonc); the entry is the class that the game exports.
+  "services": [
+    { "binding": "GAME_MY_FIRST_GAME", "service": "my-first-game", "entrypoint": "Clock" },
+    { "binding": "GAME_MY_OTHER_GAME", "service": "my-other-game", "entrypoint": "Clock" }
+  ],
+
+  // The account's one cron trigger for timed work: every 10 minutes.
+  "triggers": { "crons": ["*/10 * * * *"] }
+}
+```
+
+**`package.json`**, with two scripts:
+
+```json
+{
+  "name": "my-clock",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "npm run check && wrangler deploy"
+  }
+}
+```
+
+Then install and deploy:
+
+```sh
+npm install @nano133/nanoterra
+npm install --save-dev wrangler
+npx wrangler login       # the first time
+npm run deploy
+```
+
+`check` builds the Worker and reads the setup without a deploy. Wrangler prints the bindings, one line for each game
+(`env.GAME_MY_FIRST_GAME (my-first-game#Clock)`). A deploy fails when a named Worker does not exist or has no `Clock` entry, so deploy a game with
+its entry before you name it here. Keep `dist/`, `.wrangler/` and `node_modules/` out of git.
+
+- **The names.** The clock finds its games by the binding's name: every binding that starts with `GAME_` is a game, and nothing else is. The rest
+  of the name is the game's name in the log, in small letters with `-` for `_`: `GAME_MY_FIRST_GAME` is `my-first-game`.
+- **To add a game later:** deploy the game with its `Clock` entry, add its line to `services`, `npm run deploy`.
+- **To take a game out:** delete its line and deploy the clock. Give the game its own trigger again first if it still sells.
+
+`createClock(options)` takes four options. A clock needs none of them.
+
+| Option | Default | What |
+|---|---|---|
+| `prefix` | `"GAME_"` (`CLOCK_PREFIX`) | what the name of a game's binding starts with |
+| `timeoutMs` | `25_000` (`CLOCK_TIMEOUT_MS`) | how long one game may take to answer before the run counts it as failed |
+| `log` | `console.log` | gets each log line as JSON text |
+| `runKey` | `"RUN_KEY"` (`CLOCK_RUN_KEY`) | the name of the secret that turns "Run now" on (see "Run now, by hand") |
+
+What the path exports:
+
+| Export | What |
+|---|---|
+| `createClock(options?)` | the clock Worker, `{ scheduled, fetch }` (`ClockWorker`): the default export of the clock's entry file. `scheduled` starts one run in the background (`ctx.waitUntil`) and returns at once; `fetch` is "Run now" and a plain 404 for everything else |
+| `runClock(env, options?)` | one run, for a Worker of your own that does more than the clock: every game at the same time, the log lines, and the results (`Promise<ClockResult[]>`). A game's failure never makes it throw |
+| `clockGames(env, prefix?)` | the games of the bindings, by name: `[name, binding][]` |
+| `CLOCK_TIMEOUT_MS`, `CLOCK_PREFIX`, `CLOCK_RUN_KEY` | the three defaults: `25_000`, `"GAME_"`, `"RUN_KEY"` |
+| `ClockTick` | the type of what a game's `tick()` answers, as far as the clock reads it: `{ scanError?: string \| null }` |
+| `ClockResult` | the type of one game's result: `{ game, ok, ms, scanError?, error? }` |
+| `ClockOptions`, `ClockGame`, `ClockContext` | the types of the options, of a game's binding (`{ tick() }`) and of the part of the Worker's context that the clock uses (`{ waitUntil }`) |
+
+The path needs no type package. `env` is typed open (`unknown`), so the clock fits Cloudflare's `ExportedHandler` with any `Env` type of yours, or
+with none.
+
+### Moving a game that has its own trigger
+
+The order matters when the game sells. In this order it is never without a timed job:
+
+1. Deploy the game with its `Clock` entry. Its own trigger stays.
+2. Add its line to the clock and deploy the clock. Run the clock by hand (see "Run now, by hand") and read the result.
+3. The game now runs from both: its own trigger and the clock. That is safe. The scan claims a payment one time, and the pay screen already runs
+   the same scan beside the timed job.
+4. After a day of clean log lines, set `"triggers": { "crons": [] }` in the game's `wrangler.jsonc` and deploy the game.
+
+**Read the game's Privacy page before a game gets a timed job for the first time.** A page that says "we keep this with no end date" becomes false
+on the day the timed job starts to delete those rows. One of our own games had such a page: its three times changed on the day the clock got the game
+(a sign-in request: 2 hours after its time ends; a sign-in record: 30 days at most; a limit counter: 1 day).
+
+**If the account has no free trigger for the clock** (five games hold all five): move one game first that sells nothing yet. Take its trigger away
+(step 4 for that game), then give the clock its trigger.
+
+**The 5-minute offset.** During the days when games run from both, put the clock 5 minutes apart from them: `"crons": ["5-59/10 * * * *"]` in
+the clock (minutes 5, 15, 25 …) while the games run at minutes 0, 10, 20 …. A late payment is then found in 5 minutes, not 10. When the games'
+own triggers are off, set the clock back to `"*/10 * * * *"`.
+
+### Run now, by hand
+
+The clock has no address. For a trial, give it one for a few minutes:
+
+1. Set `"workers_dev": true` in the clock's `wrangler.jsonc` and deploy.
+2. Set a secret of 16 characters or more: `npx wrangler secret put RUN_KEY`. Make it with a random tool (`openssl rand -hex 32`); never type a word.
+3. `curl -X POST https://my-clock.<your-subdomain>.workers.dev/run -H "Authorization: Bearer <the key>"`
+4. Close it again: delete the secret (`npx wrangler secret delete RUN_KEY`), set `"workers_dev": false`, deploy.
+
+The answer is the run's results:
+
+```json
+{"results":[{"game":"my-first-game","ok":true,"ms":213},{"game":"my-other-game","ok":true,"ms":287}]}
+```
+
+"Run now" is off unless the secret is set and has 16 characters or more. The request must be `POST /run` with `Authorization: Bearer <the key>`;
+the key is compared in constant time. Without the secret, with a wrong key, with another method or another path, the answer is a plain `404`
+("Not found"): a stranger cannot tell that a clock is there. The answer is never kept by a cache (`Cache-Control: no-store`) and never holds the key.
+
+### The clock's log
+
+Cloudflare dashboard, the clock's Worker, Logs. Each run writes one line for each game and one for the run:
+
+```json
+{"game":"my-first-game","ok":true,"ms":213}
+{"game":"my-other-game","ok":true,"ms":9011,"scanError":"no node answered"}
+{"game":"my-third-game","ok":false,"ms":25000,"error":"no answer in 25000 ms"}
+{"run":"done","games":3,"failed":["my-third-game"],"ms":25004}
+```
+
+| Line | Meaning | What to do |
+|---|---|---|
+| `"ok":true` | The game's timed job ran. | Nothing. |
+| `"ok":true` with `scanError` | The game ran, and its scan could not ask a Nano node. Nothing was credited; the next scan tries again. | Look at the game's nodes if it repeats. |
+| `"ok":false` with `error` | The game's Worker threw, Cloudflare refused it (a limit), it has no `Clock` entry, or it gave no answer in 25 s. | Read the game's own log for the same minute. |
+| `"failed":[...]` not empty | The same, for the whole run. | Filter the log on `failed` to see how often. |
+
+`ms` is the time the game took to answer, as the clock saw it. A text in `scanError` or `error` is cut at 300 characters.
+
+### What breaks, and what it costs
+
+| Failure | Loss in Nano | What happens, and the check |
+|---|---|---|
+| The clock is down, or its trigger is gone | None | No game scans on a timer. A player who closed the pay screen early waits for the item. The pay screen's own check and the admin's "Check payments" still work. Check: the log has a `"run":"done"` line every 10 minutes. |
+| One game fails every run | None | The other games run. That game's late payments wait. Check: `failed` in the log. |
+| A game is deployed without its `Clock` entry | None | The clock logs `"ok":false` for it; a later deploy of the clock fails until the entry is back. |
+| A game's `Clock` gets a second method that changes state | Depends on the method | Only your own Workers can call it, but keep the entry to one method: the clock should start work, not steer it. |
+| The scan runs two times close together | None | The shop's scan claims each payment once (one upsert, and a unique payment hash: "The money rules"). Test this in your own game if you wrote the scan. |
+
+### The clock's limits
+
+- **31 games for one clock.** Cloudflare allows 32 Worker invocations for one request: the clock and 31 games. For more, make a second clock.
+- **Each game's work has the game's own limits** (on Free: about 10 ms of CPU time and 50 subrequests for a call). A real timed job with no order
+  waiting sits near that CPU line already, with or without a clock.
+- **The clock uses 144 runs a day**, and each game gets 144 calls a day from it. The Free plan gives 100,000 requests a day.
+- **25 seconds for a game to answer** (`CLOCK_TIMEOUT_MS`). After that the clock counts the game as failed for this run. The game's Worker may still
+  finish.
+
+### What was measured, and what was not tested
+
+Before a real game moved, two throwaway Workers stood in for the clock and a game (2026-12-13, Workers Free):
+
+| Question | What we saw |
+|---|---|
+| How heavy is a real timed job? | 8 to 10 ms of CPU time and 0.8 to 0.9 s of wall time, on two live games with no order waiting. |
+| Whose CPU time pays for a game's work? | The game's. The clock used 0 to 5 ms while the games it called used about 1 s together. |
+| Whose subrequest limit (50 on Free) pays? | The game's. One Worker alone stopped at 50 fetches. Through the clock, 7 games did 40 fetches each, 280 in one run. |
+| Does a failing game stop the clock? | No. The call throws in the clock ("Worker exceeded CPU time limit."), the clock catches it and goes on. |
+| Is the Free plan's 10 ms a hard cut? | No. A call with about 610 ms of CPU time passed; one with 1,425 ms failed. After heavy use Cloudflare refused that Worker for 20 s and more. Do not plan on the slack. |
+
+With real games (the same day): five games answer one run in 0.2 to 0.4 s each.
+
+Those numbers are from the clock Worker that this path was made from (the same code for a run, in a repository of its own). The path itself is held
+by the package's tests in Node, and its build ran in Cloudflare's local runtime (workerd, with `wrangler dev`) against three games with a real
+`WorkerEntrypoint` class.
+
+**Not tested:** more than 7 games, a Durable Object alarm in place of the trigger, a schedule on a Workflow, and this path's build on a deployed
+Worker (the six live games still run from the Worker it was made from).
+
+### The other way, and why not
+
+A plain service binding, with no `entrypoint`, can call `env.GAME.scheduled({ ... })`, and today that runs the game's own `scheduled` handler with
+no change to the game. We saw it work. It is a remote call to the method named `scheduled` on the game's default export. Cloudflare's documentation
+says that RPC needs a class that extends `WorkerEntrypoint`, and the type file has `scheduled()` on a binding only in its experimental part. So
+nothing promises that it stays. A payment scan should stand on documented behaviour, and the named entry is 10 lines.
+
+### Cloudflare's own pages
+
+- [Workers limits](https://developers.cloudflare.com/workers/platform/limits/): 5 cron triggers on Free and 1,000 on Paid; CPU time; subrequests; 15 minutes for a timed run.
+- [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/): 32 Worker invocations for one request.
+- [Service bindings: RPC](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/): `WorkerEntrypoint`, the `entrypoint` field.
+- [Cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 
 ## The colour tokens of the panels (since 0.17.1)
 

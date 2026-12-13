@@ -66,6 +66,9 @@ const PATHS: [string, string[], number, boolean][] = [
   ["@nano133/nanoterra/connect/node", ["connect/node.js"], CONNECT_NODE_CEILING, false],
   // Since 0.19.0 the maintenance part (the gate, the Back soon page, the signed teller): server code, imports only the list of Nanoterra's sites (since 0.20.0; 1,973 B here).
   ["@nano133/nanoterra/maintenance", ["maintenance/index.js"], 2_100, false],
+  // The clock (one Worker with one cron trigger that starts every game's timed work): the whole clock Worker, server code that imports nothing
+  // (988 B here, 1,664 B minified).
+  ["@nano133/nanoterra/clock", ["clock/index.js"], 1_100, false],
 ];
 /** The emote clips: their own chunk, loaded on the first emote (never in a path's bundle above: "./clips.js" stays outside). */
 /** The name, the file, the ceiling (gzip), whether it has a default export, and the files it shares with the path that loads it (a bundler keeps those in that path's chunk). */

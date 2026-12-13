@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.0 (unreleased)
+
+- **New: the clock** (the new path `@nano133/nanoterra/clock`; README "The clock"; SPEC step 18). The Workers Free plan gives one Cloudflare account
+  5 cron triggers. A game that sells for Nano needs a timed job (the shop's payment scan and the clean-ups), so the sixth game of an account has
+  none. The clock is one small Worker that holds one cron trigger and calls `tick()` on a named entry `Clock` of each game, through a service binding
+  named `GAME_<NAME>` with `"entrypoint": "Clock"`. Each call is the game's own invocation: its code, its database, its limits. The whole clock Worker
+  is `import { createClock } from "@nano133/nanoterra/clock"; export default createClock();`. Six games of nano133 run this way since 2026-12-13,
+  from the Worker that this path was made from.
+- **The exports:** `createClock(options?)` (the Worker: `scheduled` starts one run in the background, `fetch` is "Run now"), `runClock(env, options?)`
+  (one run and its results, for a Worker of your own), `clockGames(env, prefix?)` (the bindings that are games, by name), the types `ClockTick` (a
+  game's answer), `ClockResult` (one game's result), `ClockOptions`, `ClockGame`, `ClockWorker` and `ClockContext`, and the defaults
+  `CLOCK_TIMEOUT_MS` (25 s), `CLOCK_PREFIX` (`"GAME_"`) and `CLOCK_RUN_KEY` (`"RUN_KEY"`). The options: `prefix`, `timeoutMs`, `log`, `runKey`.
+- **The rules it keeps:** every game runs at the same time, and one game's failure never stops another. A game that does not answer in 25 s is failed
+  for that run. A scan error is the game's own report: the game counts as run. One JSON log line for each game and one for the run. "Run now" is a
+  plain 404 unless the secret `RUN_KEY` is set (16 characters or more) and the request is `POST /run` with `Authorization: Bearer <key>`, compared in
+  constant time; the answer is never kept by a cache and never holds the key. The clock moves no Nano, holds no key and has no database.
+- **In each game: 10 lines that the package does not ship** (README "In each game"): a `timedJob(env, now)` that the game's own `scheduled` handler
+  and `Clock.tick()` both call, and the class `Clock extends WorkerEntrypoint<Env>`. The class needs the module `cloudflare:workers`, which exists
+  only inside Cloudflare: Node cannot load it from a dependency, and the package's tests and many games' tests run in Node. So the path imports
+  nothing and names no Cloudflare type package; a test of the package holds that no source file names a `cloudflare:` module.
+- **What a game must change:** nothing. An account with 5 games or fewer keeps a trigger in each game. For more, the README has every step: the 10
+  lines, the clock's `wrangler.jsonc`, the order that never leaves a selling game without a timed job, "Run now" by hand, the log, the limits (31
+  games for one clock) and what was measured.
+- Size (gzip, the size test): `/clock` 988 B (ceiling 1.1 kB).
+- **Unchanged:** every other path. `shop.scan()`, `signin.clean()` and a game's own cron trigger work as before.
 ## 0.21.3 (2026-12-13)
 
 - **New word in the listing file: `"admin"`** (the README, "The admin page's path"; `ai/SPEC.md`, step 14). A game says where its admin page is,

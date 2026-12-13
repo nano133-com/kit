@@ -245,7 +245,8 @@ import "@nano133/nanoterra/shop/style.css";
   `TURNSTILE_SITE_KEY` and the secret `TURNSTILE_SECRET` (optional, both). Secrets go in the platform's secret store, never in code or a log.
 - **Test mode stays on until the owner's own address is set AND test mode is off.** In test mode the pay sheet says "TEST MODE: DO NOT PAY", with no QR
   code, no address and the wallet key off. Never show a pay screen to an address nobody holds the key for without that stamp.
-- Add the cron (`*/10 * * * *`) that calls `shop.scan()`, and give the admin `check: (at) => shop.scan(at)`.
+- Add the cron (`*/10 * * * *`) that calls `shop.scan()`, and give the admin `check: (at) => shop.scan(at)`. (A Cloudflare account with more than
+  5 games has no trigger left for it: step 18, the clock.)
 - Mount the panel with `onOwned(lookId)` (the game adds the look and wears it); `key: false` and `open()` when the game has its own Looks key.
   A game with its own looks sheet calls `buy(lookId)` after it closes that sheet, and gives `onSignInCancel` to show the sheet again when the player
   closes the sign-in without signing in.
@@ -420,7 +421,33 @@ get "Back soon", and Nanoterra shows "Under maintenance".
 **Check:** with maintenance on, a page load of `/` answers 503 with "Back soon"; `/admin` opens; a POST to the API works. The header's Maintenance line
 says "Nanoterra is told." after a press on a listed game (the owner does the real run; a test uses a stand-in for Nanoterra on 127.0.0.1).
 
-## 18. Do not
+## 18. The clock: one timed job for an account with more than 5 games (Cloudflare Workers; since 0.22.0)
+
+The Workers Free plan gives one Cloudflare account 5 cron triggers. With 6 games or more, one small Worker (the clock) holds one trigger and starts
+each game's timed job through a service binding. Ask the owner how many games the account has. With 5 or fewer, do nothing: each game keeps its own
+trigger (step 13). README "The clock" has every file in full.
+
+1. **In each game** (the Worker's entry file): move what `scheduled` did into `export async function timedJob(env, now)`, which answers
+   `{ scanError: scan.error ?? null }`. `scheduled` stays and calls it: `ctx.waitUntil(timedJob(env, Date.now()))`. Add the entry, with
+   `WorkerEntrypoint` from `cloudflare:workers`: `export class Clock extends WorkerEntrypoint<Env> { tick() { return timedJob(this.env, Date.now()); } }`.
+   One method, no argument, no secret in the result (it goes into the clock's log). The package does not ship this class.
+2. **The game's tests in Node** need a stand-in for `cloudflare:workers` (that module exists only inside Cloudflare): the README's small file and
+   the Vitest alias. Never import `cloudflare:workers` in a file of the kit, or in a package.
+3. **The clock Worker** (a folder of its own): `src/index.ts` is `import { createClock } from "@nano133/nanoterra/clock"; export default createClock();`.
+   Its `wrangler.jsonc`: `"workers_dev": false`, `"preview_urls": false`, `"observability": { "enabled": true }`, one `services` line for each game
+   (`{ "binding": "GAME_<NAME>", "service": "<the game's Worker name>", "entrypoint": "Clock" }`) and `"triggers": { "crons": ["*/10 * * * *"] }`.
+   At most 31 games for one clock.
+4. **The order, for a game that sells:** the game with its entry first (its own trigger stays); then the clock with the game's line; then read one
+   run's result; only after a day of clean log lines set the game's `"crons": []`. Never take a selling game's trigger away before the clock runs
+   the game. The owner deploys.
+5. **"Run now" stays off**: never set the secret `RUN_KEY` or `"workers_dev": true` unless the owner asks, and close both again after the trial.
+   Never print, log or commit the key.
+
+**Check:** the game's tests show that `tick()` and `scheduled` do the same work, and that `Object.getOwnPropertyNames(Clock.prototype)` is
+`["constructor", "tick"]`. `wrangler deploy --dry-run` of the clock prints one binding for each game (`my-game#Clock`). After the owner's deploy the
+clock's log has one line for each game and a `"run":"done"` line every 10 minutes.
+
+## 19. Do not
 
 - Do not edit the geometry, the skeleton or the toon and ink materials.
 - Do not add the katana, the headband or other brands' art. A game's own worn model goes on a socket (`c.socket("head" | "hand" | "back")` or
