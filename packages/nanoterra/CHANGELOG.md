@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.0 (unreleased)
+## 0.22.0 (2026-12-13)
 
 - **New: the clock** (the new path `@nano133/nanoterra/clock`; README "The clock"; SPEC step 18). The Workers Free plan gives one Cloudflare account
   5 cron triggers. A game that sells for Nano needs a timed job (the shop's payment scan and the clean-ups), so the sixth game of an account has
