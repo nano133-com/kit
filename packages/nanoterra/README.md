@@ -17,6 +17,7 @@ themselves. This package gives your game these things:
 - **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
 - **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's rules for paid rounds in /admin.
 - **The clock** (`/clock`, since 0.22.0): one small Cloudflare Worker that holds one cron trigger and starts the timed job of every game of the account (the shop's payment scan and the clean-ups). For an account with more than 5 games: the Workers Free plan gives one account 5 cron triggers. Server code: two lines for the clock, and 10 lines in each game.
+- **An Unreal Engine web game** (`/unreal`, `/unreal/body`, since 0.22.0): the page's half of the bridge between a web page and an Unreal Engine 5.9 game built for the web. One line each way, never a command: the page tells the game the look that the player wears, the game tells the page what happened, and the game can draw the player's Nanoterra character. The game's half is a C++ plugin in the public starter; this package ships no C++.
 
 It replaces `@nano133/character` 0.1.0, `@nano133/ticket` 0.1.0 and `@nano133/looks` 0.1.0
 (see "Moving from the three old packages"). The signature checks, checkout and late returns stay in their own packages
@@ -107,8 +108,10 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/connect/style.css` | the screens' stylesheet on the `--n133-*` tokens (since 0.17.0) | no | 8.4 kB of CSS (not minified) |
 | `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nano133.com, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
 | `@nano133/nanoterra/clock` | the clock Worker, for a Cloudflare account with more than 5 games: `createClock` (one cron trigger starts every game's timed job through service bindings, and "Run now" for the owner), `runClock`, `clockGames` (server code; since 0.22.0; see "The clock") | no | 1.0 kB (988 B; 1.7 kB minified); it imports nothing |
+| `@nano133/nanoterra/unreal` | the page's half of the bridge to an Unreal Engine web game: `tellGame`, `stateLine`, `onGame`, `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer`, `readLine` and the three readers of a word (since 0.22.0; see "An Unreal Engine web game") | no | 0.9 kB (896 B; 1.7 kB minified); it imports no other code |
+| `@nano133/nanoterra/unreal/body` | the kit's character built in the page and drawn by the engine: `startBody`, and its bytes and pose (`bodyBytes`, `writePose`, `writeMatrix`) (since 0.22.0) | yes | 22.0 kB with the character's builder (which `/character` shares); 2.5 kB of it is the body's own |
 
-Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock 2026-12-13, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
+Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock and the two Unreal paths 2026-12-13, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
 All four paths together: 23.6 kB. A test of the package proves that the record, the ticket, the looks and the small part import no package at all.
 
 ## The character
@@ -3160,6 +3163,535 @@ nothing promises that it stays. A payment scan should stand on documented behavi
 - [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/): 32 Worker invocations for one request.
 - [Service bindings: RPC](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/): `WorkerEntrypoint`, the `entrypoint` field.
 - [Cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+
+## An Unreal Engine web game (`/unreal`, `/unreal/body`; since 0.22.0)
+
+**Nano in an Unreal Engine game that runs in the browser.** Unreal Engine 5.9 can build a game for the web (WebAssembly and WebGPU; Epic calls the
+target Experimental). In such a build the game is a canvas inside a web page. This package is JavaScript, and it runs in that page, over the canvas:
+the shop, the pay sheet, the sign-in, the player's character. The game and the page must tell each other a few things. These two paths are the
+**page's half** of that bridge:
+
+```ts
+import { stateLine, tellGame, onGame, readWhole, holdPointer } from "@nano133/nanoterra/unreal";
+
+tellGame(stateLine(wornLook(), sheetOpen));              // the page tells the game: "body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0"
+onGame("round", (w) => ({ result: readWhole(w.result) }), (round) => { /* the game told the page: show it */ });
+holdPointer(sheetOpen);                                  // a sheet of the page gets the pointer back from the game
+```
+
+**What it is not.** The package ships no C++ and no Unreal plugin. The **game's half** is the Nano Page plugin: the folder `Plugins/NanoPage` of the
+public starter [nano133-com/nano-unreal-starter](https://github.com/nano133-com/nano-unreal-starter) (MIT). Copy that folder into your project. The
+paths also do not serve the game, sell anything or sign anyone in: the shop is `/shop`, the sign-in is `/player-signin`, and the starter's `web`
+folder is a whole example of a server for an Unreal web build.
+
+**One line each way, never a command.** Two rules keep the bridge safe. They are the reason for its shape:
+
+- **The page tells the game only how things look.** A player can type any line into the browser's console. So no word of a line may change a rule,
+  a score or a speed.
+- **The game tells the page only what already happened, for the page to show.** A player can make any event in the browser's console too. Never give
+  a sale, a prize or a score on a line alone. A sale is the server's: the shop reads the Nano ledger.
+
+### The two halves
+
+```
+the browser
+  the page (Epic's own index.html, from the engine's build)
+    the canvas            Unreal Engine: your game (WebAssembly, on a Worker thread)
+    over the canvas       this package: the Looks sheet, the pay sheet, the sign-in sheet       your page's script
+    between them          one line each way
+
+  the page's half   @nano133/nanoterra/unreal        tellGame(line)   ->  window.nanoPage.set(line)        ->  NanoPage::Poll(Line)
+  (JavaScript)                                       onGame(name, …)  <-  'nano-game' window event         <-  NanoPage::Tell(Line)
+                    @nano133/nanoterra/unreal/body   startBody(look)  ->  window.nanoPage.body(bytes)      ->  UNanoBodyComponent
+                                                     each frame       ->  window.nanoPage.pose(floats)         (draws the body)
+                                                     each frame       <-  window.nanoPage.motion()
+
+  the game's half   Plugins/NanoPage (C++, from nano133-com/nano-unreal-starter; not in this package)
+```
+
+The plugin puts `window.nanoPage` on the page when the game starts (`NanoPage::Install()`), and then sends the window event `nano-page`. That is some
+seconds after your page's script runs, so `tellGame` keeps the line until then.
+
+The game's thread is a Worker in the browser, and the page is on the browser's main thread. A call that waits across the two stops the game. So
+neither side waits for the other: each writes into a buffer in the game's memory and sets a flag, and the other reads when the flag is set (the
+plugin's `NanoPage.h` says so, and `NanoPage.cpp` does it).
+
+### What you need
+
+| What | Where from |
+|---|---|
+| An Unreal Engine 5.9 project in C++ that builds for the web | The steps are a guide: [Put an Unreal Engine 5.9 game on the web](https://nano133.com/guides/put-an-unreal-game-on-the-web). The starter's README lists the computer and the programs. |
+| The Nano Page plugin | Copy `Plugins/NanoPage` from the [starter](https://github.com/nano133-com/nano-unreal-starter) into your project's `Plugins` folder. |
+| A page script | A JavaScript module of your own that the game's page loads. See "Where the page lives". |
+| `three` | Only for the player's character (`/unreal/body`). The bridge needs none. |
+
+**In the project**, three small changes name the plugin (the starter's files show each one):
+
+```jsonc
+// MyGame.uproject: the plugin, and the engine plugin that draws the body
+"Plugins": [
+  { "Name": "ProceduralMeshComponent", "Enabled": true },
+  { "Name": "NanoPage", "Enabled": true }
+]
+```
+
+```cs
+// Source/MyGame/MyGame.Build.cs: add the two modules to PublicDependencyModuleNames
+"ProceduralMeshComponent", "NanoPage"
+```
+
+```ini
+; Config/DefaultGame.ini, under [/Script/UnrealEd.ProjectPackagingSettings]: only for the player's character. The plugin's
+; code loads its two materials by name, so nothing else tells the cook to take them.
++DirectoriesToAlwaysCook=(Path="/NanoPage/Materials")
+```
+
+**Where the page lives.** The game's page is Epic's own `index.html`, a file of the packaged build. Your script is one more module on that page. The
+starter's server (a Cloudflare Worker, its `web` folder) reads the page from a bucket and adds two tags to its `<head>`: a stylesheet and
+`<script type="module" src="/shop/shop.js"></script>`. So a new engine build needs no change to the script, and the script's build never needs the
+engine. Any server can do the same, but it must send what the engine needs: the starter's README says that the page must be cross-origin isolated
+(`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`) or the engine does not start. This package does not send
+headers for an Unreal page: copy the starter's `web/src/shared/security.ts`, or write your own.
+
+### Install for an Unreal game
+
+```sh
+npm install @nano133/nanoterra          # the bridge: /unreal
+npm install @nano133/nanoterra three    # with the player's character: /unreal/body
+```
+
+**Why two paths.** `three` is an optional peer dependency of this package (`>=0.174.0`), as it is for `/character`. `/unreal` imports no Three.js
+and no other code of the package: 0.9 kB. A game that shows its own character loads that and nothing more. `/unreal/body` is the part that draws the
+kit's character: it imports Three.js and the character's builder (22.0 kB without Three.js). In the starter's build that chunk, with Three.js in it,
+is 395 kB (99 kB gzip). Load it with `import()` after the game is on the page, so that it never slows the first screen. A test of the package proves
+that `/unreal` loads with Three.js refused, and that the same loader stops `/unreal/body`.
+
+### The least that works
+
+**In the game (C++).** Once, when the game starts, and then each frame:
+
+```cpp
+#include "NanoPage.h"
+
+// Once (the starter: its game mode's InitGame; a BeginPlay is as good). A second call does nothing.
+NanoPage::Install();
+
+// Each frame, on the game thread: the page's newest line.
+FString Line;
+if (NanoPage::Poll(Line))
+{
+	FColor Body;
+	if (NanoPage::Color(Line, TEXT("body"), Body)) { /* paint the character */ }
+	FString Hat;
+	if (NanoPage::Word(Line, TEXT("hat"), Hat)) { /* "cap", "beanie", "crown", "tophat", or "none" */ }
+	const bool bSheetOpen = NanoPage::Flag(Line, TEXT("sheet"));   // a sheet of the page is over the game: wait
+}
+
+// When something happened:
+NanoPage::Tell(TEXT("round result=1 seconds=12.5"));
+```
+
+The plugin works in a web build only. On every other platform each call does nothing, so the same game still builds for a desktop.
+
+**In the page (your script):**
+
+```ts
+import { holdPointer, onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+
+let sheetOpen = false;
+function showInGame() {
+  holdPointer(sheetOpen);
+  tellGame(stateLine(wornLook(), sheetOpen));            // safe before the game has started
+}
+showInGame();                                            // at the start, and again after every change
+
+// A line of your own game. "round" and its words are an example: your C++ chooses them.
+type Round = { result: number; seconds: number };
+onGame("round", (w): Round => ({ result: readWhole(w.result), seconds: Number(w.seconds) || 0 }), (round) => {
+  // Show it. A round's result is for the screen only: never give a prize or a sale on it.
+});
+```
+
+`wornLook()` stands for your page's own choice: see "A look from the shop to the character".
+
+### The line of state: the page tells the game
+
+One line of words, each `key=value`, with one space between two words. The page sends the whole state each time: there is no "change" message.
+
+```
+body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0
+body=4aa8ff hat=none sheet=1
+```
+
+| Rule | Why |
+|---|---|
+| The newest line wins. | The game reads the line once a frame (`Poll`). A line that came between two frames is gone, and that is right: it is state. |
+| A line sent twice changes nothing. | Send it whenever something may have changed. |
+| Printable ASCII, 255 characters at most (`STATE_LIMIT`). | The plugin writes `?` for any other character and cuts a longer line. |
+| The words are your game's own. | The plugin's `Word`, `Color` and `Flag` read one word each. A word that the game does not know is left out. |
+| Every word is a fact about how things look, or about the page. | A player can type `window.nanoPage.set("…")` in the console. |
+
+`stateLine(look, sheetOpen)` writes the line for an outfit of this package's looks (`/looks`: `change.body`, `change.hat`, `change.hatColor`):
+
+| Word | Value | From |
+|---|---|---|
+| `body` | six hex digits in lower case, no `#` | `look.change.body`. A text that is not `#rrggbb` is said as `4aa8ff`, the first body colour of the admin's look editor. |
+| `hat` | `cap`, `beanie`, `crown`, `tophat` (the package's `HATS`) or `none` | `look.change.hat` |
+| `hatcolor` | six hex digits; only with a hat | `look.change.hatColor`. With no colour, or one that is not `#rrggbb`: `ffffff`. |
+| `sheet` | `1` or `0` | a sheet of the page is open: the game waits |
+
+```ts
+stateLine({ change: { body: "#3ddc97", hat: "cap", hatColor: "#1C6E4F" } }, true);   // "body=3ddc97 hat=cap hatcolor=1c6e4f sheet=1"
+stateLine({ change: { body: "#4AA8FF" } }, false);                                   // "body=4aa8ff hat=none sheet=0"
+```
+
+A game with words of its own adds them to the line: ``tellGame(`${stateLine(look, open)} trail=ember`)``. Keep the whole line at 255 characters or fewer.
+
+`tellGame(state)` keeps the newest line. With the game on the page it calls `window.nanoPage.set` at once. With no game yet it waits for the
+`nano-page` event and gives the game the newest line then.
+
+### The lines of the game: the game tells the page
+
+A name, then words of `key=value`:
+
+```
+round result=1 seconds=12.50 crates=0
+worn body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0
+body ok=1 toon=10596 ink=8940 bones=28
+```
+
+The plugin's `NanoPage::Tell(Line)` takes printable ASCII, 200 characters at most (`TOLD_LIMIT`; it writes `?` for another character and cuts the
+rest). The lines wait in a short queue in the game (past 64 waiting lines the oldest is dropped), and the page takes them every 16 ms. Each line
+arrives as a window event named `nano-game`, with the line as the event's `detail`, in the order told.
+
+```ts
+import { onGame, readColor, readFlag, readLine, readWhole } from "@nano133/nanoterra/unreal";
+
+readLine("round result=1 seconds=12.50 crates=0");
+// { name: "round", words: { result: "1", seconds: "12.50", crates: "0" } }
+
+const stop = onGame("round", (w) => ({ result: readWhole(w.result), crates: readWhole(w.crates) }), (round) => { /* show it */ });
+stop();   // stops the listening
+```
+
+`onGame(name, read, heard)` hears only the lines with that name. `read` makes a value of the words; `heard` gets the value. The newest value is also
+on `<html data-game-NAME>` as JSON (for a name of small letters, digits and dashes), so a test that drives a browser can read what the game said.
+
+A line is another program's text, so the three readers of a word never throw. They mirror the plugin's `Word`, `Color` and `Flag`:
+
+| Reader | Takes | Anything else |
+|---|---|---|
+| `readWhole(word)` | a whole number, as `3` or `-1` | `0` |
+| `readColor(word)` | six hex digits: the answer is in lower case, with no `#` | `null` |
+| `readFlag(word)` | exactly `1`: `true` | `false` |
+
+Two lines have a reader in the package:
+
+| Reader | The line | Who tells it |
+|---|---|---|
+| `onBody(heard)` | `body ok=1 toon=10596 ink=8940 bones=28` (the game took the page's body: its counts of vertices and bones), or `body ok=0 toon=0 ink=0 bones=0` (it let the body go, or refused it) | The plugin's body component. |
+| `onWorn(heard)` | `worn body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0`: the words of `stateLine`, said back, with `none` for no colour. `heard` gets `{ body, hat, hatColor, sheet }`. | **Your game's C++, not the plugin.** One `Tell` after the game took a look. |
+
+The starter's game tells `worn` so that a test can see that the look arrived:
+
+```cpp
+NanoPage::Tell(FString::Printf(TEXT("worn body=%s hat=%s hatcolor=%s sheet=%d"), *BodyHex, *HatWord, *HatHex, bSheetOpen ? 1 : 0));
+```
+
+`hat` in `onWorn`'s answer is the game's word as it came. Show a word of a line as text, never as HTML.
+
+### A look from the shop to the character
+
+The whole path of a look that a player buys, with the part of the package that does each step:
+
+| Step | Where | What |
+|---|---|---|
+| 1. The player buys a look | `/shop/panel` (`mountShop`) and the server's `/shop` | The pay sheet, the payment check on the Nano ledger. No part of this is the bridge's. |
+| 2. The player owns it | the server: `GET /api/me` in the starter gives `owned`, the ids of the looks | `mountShop` calls your `onOwned(lookId, look)` when a paid order gave the look. |
+| 3. The player wears it | your page: the starter keeps the worn look's id in `localStorage` | Wear a look only while the player owns it, or it is free. |
+| 4. The page says it | `stateLine(look, sheetOpen)`, then `tellGame(line)` | `body=3ddc97 hat=cap hatcolor=1c6e4f sheet=0` |
+| 5. The game reads it | the plugin: `NanoPage::Poll`, then `Color`, `Word`, `Flag` | Your C++ paints the character and gives it the hat. |
+| 6. The game says it back (optional) | your C++: `NanoPage::Tell("worn …")`; the page: `onWorn` | For a test, and for nothing else. |
+
+```ts
+import { checkLooks, isOutfit, type Change, type Look } from "@nano133/nanoterra/looks";
+import { mountShop } from "@nano133/nanoterra/shop/panel";
+import { holdPointer, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+import list from "../looks.json" with { type: "json" };
+
+type Outfit = Look & { change: Change };
+const LOOKS = checkLooks(list);
+const OUTFITS: Outfit[] = LOOKS.filter(isOutfit);
+const FREE = OUTFITS.find((l) => l.priceUsd === 0)!;      // checkLooks makes sure that there is one free outfit
+
+let me = { signedIn: false, owned: [] as string[] };      // from your server (the starter: GET /api/me)
+let chosen = FREE.id;                                     // the player's choice (the starter keeps it in localStorage)
+let sheetOpen = false;
+
+/** The look that the player wears: the one they chose, while they own it; else the free one. */
+function wornLook(): Outfit {
+  const look = OUTFITS.find((l) => l.id === chosen);
+  return look && (look.priceUsd === 0 || me.owned.includes(look.id)) ? look : FREE;
+}
+
+/** Tells the game what to show, and that it waits while a sheet is open. Call it after every change. */
+function showInGame() {
+  holdPointer(sheetOpen);
+  tellGame(stateLine(wornLook(), sheetOpen));
+}
+
+function wear(look: Look) {
+  if (!isOutfit(look)) return;
+  chosen = look.id;
+  showInGame();
+}
+
+mountShop(document.body, {
+  looks: LOOKS,
+  owned: () => me.owned,
+  signedIn: () => me.signedIn,
+  worn: (look) => wornLook().id === look.id,
+  wear,
+  onOwned: (lookId, look) => { me = { ...me, owned: [...me.owned, lookId] }; wear(look); },   // a paid order gave this look
+  onOpen: () => { sheetOpen = true; showInGame(); },
+  onClose: () => { sheetOpen = false; showInGame(); },
+});
+showInGame();
+```
+
+`examples/unreal-page.ts` in the package is this page script whole, with a line of the game's own and the kit's character. The package's tests
+type-check it against the package's own types. The starter's `web/src/client/main.ts` is the same shape with a sign-in sheet and an account menu.
+
+**The check in step 3 is for honesty of the screen, not for safety.** A player can type any `body=` and `hat=` into the console and see that look on
+their own screen. That costs nobody anything, because a look changes no rule. What must stay on the server is the sale, and it does: the shop gives a
+look only for a payment that it found on the ledger.
+
+A game with the kit's character (the next sections) gives the look to the body too: the body colour is the shirt (`body.set({ record, shirt:
+look.change.body })`), and the hat stays the game's own mesh on the head's frame.
+
+### The pointer and the sheets
+
+The engine holds the pointer while the player looks around (pointer lock). A sheet of the page needs it back, and a click in the canvas must not take
+it again while the sheet is open.
+
+```ts
+holdPointer(true);    // a sheet opened: the engine's page stops asking for the pointer, and the pointer is free now
+holdPointer(false);   // the last sheet closed: the next click in the canvas takes the pointer again
+```
+
+`holdPointer(sheetOpen)` sets the engine page's own switch, `Module.ueWebPage.wanted`, to `!sheetOpen`. With `true` it also calls
+`document.exitPointerLock()` when an element holds the pointer. With `false` it never takes the pointer for the game: the player's next click does.
+On a page with no such switch it only gives the pointer back. The starter's source names the switch as a hook of the engine's own page (its
+`PageContract.md`, "Page hooks a game may use"); it is the engine's, not this package's, and another engine version may not have it.
+
+Tell the game too (`sheet=1` in the line), so that the game waits. The starter's game pauses on `sheet=1`. A paused game must still hear the page say
+`sheet=0`: the actor that calls `Poll` must tick while the game is paused (the starter: `PrimaryActorTick.bTickEvenWhenPaused = true`).
+
+Count every sheet. The starter's `sheetOpen` is true while the shop, the sign-in sheet or its account menu is open.
+
+### The player's character (`/unreal/body`)
+
+A player who arrives from Nanoterra brings a character (a `record`: see "The record"). This path builds that character in the page, with the
+package's own code, and the game draws it. The game has no copy of the character's code: the page sends the finished shapes once, and then a pose
+(one matrix a bone) each frame.
+
+**In the game**, the plugin's component on the player's actor:
+
+```cpp
+#include "NanoBodyComponent.h"
+
+// On the player's actor. Its place is at the FEET (for a Character: the bottom of the capsule).
+NanoBody = CreateDefaultSubobject<UNanoBodyComponent>(TEXT("NanoBody"));
+NanoBody->SetupAttachment(GetCapsuleComponent());
+NanoBody->Height = 180.f;   // centimetres: the height that the kit's first body gets in your game
+```
+
+`NanoBody->Head()` is the frame of the head, for a hat. `NanoBody->OnBody` fires after each body that the component took (true) or let go (false): a
+game hides or shows its own character there. With no body from the page the component draws nothing, and the game shows its own character.
+
+**In the page**, after the game is there:
+
+```ts
+import { onBody, whenGameIsThere } from "@nano133/nanoterra/unreal";
+import type { Body } from "@nano133/nanoterra/unreal/body";
+
+let body: Body | null = null;
+
+whenGameIsThere(() => {
+  void import("@nano133/nanoterra/unreal/body")           // Three.js loads now, not with the first screen
+    .then(({ startBody }) => {
+      body = startBody({ record: null, shirt: "#4aa8ff" });   // the kit's first body, at once
+      body?.set({ record: playerRecord, shirt: null });       // then the player's own, when you have it
+    })
+    .catch(() => { /* the game keeps its own body */ });
+});
+
+onBody((shown) => { /* { ok: 1, toon: 10596, ink: 8940, bones: 28 }: the game shows the page's body */ });
+```
+
+| Call | What it does |
+|---|---|
+| `startBody(first, options?)` | Builds the character (`quality: "high"`), gives the game its shapes and starts the frames. `null` when the game has no room for a body: `window.nanoPage` is not there yet, the build has no body calls, or the first record is not whole. The game then keeps its own body. |
+| `body.set({ record, shirt })` | Another body or another colour. `record` is the player's character, or `null` for the kit's first body. `shirt` is a `"#rrggbb"` colour painted over the record's shirt (the worn look's body colour), or `null` for the record's own. The game gets the shapes again in both cases: the colours are in them. A record that is not whole (`recordProblem`) changes nothing and answers `false`. `true`: `window.nanoPage.body` took the bytes. |
+| `body.wave()` | The kit's wave. |
+| `body.stop()` | Takes the body away: the page gives the game an empty body, the game shows its own again, and the frames end. |
+| `options.head` | `{ lift?, scale? }`: the head's frame that the game gets after the bones (the plugin's `Head()`). It is the kit's head socket (round the middle of the head), lifted by `lift` (default `HEAD_LIFT`, 0.3: the top of the head) and made `scale` times larger (default 1). The starter's hats are made for a smaller head, and it gives `{ head: { scale: 0.42 / 0.34 } }`. |
+
+Each frame (`requestAnimationFrame`) the page reads `window.nanoPage.motion()` (the game says how the actor moves: metres a second over the ground,
+in the air or not, metres a second up), moves the character with the kit's own walk, run and jump, and writes the pose. It sets the
+character's `reducedMotion` from the browser's `prefers-reduced-motion`.
+
+**A body is a drawing and nothing more.** It has no collision and no mass. Keep the actor's collider, weight, speed and jump the same for every
+body, so that a player's choice of body never changes a rule.
+
+**The bytes** (`bodyBytes(parts, options)`; little-endian; the plugin's reader is `NanoSkin.cpp`):
+
+| Part | What |
+|---|---|
+| 16 fields of 4 bytes | `RBD1`, the byte count, the bones, the toon vertices, the ink vertices, the height of the kit's first body in centimetres (229), the ink line's width in pixels, the ink's colour (3 floats, linear), 6 spare |
+| the toon mesh | places (3 floats a vertex), normals (3 floats), colours (4 bytes: sRGB and 255), bones (2 bytes), the first bone's weight (1 byte; the second bone has the rest) |
+| the ink hull | places, normals, bones, weight |
+
+Each run of bytes ends on a multiple of 4. Three vertices are one triangle, in the order given. Every change of space is done in the page, so that
+the game only copies numbers: Three.js has x to the character's left, y up, z forward, in metres; the engine has X forward, Y to the right, Z up, in
+centimetres. The kit's flat shadow disc is left out: the engine casts a real shadow.
+
+**The pose** (`writePose(out, skeleton, frames, scratch)`): the count of matrices, then 12 numbers a matrix (three rows of a 3 x 4, in the engine's
+space; `writeMatrix` writes one). One matrix for each bone, then one for the head's frame. A bone's matrix moves a vertex from its place at rest to
+its place in the pose. A test of the package holds this against Three.js itself: for five characters in a walk and a wave, every vertex that the
+numbers give is within 0.2 cm of where Three.js draws it.
+
+| Limit | Number | Where |
+|---|---|---|
+| The bones of a body | 96 (`MAX_BONES`); the kit's bodies have 28, and a look may add a few | `NanoSkin.h`; `bodyBytes` throws a `RangeError` for more |
+| The vertices of a mesh | 90,000 (`MAX_VERTICES`) | the same |
+| The bytes of a body | 4 MiB (`window.nanoPage.bodyLimit`); the kit's first body is 569,920 bytes | `NanoPage.cpp`; a larger body is not sent |
+| The matrices of a pose | 100 (`window.nanoPage.poseLimit` is 1 + 12 × 100 numbers) | `NanoPage.cpp`; a pose that does not fit is not sent |
+
+The game checks all of it again: the page is another program. It reads every count against the byte count before it reads anything, and it takes a
+pose only when every number in it is finite.
+
+### What the paths export
+
+`@nano133/nanoterra/unreal` (no Three.js):
+
+| Export | What |
+|---|---|
+| `tellGame(state)` | tells the game the line of state; it waits for the game |
+| `stateLine(look, sheetOpen)` | the line for an outfit's `change` and the sheet |
+| `onGame(name, read, heard)` | hears the game's lines of one name; the answer stops the listening |
+| `onWorn(heard)`, `onBody(heard)` | the readers of the lines `worn` and `body`; the types `Worn` and `BodyShown` |
+| `readLine(told)` | a line as `{ name, words }` |
+| `readWhole(word)`, `readColor(word)`, `readFlag(word)` | the readers of one word |
+| `whenGameIsThere(ready)` | calls `ready` once the game put `window.nanoPage` on the page (at once, when it is there already) |
+| `holdPointer(sheetOpen)` | the pointer, for a sheet of the page |
+| `STATE_LIMIT`, `TOLD_LIMIT` | 255 and 200: the plugin's two line lengths |
+
+`@nano133/nanoterra/unreal/body` (Three.js):
+
+| Export | What |
+|---|---|
+| `startBody(first, options?)` | the player's body; the types `Body`, `BodyLook` and `StartBodyOptions` |
+| `HEAD_LIFT` | 0.3: from the head socket to the top of the head |
+| `bodyBytes(parts, options)` | a character's two skinned meshes as the bytes above; the types `BodyParts` and `BodyBytesOptions` |
+| `writePose(out, skeleton, frames, scratch)`, `writeMatrix(out, at, elements, scale?)` | the pose, and one matrix of it |
+| `corners(mesh, flip, skip)` | the vertices of a mesh in the order that the game gets them |
+| `BODY_MAGIC`, `HEADER_FIELDS`, `MAX_BONES`, `MAX_VERTICES`, `MATRIX_FLOATS`, `TOON_FLIP` | the numbers of the format |
+
+A game that only uses `startBody` needs none of the lower rows. They are there for a game that builds the body's frames itself.
+
+### Test it
+
+**In the browser's console, with the game running.** These test the game's C++ alone:
+
+```js
+typeof window.nanoPage                                                // "object": the plugin is installed. "undefined": see "What breaks".
+window.nanoPage.set("body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0");   // the character changes at once
+addEventListener("nano-game", (e) => console.log(e.detail));          // every line that the game tells
+document.documentElement.dataset.gameWorn                             // the newest "worn", as JSON (with onWorn in the page)
+window.nanoPage.body(new Uint8Array(0));                              // takes the page's body away: the game shows its own
+```
+
+**In your page's tests, with no engine.** A stand-in for the game is one object and two events. This is how the package's own tests do it:
+
+```ts
+import { onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+
+const got: string[] = [];
+tellGame(stateLine({ change: { body: "#ff8a3d" } }, false));          // before the game: it waits
+window.nanoPage = { set: (state: string) => void got.push(state) };   // the game starts…
+window.dispatchEvent(new CustomEvent("nano-page"));                   // …and says so
+// got is ["body=ff8a3d hat=none sheet=0"]
+
+const rounds: number[] = [];
+onGame("round", (w) => readWhole(w.result), (result) => void rounds.push(result));
+window.dispatchEvent(new CustomEvent("nano-game", { detail: "round result=1 seconds=12.5" }));   // the game tells a line
+// rounds is [1], and <html data-game-round> is "1"
+```
+
+**Hold the two halves together.** The words of a line are in two languages, and nothing but a test keeps them the same. The starter has such tests
+(`web/test/page.test.ts`, `web/test/body.test.ts`): they read the game's C++ as text and check that every word that the page reads is a word that
+the C++ writes, that the page's line names only words that the C++ reads, and that the numbers of the body's format (`BODY_MAGIC`, `MAX_BONES`,
+`MAX_VERTICES`, `MATRIX_FLOATS`) are the plugin's. Copy them when you copy the plugin.
+
+### What breaks, and the check
+
+| What you see | The cause | The check |
+|---|---|---|
+| `window.nanoPage` is `undefined` for some seconds after the page loads | Nothing is wrong. The game puts it there when it starts. | Use `tellGame` and `whenGameIsThere`; never call `window.nanoPage` from the page's own start. |
+| `window.nanoPage` stays `undefined` | The game never called `NanoPage::Install()`, or the plugin is not in the build. | The console: `typeof window.nanoPage`. The project: the three changes of "What you need". |
+| The game does not show the look | The game's C++ reads other words than the page writes, or it does not call `Poll` each frame. | The console: `window.nanoPage.set("body=ff0000 hat=none sheet=0")`. If that works, the fault is in the page; if not, in the C++. |
+| A `?` in a line, or a line that ends early | A character that is not printable ASCII, or a line over 255 characters (200 for a line of the game). | A test: `/^[\x20-\x7e]*$/` and `length <= STATE_LIMIT` for every look of `looks.json`. |
+| The page never hears a line of the game | The line's first word is not the name that `onGame` got (the two are compared exactly). | The console: `addEventListener("nano-game", (e) => console.log(e.detail))`. |
+| A line of the game is missing after many at once | More than 64 lines waited: the oldest is dropped. | Tell a fact when it happens, not each frame. |
+| The game stays paused after a sheet closed | The actor that calls `Poll` does not tick in a pause. | `bTickEvenWhenPaused = true` on it. |
+| A click in the canvas takes the pointer while a sheet is open | `holdPointer(true)` was not called for that sheet, or the page has no `Module.ueWebPage`. | The console: `Module.ueWebPage`. |
+| `startBody` answers `null` | It ran before the game was there; or the game's build has no body calls; or the first record is not whole. | Call it inside `whenGameIsThere`. The console: `typeof window.nanoPage.body`. |
+| `startBody` answers a body, and no body shows | No `UNanoBodyComponent` on the player's actor: nothing takes the bytes, and no `body` line comes. Or the game refused the bytes: it tells `body ok=0`, and its log says why. | `onBody`, or `<html data-game-body>`. |
+| The body has no ink line, and not the toon look | The cook left the plugin's two materials out. | The `+DirectoriesToAlwaysCook` line of "What you need". |
+| The hat is too large or too small | The hat's mesh is made for another head. | `options.head.scale`: the page builds in a second, the engine does not. |
+| The ink line is too wide or too thin | The page's first `<canvas>` is not the engine's. | The engine's canvas must come first in the page. |
+| A player wears a look that they did not buy | They typed the line in the console. | Nothing to fix: a look changes no rule. Never read a line to decide a sale, a prize or a score. |
+
+### The bridge's limits
+
+- **Unreal Engine 5.9.0, a C++ project.** The plugin and the starter were made for that. Another engine version and a Blueprint-only project are not
+  tested.
+- **One game on one page.** The bridge keeps one line of state, for the one `window.nanoPage`.
+- **Lines are short ASCII text**: 255 characters to the game, 200 to the page. There is no channel for a file, a picture or JSON, and none is planned:
+  a narrow bridge is the point. (The engine's own `window.ueExec` runs any console command, and the plugin's notes say that Epic leaves it out of a
+  Shipping build for that reason.)
+- **The page's line is state, not a queue.** The game sees the newest line only.
+- **The body is the kit's character only**, at quality `"high"`, with a shirt colour. Worn things on the kit's sockets (`setWorn`) and the emotes are
+  not sent to the game. A hat is the game's own mesh on the head's frame.
+- **The first `<canvas>` of the page is taken as the engine's**, for the ink line's width.
+- **The pose is written in `requestAnimationFrame`.** A browser runs no such frame for a hidden tab, so the body stands while the tab is hidden.
+- **Which way round a triangle goes** (`TOON_FLIP`) was measured in the engine's web build, not reasoned. Another renderer may need the other way.
+
+### What was tested, and what was not
+
+| What | How |
+|---|---|
+| The bridge: the line that waits, the newest line, the readers, the attribute, the pointer | 17 tests of the package, in Node, with a stand-in for the game in a fake DOM (happy-dom) |
+| The bytes and the pose | 17 tests: the format read back as the plugin's header says, and the pose against Three.js itself for five characters |
+| `startBody` | 13 tests, with a stand-in for `window.nanoPage` and frames run by hand |
+| The starter on these paths | A copy of the starter's `web` folder, with its own bridge and body files replaced by imports of these paths: its type checks, its tests (they read the plugin's C++) and its build pass |
+
+**Not tested:** these paths' own build in a browser with a real engine build. The code was moved from the starter's `web` folder (the starter's
+`LEARNED.md` describes it in the engine's web build). Some things changed on the way, and each has a test in Node only. The `nano-page` listener
+starts at the first `tellGame`, not when the file loads. `onGame` writes the attribute with `setAttribute` and answers a function that stops the
+listening. `readColor` takes hex digits of both cases. The head's scale is an option with the default 1. The changelog of 0.22.0 lists every one.
+Also not tested: a phone, a browser other than the ones the starter names, a second engine version, a Blueprint-only project, and a page that is not
+Epic's own `index.html`.
+
+### Links
+
+- The starter, with the plugin and a whole server: [nano133-com/nano-unreal-starter](https://github.com/nano133-com/nano-unreal-starter). Its
+  `LEARNED.md` lists what went wrong in two Unreal web games, with the cause and the fix of each fault.
+- The guide to the engine's web build: [Put an Unreal Engine 5.9 game on the web](https://nano133.com/guides/put-an-unreal-game-on-the-web).
+- The guide to the shop in such a game: <https://nano133.com/guides/sell-looks-in-an-unreal-web-game>.
+- In this README: "The shop" (the Looks sheet, the pay sheet, the server), "The looks ladder" (`looks.json`), "The character" and "The record" (what
+  `/unreal/body` builds), "The player's sign-in".
 
 ## The colour tokens of the panels (since 0.17.1)
 

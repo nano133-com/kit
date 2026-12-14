@@ -24,7 +24,35 @@
   lines, the clock's `wrangler.jsonc`, the order that never leaves a selling game without a timed job, "Run now" by hand, the log, the limits (31
   games for one clock) and what was measured.
 - Size (gzip, the size test): `/clock` 988 B (ceiling 1.1 kB).
-- **Unchanged:** every other path. `shop.scan()`, `signin.clean()` and a game's own cron trigger work as before.
+- **New: an Unreal Engine web game** (the new paths `@nano133/nanoterra/unreal` and `@nano133/nanoterra/unreal/body`; README "An Unreal Engine web
+  game"; SPEC step 19). The page's half of the bridge between a web page and an Unreal Engine 5.9 game built for the web. It was moved from the
+  public starter nano133-com/nano-unreal-starter (its `web/src/client/bridge.ts` and `body.ts`, its `web/src/shared/body-bytes.ts` and `line.ts`,
+  and `stateLine` of its `looks.ts`). The game's half stays in the starter: the C++ plugin `Plugins/NanoPage`. The package ships no C++.
+- **`/unreal`, with no Three.js:** `tellGame(state)` (the one line of state: it waits for the game, and the newest line wins), `stateLine(look,
+  sheetOpen)` (the line for an outfit's `change`: `body=3ddc97 hat=cap hatcolor=1c6e4f sheet=1`), `onGame(name, read, heard)` (the game's lines of
+  one name, with the newest value on `<html data-game-NAME>`), `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer` (the pointer, for a sheet of the
+  page), `readLine`, the three readers of a word (`readWhole`, `readColor`, `readFlag`), `STATE_LIMIT` (255) and `TOLD_LIMIT` (200), and the types
+  `Worn` and `BodyShown`.
+- **`/unreal/body`, with Three.js** (the optional peer, as for `/character`): `startBody(first, options?)` builds the kit's character in the page
+  and gives the game its shapes as bytes one time and a pose each frame; with it `bodyBytes`, `writePose`, `writeMatrix`, `corners`, `HEAD_LIFT`
+  and the numbers of the format (`BODY_MAGIC`, `HEADER_FIELDS`, `MAX_BONES`, `MAX_VERTICES`, `MATRIX_FLOATS`, `TOON_FLIP`). Two paths, so that a
+  game with its own character loads no Three.js: a test holds that `/unreal` loads with Three.js refused and that the same loader stops the body.
+- **The rules it keeps** (the starter's): one line each way, never a command. The page's line says only how things look, because a player can type
+  any line into the browser's console. A line of the game is a fact for the screen only: never give a sale, a prize or a score on a line alone.
+- **What is not as in the starter's files** (each has a test): the bridge touches the page only inside a call (the `nano-page` listener starts at the
+  first `tellGame`, not when the file loads: the package says `"sideEffects": false`, and the path loads in Node). `onGame`, `onWorn` and `onBody`
+  answer a function that stops the listening. `onGame` writes the attribute with `setAttribute`: a name with a dash no longer throws, and a name
+  that cannot be an attribute is heard with no attribute. `readColor` takes hex digits of both cases, as the plugin's `Color` does. The head
+  frame's scale is an option of `startBody` (`head: { lift, scale }`; the default scale is 1, and the starter's own hats need `0.42 / 0.34`). The
+  ink's colour and width are the character's own constants, not copies. The starter's own line `round` is not in the package: `onGame` reads any
+  line, and the README shows `round` as the example.
+- `examples/unreal-page.ts`: a whole page script (the Looks sheet, the line of state, a line of the game's own, the kit's character), type-checked
+  by the package's tests.
+- Size (gzip, the size test): `/unreal` 896 B (ceiling 1.0 kB); `/unreal/body` 21,992 B with the character's builder, which `/character` shares
+  (ceiling 22.6 kB; the body's own part is 2.5 kB).
+- **Not tested:** the two paths' own build in a browser with an engine build. Their tests run in Node with a stand-in for the game, and a copy of
+  the starter's `web` folder passes its type checks, its tests and its build on them (README "What was tested, and what was not").
+- **Unchanged:** every path that 0.21.3 has. `shop.scan()`, `signin.clean()` and a game's own cron trigger work as before.
 ## 0.21.3 (2026-12-13)
 
 - **New word in the listing file: `"admin"`** (the README, "The admin page's path"; `ai/SPEC.md`, step 14). A game says where its admin page is,

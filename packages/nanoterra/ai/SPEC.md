@@ -447,7 +447,35 @@ trigger (step 13). README "The clock" has every file in full.
 `["constructor", "tick"]`. `wrangler deploy --dry-run` of the clock prints one binding for each game (`my-game#Clock`). After the owner's deploy the
 clock's log has one line for each game and a `"run":"done"` line every 10 minutes.
 
-## 19. Do not
+## 19. An Unreal Engine web game: the page's half of the bridge (`/unreal`, `/unreal/body`; since 0.22.0)
+
+In an Unreal Engine 5.9 web build the game is a canvas inside a web page, and the kit runs in that page, over the canvas. The game's half of the
+bridge is C++: the Nano Page plugin, the folder `Plugins/NanoPage` of the public starter nano133-com/nano-unreal-starter. The package ships no C++:
+copy the plugin's folder into the project, and never copy kit code into the C++. README "An Unreal Engine web game" has every step, and
+`examples/unreal-page.ts` is a whole page script.
+
+1. **Ask the owner** whether the player is the kit's character (the player's Nanoterra character, drawn by the game) or the game's own. The game's
+   own: import only `/unreal`, which loads no Three.js. The kit's: `/unreal/body` too, with `import()` inside `whenGameIsThere`, never with a static
+   import; the game's C++ puts the plugin's `UNanoBodyComponent` on the player's actor.
+2. **The page tells the game one line of state:** `tellGame(stateLine(look, sheetOpen))`, after every change (a look worn, a sheet opened or closed,
+   the player read again). Never call `window.nanoPage` at the page's start: the game puts it there seconds later, and `tellGame` keeps the line.
+3. **Every word of the line is a fact about how things look, or about the page.** Never a rule, a score, a speed or a price: a player can type any
+   line into the browser's console. Printable ASCII, 255 characters at most (`STATE_LIMIT`).
+4. **The game tells the page lines** (the plugin's `NanoPage::Tell`: a name, then words of key=value, 200 characters at most). The page hears one name
+   with `onGame(name, read, heard)` and reads a word with `readWhole`, `readColor` or `readFlag`. A line is a fact for the screen only: never give a
+   sale, a prize or a score on a line alone, and never send a line to the server as proof. Show a word as text, never as HTML.
+5. **A sheet of the page:** `holdPointer(true)` and `sheet=1` in the line when it opens; `holdPointer(false)` and `sheet=0` when the last one closes.
+   The actor that calls `NanoPage::Poll` must tick while the game is paused, or the game never hears that the sheet closed.
+6. **The body** (`startBody`) is a drawing only: keep the actor's collider, weight, speed and jump the same for every body. `startBody` and `set`
+   check a record themselves (`recordProblem`) and answer null or false. A hat is the game's own mesh on the plugin's `Head()` frame.
+7. **Hold the two halves together with a test** that reads the game's C++ as text, as the starter's `web/test/page.test.ts` and `body.test.ts` do: the
+   words that the page writes are words that the C++ reads, and the words that the page reads are words that the C++ writes.
+
+**Check:** in the page's tests a stand-in game (`window.nanoPage = { set }`, then the window event `nano-page`) gets the newest line one time, and a
+window event `nano-game` with a line as its `detail` reaches `onGame`. In the browser's console with the engine's build: `typeof window.nanoPage` is
+`"object"`, and `window.nanoPage.set("body=ff0000 hat=none sheet=0")` changes the character.
+
+## 20. Do not
 
 - Do not edit the geometry, the skeleton or the toon and ink materials.
 - Do not add the katana, the headband or other brands' art. A game's own worn model goes on a socket (`c.socket("head" | "hand" | "back")` or
@@ -459,3 +487,5 @@ clock's log has one line for each game and a `"run":"done"` line every 10 minute
 - Do not give a look on anything but a paid order (`"paid"`), and never give one on a sign-in or a ticket alone.
 - Do not save, send or wear a tried look (the try-on stage): it is the sheet's state only, forgotten when the sheet closes.
 - Do not sell a play that pays out money, a prize of value or tickets, that is random, or that changes the odds (step 15).
+- Do not give a sale, a prize or a score on a line that an Unreal game tells the page, and do not put a rule, a score or a speed in the line that
+  the page tells the game (step 19): a player can make either in the browser's console.

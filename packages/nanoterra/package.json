@@ -69,7 +69,9 @@
     "./connect/style.css": "./src/connect/style.css",
     "./maintenance": { "types": "./dist/maintenance/index.d.ts", "import": "./dist/maintenance/index.js" },
     "./maintenance/style.css": "./src/maintenance/style.css",
-    "./clock": { "types": "./dist/clock/index.d.ts", "import": "./dist/clock/index.js" }
+    "./clock": { "types": "./dist/clock/index.d.ts", "import": "./dist/clock/index.js" },
+    "./unreal": { "types": "./dist/unreal/index.d.ts", "import": "./dist/unreal/index.js" },
+    "./unreal/body": { "types": "./dist/unreal/body.d.ts", "import": "./dist/unreal/body.js" }
   },
   "sideEffects": false,
   "files": ["dist", "src", "README.md", "CHANGELOG.md", "LICENSE", "ai", "examples"],
