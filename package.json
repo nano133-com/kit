@@ -4,7 +4,7 @@
   "description": "Practical, open-source Nano (XNO) tools for websites, from nano133.com.",
   "workspaces": ["packages/*"],
   "scripts": {
-    "test": "npm test --workspaces",
+    "test": "node scripts/agents-md.mjs --check && npm test --workspaces",
     "build": "npm run build -w @nano133/signin && npm run build --workspaces"
   },
   "license": "MIT"

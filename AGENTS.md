@@ -172,6 +172,8 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
 ## Working in this repository
 
 - `npm test` runs every package's tests (mock ledger; no network, no money).
+- Each package ships its part of this file as its own `AGENTS.md` (npm: `node_modules/@nano133/<name>/AGENTS.md`).
+  After an edit of a package's part here, run `node scripts/agents-md.mjs`; `npm test` fails when one differs.
 - Packages have no runtime dependencies; keep it that way. (`@nano133/nanoterra/player-signin` and `/admin-signin` name `@nano133/signin` as an optional peer, as the character
   names `three`; the root `build` builds `@nano133/signin` first for that.)
 - Code comments and docs: plain, direct English.

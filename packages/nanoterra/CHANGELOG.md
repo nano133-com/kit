@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1 (2026-12-14)
+
+- New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent
+  that works in your project reads `node_modules/@nano133/nanoterra/AGENTS.md`; it names `ai/SPEC.md`,
+  which the package already had. No code changed.
+
 ## 0.22.0 (2026-12-13)
 
 - **New: the clock** (the new path `@nano133/nanoterra/clock`; README "The clock"; SPEC step 18). The Workers Free plan gives one Cloudflare account

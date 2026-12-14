@@ -1,6 +1,6 @@
 {
   "name": "@nano133/signin",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Sign in with Nano (XNO): a passkey purse, Berry Wallet, Nautilus or NanChat, or any wallet that signs. No payment, no password, no email.",
   "type": "module",
   "main": "dist/index.js",
@@ -55,6 +55,7 @@
     "dist",
     "src",
     "README.md",
+    "AGENTS.md",
     "CHANGELOG.md",
     "LICENSE",
     "ai"

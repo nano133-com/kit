@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent
+  that works in your project reads `node_modules/@nano133/late-returns/AGENTS.md`; it names `ai/SPEC.md`,
+  which the package already had. No code changed.
+
 ## 0.4.1
 
 - Fix: when a recorded send's frontier had moved, `sendOnce` looked for an earlier

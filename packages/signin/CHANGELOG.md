@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (2026-12-14)
+
+- New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent
+  that works in your project reads `node_modules/@nano133/signin/AGENTS.md`; it names `ai/SPEC.md`,
+  which the package already had. No code changed.
+
 ## 0.5.0 (2026-10-27)
 
 A sign-in that opens an ADMIN must say so in what the wallet signs, and may live shorter. Small, optional changes; nothing changes for a site that does not use them.

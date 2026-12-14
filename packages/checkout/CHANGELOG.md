@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent
+  that works in your project reads `node_modules/@nano133/checkout/AGENTS.md`; it names `ai/SPEC.md`,
+  which the package already had. No code changed.
+
 ## 0.3.2
 
 - Fix: `verifyReceipt` took several texts for one receipt. It compared the MAC after
