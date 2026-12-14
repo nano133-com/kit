@@ -241,7 +241,10 @@ test("Sign-ins: three, newest first, each with the country (or Country unknown) 
   assert.deepEqual(rows()[0][1], ["United States", "Chrome on macOS"]);
   assert.deepEqual(rows()[1][1], ["Country unknown", "Safari on iOS"]);
   assert.deepEqual(rows()[2][1], ["Germany", "Firefox on Linux"]);
-  assert.match(rows()[1][0] as string, /^Today, /);
+  // NOW is the real clock (the harness), so one hour ago is "Today" except in the first hour of a day: then it is "Yesterday". The test said
+  // "Today" alone until 0.22.0, and the CI run of 2026-12-14, 00:26 UTC failed on it.
+  const hourAgoIsToday = new Date(NOW - 3_600_000).toDateString() === new Date(NOW).toDateString();
+  assert.match(rows()[1][0] as string, hourAgoIsToday ? /^Today, / : /^Yesterday, /);
   assert.match(rows()[2][0] as string, /^Yesterday, /);
   const more = buttonWith(block, "Show 3 more");
   assert.equal(more.getAttribute("aria-label"), "Show 3 more sign-ins");
