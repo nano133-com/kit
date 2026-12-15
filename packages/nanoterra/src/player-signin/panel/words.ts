@@ -48,6 +48,8 @@ export type PlayerSigninWords = {
   openMine: string;
   spareTitle: string;
   spareText: string;
+  /** In place of `spareText` for a passkey with no copy (a security key, a passkey that stays on one PC): the step cannot be skipped then. */
+  spareAlone: string;
   /** Under the code: keep it secret; how to use it. */
   spareFine: string;
   showCode: string;
@@ -117,7 +119,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   back: "Back",
 
   passkeyTitle: "Passkey",
-  passkeyText: "Face ID, Touch ID or your device PIN. The passkey stays on your device. The game never sees it.",
+  passkeyText: "Face ID, Touch ID or your device PIN. Keep the passkey in your phone, browser or password manager. The game never sees it.",
   useMine: "Use my passkey",
   makeOne: "Make a passkey",
   waitingPasskey: "Waiting for your passkey…",
@@ -128,6 +130,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   openMine: "Open my passkey",
   spareTitle: "Keep a spare key",
   spareText: "Your looks belong to this passkey. If you lose it, this code brings them back.",
+  spareAlone: "This passkey has no copy. Lose it, and only this code brings your looks back.",
   spareFine: "Keep it secret. Anyone with it can sign in as you. Import it as a seed in Nautilus or another wallet. Then sign in with that wallet.",
   showCode: "Show my code",
   copyCode: "Copy the code",

@@ -81,7 +81,10 @@ passkey: it checks the purse's signature (step 5).
    it; on a closed sheet, call `firstUse(setup, made, signal, true)`.
 4. **Open later:** `openPasskey(setup)` gives the same seed.
 5. **A spare key.** Before any XNO goes into a purse, show its seed for the
-   person to write down. A lost passkey is a lost purse.
+   person to write down. A lost passkey is a lost purse. `firstUse` and
+   `openPasskey` give `copy` (since 0.5.2): on `"no"` the passkey is on one
+   device only, so do not let the person skip the spare key. Use `copy` only
+   to choose words, never as a rule of the server.
 6. **Sign in:** `signinBody(domain, seed)` from `@nano133/signin/purse` gives
    `{ address, at, signature }`; post it to step 5's route. Keep the seed in
    memory only for as long as you need it.

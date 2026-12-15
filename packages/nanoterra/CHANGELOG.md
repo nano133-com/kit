@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.24.0 (2026-12-15)
+
+- **The sign-in sheet says where a passkey lives.** The Passkey step said "The passkey stays on your device." That is not true for most passkeys: Apple
+  Passwords, Google Password Manager and a password manager copy a passkey to the player's other devices, and that is the kind a player should make. The
+  step now says "Keep the passkey in your phone, browser or password manager." (`passkeyText`).
+- **A passkey with no copy must see the spare key.** A passkey on a security key, or one that stays on one PC, is lost with its device, and the
+  player's looks with it. After such a NEW passkey, "Keep a spare key" says so in plain words (the new word `spareAlone`: "This passkey has no copy.
+  Lose it, and only this code brings your looks back."), has no "Later", and shows "Continue" only with the code. The step also shows when such a
+  passkey signs in for the first time in a browser (it was made in another one, or the step was closed there). A player who closes the sheet at the
+  step is not signed in, and the step comes back. A passkey with a copy, and one that gives no data, keep the step as it was: it can be skipped.
+  `spareKey: false` still turns the step off for every passkey. After "Show my code" the focus goes to "Copy the code" (it fell out of the sheet).
+- **It needs `@nano133/signin` 0.5.2** (`npm install @nano133/signin@^0.5.2`), which reads the passkey's copy mark. With 0.5.0 or 0.5.1 the sheet works as
+  before: every new passkey may skip the step.
+- **What a game must change:** nothing. A game that gives its own `words` may add `spareAlone` (the default is English), and should read its own
+  `passkeyText` again if it kept "stays on your device".
+- Proved in Chrome 159 with a virtual passkey device (CDP WebAuthn, PRF on) on the game starter: a device that reports a copy gets "Later", one that
+  reports none does not, and both sign in.
+
 ## 0.23.0 (2026-12-14)
 
 - **New: a hidden tab is silent** (`quietWhenHidden`, on the path `@nano133/nanoterra/input`; README "Leaving the page"; SPEC step 8). A browser stops a hidden

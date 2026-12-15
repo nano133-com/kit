@@ -1630,7 +1630,9 @@ server keeps no credential and checks no assertion: the proof is the signature, 
 - **The spare key.** The player's looks belong to the passkey's address. A synced passkey (iCloud Keychain, Google Password Manager) survives a lost phone;
   a lost passkey with no sync loses the address and its looks (no XNO is in it: the payments go straight to the creator). So after a NEW passkey the sheet
   shows **"Keep a spare key"**: the seed, at the press only, and how to use it (import it as a seed in a Nano wallet such as Nautilus, then sign in with that
-  wallet: the same address). It can be skipped, not missed. `spareKey: false` turns it off (a game for small children, say). Signing in with the wallet that
+  wallet: the same address). It can be skipped, not missed, EXCEPT for a passkey with no copy (a security key, a passkey that stays on one PC; the
+  copy mark of `@nano133/signin` 0.5.2, since 0.24.0): the step then says "This passkey has no copy", has no "Later", and shows "Continue" only with
+  the code, and it also shows at such a passkey's first sign-in in a browser. `spareKey: false` turns it off (a game for small children, say). Signing in with the wallet that
   PAID does not bring the looks back: a look belongs to the address that was signed in when it was bought. Linking a wallet to a passkey account (one
   player, two ways in) is planned for a later version.
 

@@ -4,7 +4,7 @@
 //      shows the passkey last, with "Not on this browser".
 //   2. The passkey: "Use my passkey" and "Make a passkey" (the main key is "Use" when this browser made or used one before). A new passkey is made,
 //      then used at once (its seed comes from a USE, never from the answer at create: @nano133/signin/passkey); where the browser allows one prompt
-//      per press, one key "Open my passkey" finishes it. A NEW account then shows "Keep a spare key" (it can be skipped, not missed). The purse signs
+//      per press, one key "Open my passkey" finishes it. A NEW account then shows "Keep a spare key" (it can be skipped, not missed; a passkey with no copy cannot skip it). The purse signs
 //      the game's sign-in text in the page (@nano133/signin/purse, loaded only then) and the server checks it ({base}/passkey).
 //   3. A wallet app: on a touch screen one key that opens the app; with a mouse its QR code (the game's `qr` hook) for the phone. The page asks every
 //      2 seconds until the wallet has signed (5 minutes at most).
@@ -250,7 +250,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     try {
       const p = await openPasskey(setup(), prompt.signal);
       if (stopped) return;
-      await finish(p.seed, p.credentialId, false);
+      await finish(p.seed, p.credentialId, false, p.copy === "no");
     } catch (e) {
       if (!stopped) showFault(e);
     }
@@ -281,7 +281,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     try {
       const p = await firstUse(setup(), made, prompt.signal, pick);
       if (stopped) return;
-      await finish(p.seed, p.credentialId, true);
+      await finish(p.seed, p.credentialId, true, p.copy === "no");
     } catch (e) {
       if (stopped) return;
       const f = passkeyFault(e);
@@ -293,8 +293,12 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     }
   }
 
-  /** "Keep a spare key": the code shows only at the press, and the player goes on with Continue or Later. */
-  function spareKey(seed: string): Promise<void> {
+  /**
+   * "Keep a spare key": the code shows only at the press, and the player goes on with Continue or Later. `alone`: the passkey has no copy
+   * (@nano133/signin's copy mark, since 0.5.2), so the code is the only way back: plain words say so, and there is no Later. Continue
+   * comes with the code.
+   */
+  function spareKey(seed: string, alone: boolean): Promise<void> {
     return new Promise((resolve) => {
       busy(false);
       const code = h("p", { class: "n133s-code", translate: "no" });
@@ -316,22 +320,28 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
         show.remove();
         go.textContent = w.continue;
         go.className = "n133s-btn n133s-primary";
+        if (alone) keys.append(go);
+        // (the pressed key is gone: the focus stays in the sheet, on the copy key and not on Continue, which one more Enter would press)
+        copyBtn.focus?.({ preventScroll: true });
       }, "primary");
+      const keys = h("div", { class: "n133s-keys" }, show, alone ? null : go);
       area.replaceChildren(
         title(w.spareTitle),
-        h("p", { class: "n133s-text" }, w.spareText),
+        alone ? h("p", { class: "n133s-text n133s-fault", "data-copy": "no" }, w.spareAlone) : h("p", { class: "n133s-text" }, w.spareText),
         codeBox,
         h("p", { class: "n133s-fine" }, w.spareFine),
-        h("div", { class: "n133s-keys" }, show, go),
+        keys,
       );
       say("");
       focusFirst();
     });
   }
 
-  async function finish(seed: string, credentialId: string, made: boolean) {
-    const fresh = made || readMemo(rpId).unopened.includes(credentialId);
-    if (fresh && options.spareKey !== false) await spareKey(seed);
+  async function finish(seed: string, credentialId: string, made: boolean, alone: boolean) {
+    const memo = readMemo(rpId);
+    // A NEW account, or a passkey with no copy that this browser never signed in with (made in another browser, or the step was closed there).
+    const fresh = made || memo.unopened.includes(credentialId) || (alone && !memo.ids.includes(credentialId));
+    if (fresh && options.spareKey !== false) await spareKey(seed, alone);
     if (stopped) return;
     busy(true);
     say(w.signingIn);

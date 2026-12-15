@@ -29,7 +29,8 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   return res;
 }) as unknown as typeof fetch;
 
-type Device = { prf: "yes" | "no"; created: string[]; gets: number; answer: Uint8Array | null };
+/** `flags`: the flags byte of the authenticator data at a use (0x08 "may be backed up", 0x10 "is backed up now"); none: the device does not say. */
+type Device = { prf: "yes" | "no"; created: string[]; gets: number; answer: Uint8Array | null; flags?: number };
 let device: Device;
 
 /** A stand-in for the device's passkeys: it makes one, and at each use answers the PRF with `device.answer`. */
@@ -37,7 +38,10 @@ function installDevice() {
   const rawId = new Uint8Array(16).fill(7).buffer;
   const cred = (results?: unknown) => ({
     rawId,
-    response: { userHandle: Uint8Array.from([SAMPLE.versionByte, ...new Uint8Array(31).fill(9)]).buffer },
+    response: {
+      userHandle: Uint8Array.from([SAMPLE.versionByte, ...new Uint8Array(31).fill(9)]).buffer,
+      ...(device.flags === undefined ? {} : { authenticatorData: Uint8Array.from({ length: 37 }, (_, i) => (i === 32 ? device.flags! : 0)).buffer }),
+    },
     getClientExtensionResults: () => ({ prf: results === undefined ? { enabled: true } : { results: { first: results } } }),
   });
   Object.assign(win, {
@@ -156,6 +160,43 @@ test("Make a passkey: made, then used; the spare key shows its code only at the 
   await settle();
   click(again.v.node.querySelector(".n133s-pk"));
   assert.equal(byText(again.v.node, "Use my passkey")?.className.includes("n133s-primary"), true);
+});
+
+test("a passkey with no copy (a security key): the spare key cannot be skipped, Continue comes only with the code, and another browser asks once more", async () => {
+  device.flags = 0x05;
+  const { v, signed } = view();
+  await settle();
+  click(v.node.querySelector(".n133s-pk"));
+  click(byText(v.node, "Make a passkey"));
+  await settle(60);
+  assert.equal(v.node.querySelector(".n133s-step")?.textContent, "Keep a spare key");
+  assert.match(v.node.querySelector(".n133s-text")!.textContent!, /has no copy/);
+  assert.equal(byText(v.node, "Later"), undefined, "no way past the code");
+  assert.equal(byText(v.node, "Continue"), undefined);
+  click(byText(v.node, "Show my code"));
+  assert.equal(signed.length, 0);
+  click(byText(v.node, "Continue"));
+  await settle(60);
+  assert.equal(signed.length, 1);
+  // The same passkey in a browser that never signed in with it (no memo): the step shows at Use my passkey, with no Later.
+  win.localStorage.clear();
+  const other = view();
+  await settle();
+  click(other.v.node.querySelector(".n133s-pk"));
+  click(byText(other.v.node, "Use my passkey"));
+  await settle(60);
+  assert.equal(other.v.node.querySelector(".n133s-step")?.textContent, "Keep a spare key");
+  assert.equal(byText(other.v.node, "Later"), undefined);
+  assert.equal(other.signed.length, 0);
+  // ...and a passkey WITH a copy that this browser never saw signs in with no step, as before.
+  win.localStorage.clear();
+  device.flags = 0x1d;
+  const synced = view();
+  await settle();
+  click(synced.v.node.querySelector(".n133s-pk"));
+  click(byText(synced.v.node, "Use my passkey"));
+  await settle(60);
+  assert.equal(synced.signed.length, 1);
 });
 
 test("a passkey that gives no PRF answer at use: the plain 'no PRF' words, and no sign-in", async () => {

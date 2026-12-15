@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSchemeUser, newUserId, PasskeyError, passkeyFault, prfBuffer, prfInput, seedFromPrf, type PasskeyScheme } from "../src/passkey.js";
+import { isSchemeUser, newUserId, passkeyCopy, PasskeyError, passkeyFault, prfBuffer, prfInput, seedFromPrf, type PasskeyScheme } from "../src/passkey.js";
 import { purseAddress } from "../src/purse.js";
 
 // nano133.com's own scheme, FROZEN since 2026-10-08, and its vectors (the site's tests/purse/passkey-seed-test.mts):
@@ -58,4 +58,20 @@ test("the browser's errors as fault codes", () => {
   assert.equal(passkeyFault({ name: "NotSupportedError" }).code, "unsupported");
   assert.equal(passkeyFault(new Error("x")).code, "failed");
   assert.equal(passkeyFault(new PasskeyError("unstable")).code, "unstable");
+});
+
+// A passkey with no copy is lost with its device, and its purse with it: the sheet asks hard for the spare key only on "no".
+test("the copy mark: 'yes' only for a passkey that is backed up now, 'no' for one on a single device, 'unknown' when the device does not say", () => {
+  const data = (flags: number) => Uint8Array.from({ length: 37 }, (_, i) => (i === 32 ? flags : 0xff));
+  const UP_UV = 0x05;
+  assert.equal(passkeyCopy(data(UP_UV | 0x08 | 0x10)), "yes", "BE and BS: a synced passkey");
+  assert.equal(passkeyCopy(data(UP_UV | 0x08 | 0x10).buffer), "yes", "the browser gives an ArrayBuffer");
+  assert.equal(passkeyCopy(data(UP_UV)), "no", "neither: a security key");
+  assert.equal(passkeyCopy(data(UP_UV | 0x08)), "no", "BE alone: it may sync, and does not now");
+  assert.equal(passkeyCopy(data(UP_UV | 0x10)), "unknown", "BS without BE is not a state");
+  for (const none of [undefined, null, new Uint8Array(36), "x".repeat(40)]) assert.equal(passkeyCopy(none), "unknown");
+  // the flags are byte 32 of a longer answer too, in a view that does not start at its buffer's start
+  const long = new Uint8Array(80).fill(0);
+  long[10 + 32] = 0x18;
+  assert.equal(passkeyCopy(long.subarray(10, 60)), "yes");
 });

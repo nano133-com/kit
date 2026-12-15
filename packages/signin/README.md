@@ -39,6 +39,10 @@ await fetch("/signin/signature", { method: "POST", body: JSON.stringify(signinBo
 
 - A passkey belongs to one domain, so each site gets its own account for a person.
 - It needs the passkey PRF extension: `passkeySupport()` says "yes", "no" or "unknown".
+- The person chooses where the passkey lives, not your page: Apple Passwords, Google Password Manager, a password manager (1Password,
+  Bitwarden), or one device only (a security key, a passkey that stays on one PC). `firstUse` and `openPasskey` also give `copy` (since 0.5.2):
+  `"yes"` when the passkey is backed up now, `"no"` when it is on one device only, `"unknown"` when the answer had no data to read. On `"no"` the spare
+  key is the only way back: do not let the person skip it. The page reads this mark unchecked, so use it only to choose words.
 - Errors are `PasskeyError` with a `code`; the words are yours.
 
 ## The signature route (server)

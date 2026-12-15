@@ -133,8 +133,16 @@ export type PasskeySetup = {
   exclude?: string[];
 };
 
-/** What a passkey gave: the purse's seed (64 hex) and the passkey's id (base64url). */
-export type PasskeyPurse = { seed: string; credentialId: string };
+/**
+ * Does the passkey have a copy off this device? "yes": it is backed up now (Apple Passwords, Google Password Manager, a password manager
+ * that syncs). "no": it is on one device only (a security key, a passkey that stays on one PC, or sync turned off): lose the device and
+ * the passkey, with its purse, is gone (an old device that knows neither flag reads "no" too: it has no copy). "unknown": the answer had
+ * no authenticator data that could be read.
+ */
+export type PasskeyCopy = "yes" | "no" | "unknown";
+
+/** What a passkey gave: the purse's seed (64 hex), the passkey's id (base64url), and its copy mark at this use (`passkeyCopy`). */
+export type PasskeyPurse = { seed: string; credentialId: string; copy: PasskeyCopy };
 /** A passkey that was just made and not used yet. Hold it until firstUse. */
 export type NewPasskey = { rawId: ArrayBuffer; credentialId: string; atCreate: Uint8Array<ArrayBuffer> | null };
 
@@ -144,6 +152,41 @@ const challenge = () => crypto.getRandomValues(new Uint8Array(32));
 type PrfResults = { enabled?: boolean; results?: { first?: unknown } };
 const prfOf = (c: PublicKeyCredential) => (c.getClientExtensionResults() as { prf?: PrfResults }).prf;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * A passkey's copy mark, from the authenticator data of a use (`response.authenticatorData`). The flags are the byte after the 32 bytes of
+ * the site's hash: BE (0x08, "may be backed up") and BS (0x10, "is backed up now"). "yes" needs both; BS without BE is not a state that
+ * WebAuthn allows, so it says nothing ("unknown"), as do missing or short data.
+ *
+ * The page reads this itself and nothing signs it for the page: use it only to choose WORDS for the person (how hard to ask for a spare
+ * key). Never a rule of your server.
+ */
+export function passkeyCopy(authenticatorData: unknown): PasskeyCopy {
+  // It never throws: it is read on the way to a sign-in, and a provider's odd answer must not stop one.
+  let data: Uint8Array;
+  try {
+    if (ArrayBuffer.isView(authenticatorData)) data = new Uint8Array(authenticatorData.buffer, authenticatorData.byteOffset, authenticatorData.byteLength);
+    else if (authenticatorData instanceof ArrayBuffer || Object.prototype.toString.call(authenticatorData) === "[object ArrayBuffer]") data = new Uint8Array(authenticatorData as ArrayBuffer);
+    else return "unknown";
+  } catch {
+    return "unknown";
+  }
+  // (32 bytes of the site's hash, the flags, 4 bytes of the counter: a shorter answer is not authenticator data)
+  if (data.length < 37) return "unknown";
+  const flags = data[32]!;
+  const eligible = (flags & 0x08) !== 0;
+  const backedUp = (flags & 0x10) !== 0;
+  if (backedUp) return eligible ? "yes" : "unknown";
+  return "no";
+}
+/** The copy mark of a use. Reading the answer may throw (a provider's own `response` object): that says nothing, and never stops a sign-in. */
+function copyOf(cred: PublicKeyCredential): PasskeyCopy {
+  try {
+    return passkeyCopy((cred.response as Partial<AuthenticatorAssertionResponse> | null)?.authenticatorData);
+  } catch {
+    return "unknown";
+  }
+}
 
 /** A browser error as a PasskeyError. */
 export function passkeyFault(e: unknown): PasskeyError {
@@ -233,7 +276,7 @@ export async function firstUse(o: PasskeySetup, made: NewPasskey, signal?: Abort
     if (!same(new Uint8Array(used.rawId), new Uint8Array(made.rawId))) throw new PasskeyError("other-passkey");
     const atUse = answerOf(used);
     if (made.atCreate && !same(made.atCreate, atUse)) throw new PasskeyError("unstable");
-    return { seed: await seedFromPrf(atUse, o.scheme), credentialId: made.credentialId };
+    return { seed: await seedFromPrf(atUse, o.scheme), credentialId: made.credentialId, copy: copyOf(used) };
   } catch (e) {
     throw passkeyFault(e);
   }
@@ -245,7 +288,7 @@ export async function openPasskey(o: PasskeySetup, signal?: AbortSignal): Promis
   try {
     const cred = await get(o, signal);
     if (!isSchemeUser((cred.response as AuthenticatorAssertionResponse).userHandle, o.scheme)) throw new PasskeyError("not-a-purse");
-    return { seed: await seedFromPrf(answerOf(cred), o.scheme), credentialId: toB64url(cred.rawId) };
+    return { seed: await seedFromPrf(answerOf(cred), o.scheme), credentialId: toB64url(cred.rawId), copy: copyOf(cred) };
   } catch (e) {
     throw passkeyFault(e);
   }

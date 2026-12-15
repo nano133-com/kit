@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 (2026-12-15)
+
+- **New: a passkey's copy mark** (`@nano133/signin/passkey`). A passkey can live in a place that copies it to the person's other devices (Apple
+  Passwords, Google Password Manager, a password manager such as 1Password) or on one device only (a security key, a passkey that stays on one PC).
+  The second kind is lost with its device, and its purse with it. `firstUse` and `openPasskey` now also give `copy`: `"yes"` (backed up now), `"no"`
+  (on one device only) or `"unknown"` (the answer had no data to read). `passkeyCopy(authenticatorData)` reads it from a use's authenticator data (WebAuthn's
+  BE and BS flags), and `PasskeyCopy` is the type.
+- **Use it only to choose words:** ask harder for the spare key when it is `"no"`. The page reads the flags itself and nothing signs them for the
+  page, so the mark is never a rule of your server.
+- Nothing else changes: the seed, the scheme and every signed text are as they were.
+
 ## 0.5.1 (2026-12-14)
 
 - New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent
