@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.24.1 (2026-12-15)
+
+- **No bar at the left.** Two of the package's default looks marked a line with a 4 px bar at its left, the stock look of a generated page. Both are a
+  tile with a thin edge all round now, as the spare code's box and the short address are.
+  - The sign-in sheet's fault line and the spare key's "This passkey has no copy." (`.n133s-fault`, in `player-signin/style.css`, which is the admin's
+    sign-in style too): the edge has the warning colour, and a small disc with "!" stands at the left. The disc is CSS (`::before`), and a screen reader
+    does not read it. The line is a grid now: it holds plain text only.
+  - "Sign in as <name>?" of Sign in from Nanoterra, the line against a stranger's link (`.nt-guard`, in `connect/style.css`): the edge has the line
+    colour. Its text keeps its width, so no line of it breaks at another word.
+- **What a game must change:** nothing. No word, no part's name and no token changed. A game whose own stylesheet dresses `.n133s-fault` or
+  `.nt-guard` keeps its look where its rules name the same properties; one that only set `border-left` on them now adds to an edge all round, and
+  should look at the two places once.
+- Looked at in Chrome 159, light and dark, on 390x844 and 320x568: the sheet in the game starter with a virtual passkey device (a passkey with no copy,
+  and a device with no PRF), and the "Sign in as" screen from `signInHtml`. Each box is 2 px higher than before, and every key stays where it was.
+
 ## 0.24.0 (2026-12-15)
 
 - **The sign-in sheet says where a passkey lives.** The Passkey step said "The passkey stays on your device." That is not true for most passkeys: Apple

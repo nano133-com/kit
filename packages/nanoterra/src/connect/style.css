@@ -150,12 +150,13 @@ code {
   font: 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* The line that keeps a stranger's link from signing the player in: its own tile, so it is read. */
+/* The line that keeps a stranger's link from signing the player in: its own tile, so it is read. (Until 0.24.0 the tile had a bar at its left; it has a
+   thin edge all round now, as the address has. The padding keeps the text's width as it was.) */
 .nt-guard {
   margin: 16px 0 20px;
-  padding: 10px 14px;
-  border-left: 4px solid var(--nt-main-edge);
-  border-radius: 8px;
+  padding: 10px 15px;
+  border: 1px solid var(--nt-line);
+  border-radius: 12px;
   background: var(--nt-tile);
   color: var(--nt-ink-soft);
 }
@@ -271,7 +272,7 @@ button:focus-visible,
 
   .nt-guard {
     margin: 8px 0 12px;
-    padding: 6px 12px;
+    padding: 6px 13px;
   }
 
   form + form {

@@ -194,11 +194,30 @@
   outline: none;
 }
 
+/* A fault, and the spare key's "This passkey has no copy.": a tile like the code's box, with the warning colour as its edge all round and a mark at
+   its left. (Until 0.24.0 it was a bar at the left.) The mark is CSS, and is not read aloud. The line holds plain text only: it is a grid. */
 .n133-signin .n133s-fault {
-  padding: 12px 14px;
-  border-left: 4px solid var(--warn);
-  border-radius: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--warn);
+  border-radius: 12px;
   background: var(--ground);
+}
+
+.n133-signin .n133s-fault::before {
+  content: "!";
+  content: "!" / "";
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--paper);
+  font: 800 16px/1 var(--font);
 }
 
 /* The passkey's big key: first, the whole row. */
