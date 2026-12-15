@@ -17,6 +17,8 @@
 //
 // A ROUND THAT COSTS MONEY must not pause: its deadline must not move. Keep `releaseWhenLost` (the character always stops) and leave `pauseWhenLeft` out.
 //
+// THE SOUND: a browser stops a hidden tab's frames, not its sound. `quietWhenHidden(sounds)` makes a hidden tab silent, in every game and every round.
+//
 // The camera's distance (the wheel, a pinch, the + and − keys, one curve) is `createZoom` and `listenZoom`, in ./zoom.ts.
 
 export { createZoom, listenZoom, pinchedTo, wheelNotches, zoomedBy, PINCH, ZOOM_CURVE, ZOOM_EASE, ZOOM_STEP } from "./zoom.js";
@@ -98,5 +100,104 @@ export function pauseWhenLeft(pause: () => void, win: Listens = window, doc: Lis
   return () => {
     win.removeEventListener("blur", blur);
     doc.removeEventListener("visibilitychange", hidden);
+  };
+}
+
+/** A sound that `quietWhenHidden` can stop: an audio context (`AudioContext`), or an audio or video element (`new Audio()`, `<audio>`, `<video>`). */
+export type Sound =
+  | { readonly state: string; suspend(): Promise<void>; resume(): Promise<void> }
+  | { readonly paused: boolean; readonly ended: boolean; pause(): void; play(): Promise<void> };
+
+/** What `quietWhenHidden` returns. `hold` and `letGo` are for a Paused card; `off` takes the listeners away. */
+export type Quiet = {
+  /** Stops the sounds now, and keeps them stopped until `letGo`: a return to the tab starts nothing, and a sound that starts meanwhile stops at the next tick. Safe to call twice. */
+  hold(): void;
+  /** The player tapped Resume: the sounds that were stopped start again (at once in a tab that shows; else when the tab comes back). */
+  letGo(): void;
+  /** Takes the listeners and the timer away. It starts nothing. */
+  off(): void;
+};
+
+/**
+ * A hidden tab is silent. A browser stops a hidden tab's frames, but not its sound: the music plays on behind another tab, and a phone shows the page
+ * as "Now Playing". This stops your sounds when the tab is hidden (`visibilitychange`: another tab, a minimized window, a locked phone, another app on
+ * a phone) or the page is put away (`pagehide`), and starts them again when the player comes back. It starts only what it stopped itself: a sound
+ * that your game stopped stays stopped. A window that only loses the focus is still in view, so nothing stops for a `blur`.
+ *
+ * `sounds` returns every sound that the game has NOW: its audio contexts and its audio or video elements. Null entries are left out, so give it
+ * `() => [audio.ctx, voice.element]` as they are. It is asked at each leave, at each tick of a timer while the sounds must stay stopped (a sound that
+ * starts in a hidden tab stops at the next tick: a file that finished loading, a timer of the game; a tick is a second, and a browser may make it
+ * a minute in a tab that was hidden for some minutes), and at the return: a sound that is no longer in the list is not started again (a voice line
+ * that the game ended while the player was away). So take a sound out of the list when your game stops it for good.
+ *
+ * This is a rule for every game and every round, a round that costs money too: it moves no clock. A game with a Paused card calls `hold()` in its
+ * `pause` (see `pauseWhenLeft`) and `letGo()` at its Resume key, so that the sound waits for the tap. `win` and `doc` are given in a test.
+ */
+export function quietWhenHidden(sounds: () => Iterable<Sound | null | undefined>, win: Listens = window, doc: Listens & { hidden?: boolean } = document): Quiet {
+  /** What this function stopped, and nothing else: only these start again. */
+  const stopped = new Set<Sound>();
+  let held = false;
+  let watch: ReturnType<typeof setInterval> | undefined;
+  const stop = () => {
+    for (const s of sounds()) {
+      if (!s) continue;
+      if ("suspend" in s) {
+        // ("interrupted": WebKit on a phone took the sound for a call or another app, and plays it again by itself, also in a hidden tab)
+        if (s.state !== "running" && s.state !== "interrupted") continue;
+        stopped.add(s);
+        void s.suspend().catch(() => {});
+      } else if (!s.paused && !s.ended) {
+        stopped.add(s);
+        s.pause();
+      }
+    }
+  };
+  const start = () => {
+    const now = new Set<unknown>(sounds());
+    for (const s of stopped) {
+      if (!now.has(s)) continue;
+      // (a context is not asked for its state: a suspend that has not finished still reads "running", and this resume waits behind it)
+      if ("suspend" in s) s.state !== "closed" && void s.resume().catch(() => {});
+      else void s.play().catch(() => {});
+    }
+    stopped.clear();
+  };
+  /**
+   * Stops the sounds, and looks again once a second for as long as they must stay stopped (a hidden tab, a hold): a sound that starts meanwhile stops too.
+   * A tick in a tab that shows, with no hold, starts them again: a `pagehide` that no `pageshow` follows must not leave the page silent.
+   */
+  const hide = () => {
+    stop();
+    watch ??= setInterval(() => (held || doc.hidden ? stop() : show()), 1000);
+  };
+  /** The tab shows and nothing holds the sounds: they start again. */
+  const show = () => {
+    if (held || doc.hidden) return;
+    clearInterval(watch);
+    watch = undefined;
+    start();
+  };
+  const seen = () => (doc.hidden ? hide() : show());
+  doc.addEventListener("visibilitychange", seen);
+  win.addEventListener("pagehide", hide);
+  win.addEventListener("pageshow", show);
+  // A page that starts in a hidden tab (opened in the background) gets no event for it.
+  if (doc.hidden) hide();
+  return {
+    hold() {
+      held = true;
+      hide();
+    },
+    letGo() {
+      held = false;
+      show();
+    },
+    off() {
+      clearInterval(watch);
+      watch = undefined;
+      doc.removeEventListener("visibilitychange", seen);
+      win.removeEventListener("pagehide", hide);
+      win.removeEventListener("pageshow", show);
+    },
   };
 }

@@ -86,6 +86,9 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   is an item of the game's own wear slot (a tool's skin, a charm) and has no `change`. Never change or
   remove the id, or change the wear slot, of a look that someone owns. Never send looks, prices or
   sales to another site.
+- **Leaving the page** (`/input`; SPEC step 8): `releaseWhenLost` lets go of held keys, `pauseWhenLeft` pauses a FREE round only, and
+  `quietWhenHidden(() => [ctx, voiceElement])` (since 0.23.0) makes a hidden tab silent in every game with sound. Do not write a
+  `visibilitychange` handler of your own for the sound. With a Paused card: `hold()` in `pause`, `letGo()` at the Resume key.
 - **The friends list** (`/friends`, `/friends/panel`): the admin's `friends` setting chooses it, `"nanoterra"`
   (the default: the Nanoterra window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
   the panel when the game starts and never hide it with `display: none`: the Nanoterra window holds the player's live

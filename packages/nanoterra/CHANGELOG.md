@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.23.0 (2026-12-14)
+
+- **New: a hidden tab is silent** (`quietWhenHidden`, on the path `@nano133/nanoterra/input`; README "Leaving the page"; SPEC step 8). A browser stops a hidden
+  tab's frames but not its sound, so a game's music played on behind another tab. The games of nano133 each had their own answer, and Echo Island's stopped the
+  music only during a round (on the title screen, with a sheet open and on the result card it played on). `quietWhenHidden(() => [ctx, voiceElement])` stops every
+  `AudioContext` (suspend) and every audio or video element (pause) of the list when the tab is hidden or the page is put away, and starts them again on return.
+- **The rules it keeps:** it starts only what it stopped itself, and only what is still in the list at the return (a sound that the game stopped, or a voice line
+  that the game ended meanwhile, stays stopped). The list is asked again at each tick of a timer while the sounds must stay stopped (a hidden tab, a hold), so a
+  sound that starts there stops at the next tick: a second, and a browser may make it a minute in a tab that was hidden for some minutes.
+  A context that WebKit holds `interrupted` is suspended too. A page that starts in a hidden tab is silent from the start. Nothing stops for a `blur`: a window that
+  only lost the focus is still in view.
+- **With a Paused card:** the returned `hold()` stops the sounds and keeps them stopped until `letGo()`, also when the tab comes back and for a sound that starts
+  meanwhile; `off()` takes the listeners away. The new types are `Sound` and `Quiet`.
+- **It is for every round, a paid round too:** it moves no clock. `pauseWhenLeft` is as before, and still only for a free round.
+- **What a game must change:** nothing. A game with sound adds the one call, and takes its own `visibilitychange` handler for the sound away. An Unreal Engine 5.9
+  web build needs nothing: its page already suspends the engine's audio context in a hidden tab.
+- Proved in Chrome 159 against a real `AudioContext` and two real audio elements (18 cases: hidden and back, a blur, a sound that the game stopped, a sound that
+  left the list, a sound that starts in the hidden tab or under a hold, hold and letGo in a tab that shows and in a hidden one, `pagehide` with and with no
+  `pageshow`, `off`). The hidden state was set by the page's own
+  flag and event: a headless browser's tab is never hidden.
+- Size (gzip): `quietWhenHidden` alone 0.4 kB; with the three other calls of the path 0.8 kB.
+
 ## 0.22.1 (2026-12-14)
 
 - New: the package has an `AGENTS.md`, the short rules for an AI coding agent that uses it. An agent

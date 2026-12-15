@@ -72,7 +72,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/looks` | the looks ladder, and the plays' check (`checkPlays`, `paidRoundsOn`; since 0.15.0) | no | 1.9 kB (all), 0.9 kB (`checkLooks` alone); 4.0 kB (all) with the plays |
 | `@nano133/nanoterra/character` | the builder and `createCharacter` (it includes the record), with the three sockets | yes | 21.8 kB (all, with the sockets and `createLookPreview` of 0.3.0; 20.4 kB on 0.2.0), 17.8 kB (`createCharacter` alone, measured on 0.2.0) |
 | `@nano133/nanoterra/model` | the 3D model check: a `.glb` against the island's limits or a cosmetic's (since 0.3.0) | no | 8.8 kB |
-| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0) | no | 0.5 kB, 1.0 kB more with the zoom |
+| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); a hidden tab is silent: `quietWhenHidden` (since 0.23.0); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0) | no | 0.5 kB, 0.3 kB more with `quietWhenHidden`, 1.0 kB more with the zoom |
 | `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 12.2 kB (9.9 kB on 0.20.1, 3.7 kB on 0.2.0) |
 | `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 3.4 kB, 2.9 kB (1.5 kB each on 0.2.0) |
 | `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.4 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
@@ -279,16 +279,18 @@ Every preset refuses skins, animations, morph targets, lights, external files an
 
 The browser sends a key's "up" only to the window that has the focus. A key that is down when the player leaves the page (another tab, another window, a pop-up,
 Cmd+Tab, another app on a phone) never sends it to your game. A game that keeps a "held keys" set keeps the key, and the character **walks on by itself** when the
-player comes back. Nanoterra's island had this, and so did the starter. One call fixes it, and one more pauses a free round:
+player comes back. Nanoterra's island had this, and so did the starter. One call fixes it, one more pauses a free round, and a third makes a hidden tab silent:
 
 ```ts
-import { pauseWhenLeft, releaseWhenLost, swallowsKeyup } from "@nano133/nanoterra/input";
+import { pauseWhenLeft, quietWhenHidden, releaseWhenLost, swallowsKeyup } from "@nano133/nanoterra/input";
 
 const keys = new Set<string>();
 window.addEventListener("keydown", (e) => { if (!swallowsKeyup(e)) keys.add(e.key); }); // a key with Cmd is the browser's shortcut: never held
 window.addEventListener("keyup", (e) => keys.delete(e.key));
 releaseWhenLost(() => { keys.clear(); stick.reset(); queuedJump = false; });             // at each leave: let go of everything
-pauseWhenLeft(() => { game.paused = true; resumeCard.hidden = false; });                // a FREE round: stop the clock, show Resume
+const quiet = quietWhenHidden(() => [audio.ctx, voice.element]);                         // EVERY game: a hidden tab is silent
+pauseWhenLeft(() => { game.paused = true; quiet.hold(); resumeCard.hidden = false; });  // a FREE round: stop the clock and the sound, show Resume
+resumeKey.onclick = () => { game.paused = false; quiet.letGo(); resumeCard.hidden = true; };
 ```
 
 - `releaseWhenLost(release, keysOnly?)` calls `release` at a window **blur**, **focus**, **pagehide**, a **hidden tab**, and the **Cmd key** (on a Mac a key that is released
@@ -301,6 +303,21 @@ pauseWhenLeft(() => { game.paused = true; resumeCard.hidden = false; });        
   inside your page into a dialog). It can call `pause` twice for one leave, so make it safe to call twice. Show a Resume key and start nothing until it is tapped.
 - **A round that costs money must not pause**: its deadline must not move (nano133.com's arcade has the same rule). Keep `releaseWhenLost` (the character always stops)
   and leave `pauseWhenLeft` out.
+- `quietWhenHidden(sounds)` (since 0.23.0) makes **a hidden tab silent**. A browser stops a hidden tab's frames but not its sound: the music plays on behind another
+  tab, and a phone shows the page as "Now Playing". It stops the sounds when the tab is hidden (another tab, a minimized window, a locked phone, another app) or the
+  page is put away, and starts them again when the player comes back. `sounds` returns every sound that the game has now: its `AudioContext`s (suspended and resumed)
+  and its audio or video elements (paused and played); null entries are left out. It is asked at each leave, at each tick of a timer while the sounds must stay
+  stopped (a sound that starts in a hidden tab stops at the next tick: a second, and a browser may make it a minute in a tab that was hidden for some minutes) and
+  at the return.
+  - **It starts only what it stopped itself**, and only what is still in the list: a sound that your game stopped before the leave stays stopped, and a voice line
+    that the game ended while the player was away does not come back. So take a sound out of the list when the game stops it for good: a sound that the game stops
+    while it is already stopped here (a mute key on a Paused card that suspends the context) starts again at the return or at `letGo`.
+  - **A window that only loses the focus is still in view**: nothing stops for a `blur`. Two windows side by side keep their sound.
+  - **With a Paused card:** call `hold()` in your `pause` and `letGo()` at the Resume key. From `hold` to `letGo` nothing starts, also when the tab comes back, so the
+    sound waits for the tap; a sound that starts meanwhile (a file that finished loading) stops at the next tick. `hold` is safe to call twice.
+  - **It is for every game and every round, a round that costs money too**: it moves no clock. `off()` takes its listeners away.
+  - Give it the contexts and elements themselves. A sound that the page cannot reach (a game engine's own, inside WebAssembly) needs that engine's own stop:
+    the page of an Unreal Engine 5.9 web build already makes its hidden tab silent.
 - It returns the function that takes its listeners away. It names no package and reads only plain browser events. The same code runs on Nanoterra's island,
   and in the [game starter](https://github.com/nano133-com/nano-game-starter).
 

@@ -116,17 +116,23 @@ export const LOOKS = checkLooks(rawLooksJson); // throws with the first mistake 
 
 **Check:** `checkLooks` passes at start; a removed look that is owned is refused; a changed slot or wear slot on an owned look is refused.
 
-## 8. Leaving the page (any game that a player walks in with keys or a stick)
+## 8. Leaving the page (any game that a player walks in with keys or a stick, and any game with sound)
 
 ```ts
-import { pauseWhenLeft, releaseWhenLost, swallowsKeyup } from "@nano133/nanoterra/input";
+import { pauseWhenLeft, quietWhenHidden, releaseWhenLost, swallowsKeyup } from "@nano133/nanoterra/input";
 ```
 
 - A key that is down when the player leaves the page never sends its keyup, so the character walks on by itself on return. Call `releaseWhenLost(release)` once; in `release`
   clear every held key, stick, drag and queued jump. A keydown with `swallowsKeyup(e)` true (Cmd is down) is never held. After a leave the helper drops key repeats until a key goes down again.
 - Call `pauseWhenLeft(pause)` for a **free** round: stop the clock, show a Resume key, start nothing until it is tapped. A round that costs money must **not** pause (its deadline must not move): keep `releaseWhenLost`, leave `pauseWhenLeft` out.
 
-**Check:** hold a move key, hide the tab or switch windows, come back: the character stands still until the key is pressed again.
+- **A hidden tab is silent** (since 0.23.0; every game with sound, a paid round too). Call `const quiet = quietWhenHidden(() => [ctx, voiceElement])` once: the function
+  returns every `AudioContext` and every audio or video element that the game has now (null entries are fine). It stops them when the tab is hidden and starts them again on
+  return: only what it stopped, and only what is still in the list (take a sound out of the list when the game stops it for good). Nothing stops for a window that only loses the focus. With a Paused card, call `quiet.hold()` in `pause`
+  and `quiet.letGo()` at the Resume key. Do not write a `visibilitychange` handler of your own for the sound.
+
+**Check:** hold a move key, hide the tab or switch windows, come back: the character stands still until the key is pressed again. With music on, go to another tab: the
+music stops within a second, on the title screen and with a sheet open too; come back: it plays on from where it was.
 
 ## 9. The friends list (the admin's `friends` setting)
 
