@@ -318,6 +318,8 @@ do not change what the wallet signs.
    **"Continue with Nanoterra" (only if the owner asks; since 0.27.0)**, for a creator with no wallet app: it trusts Nanoterra with /admin. Pass
    `nanoterra: { clientId, secret, site }` (the connect's own settings) to `createAdminSignin`, ask `adminSignin.handle` BEFORE the connect in the router, put
    `adminSignin.nanoterra` in the game's public config, and give `adminSignIn` the same as `nanoterra` (a boolean or a promise of one). No migration.
+   Since 0.28.0 the creator's Admin key on Nanoterra opens `/admin#from=nanoterra` and the panel starts that sign-in by itself, once. Nothing to write for it:
+   never read that word yourself, and never treat it as a sign-in.
 7. **Tests.** Run `adminSigninConformance` (`@nano133/nanoterra/admin/conformance`) on the game's own chain (its player sign-in and the admin's), and `adminConformance` with
    the admin handler and `adminSignin.session`. A store of your own runs `adminSigninStoreConformance(make, { passkeys: true })` when the passkeys are on.
    A test that pins the handler's route list (`admin.routes`) has `POST /api/admin/sendback` at the end since 0.21.0 ("I sent it", step 15): the route is

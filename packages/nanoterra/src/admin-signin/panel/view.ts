@@ -221,7 +221,8 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
 
   // ---- the owner's Nanoterra account: the page goes there and comes back ----
 
-  async function useNanoterra() {
+  /** `sent`: the page starts it by itself, so it takes this page's place in the tab's history (Back must not land on a page that starts again). */
+  async function useNanoterra(sent?: boolean) {
     stopWaiting();
     current = null;
     disable();
@@ -229,7 +230,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
     try {
       const turnstile = options.personCheck ? await options.personCheck(check) : undefined;
       const { url } = await api.post<{ url: string }>("/nanoterra", turnstile ? { turnstile } : {});
-      if (!stopped) location.assign(url);
+      if (!stopped) location[sent ? "replace" : "assign"](url);
     } catch (e) {
       if (stopped) return;
       back();
@@ -351,12 +352,15 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   }
 
   showTiles();
-  // Back from Nanoterra with no sign-in: its words once, and the address without them.
-  const fault = typeof location === "object" && /^#nanoterra=(\w+)$/.exec(location.hash)?.[1];
-  if (fault) {
-    say(NANOTERRA_FAULTS[fault] ?? NANOTERRA_FAULTS.failed);
-    history.replaceState(null, "", location.pathname + location.search);
-  }
+  // What Nanoterra put after the address, read once: the address loses it BEFORE anything starts, so a reload, Back or a sign-out starts nothing.
+  // "#nanoterra=<fault>": back with no sign-in; its words, and never a second try. "#from=nanoterra" (since 0.28.0): the creator pressed this game's Admin
+  // key there, so the page presses "Continue with Nanoterra" for them. It is the key's own POST and nothing more: the link carries no proof, and a
+  // stranger's link with it can only send the owner's own browser to ask Nanoterra who the owner is.
+  const [, from, fault] = (typeof location === "object" && /^#(?:(from=nanoterra)|nanoterra=(\w+))$/.exec(location.hash)) || [];
+  if (from || fault) history.replaceState(null, "", location.pathname + location.search);
+  if (fault) say(NANOTERRA_FAULTS[fault] ?? NANOTERRA_FAULTS.failed);
+  // An empty status line: the person chose no other way while the game's answer came.
+  if (from && options.nanoterra) void Promise.resolve(options.nanoterra).then((on) => on === true && !stopped && !status.textContent && void useNanoterra(true), () => {});
   return {
     node,
     stop() {

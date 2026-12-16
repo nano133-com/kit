@@ -30,7 +30,8 @@
 //                              the same path). Trades the code from the server; Nanoterra must say { admin: true } for the game's CURRENT owner address → a
 //                              NEW admin session { via: "nanoterra-admin" } of one day, and /admin. A fault: /admin#nanoterra=<not_owner|by_link|failed>
 //
-// No other page can start it (the start is a POST of the game's own page), a link that someone else made has a state that is not in this browser's cookie,
+// No other page can start it (the start is a POST of the game's own page; that page makes it at a press, or once by itself when it was opened with
+// "#from=nanoterra", the creator's Admin key on Nanoterra: this server never sees that word and believes nothing because of it), a link that someone else made has a state that is not in this browser's cookie,
 // and a player's sign-in from Nanoterra (its own start, its own cookie, via "nanoterra") never makes an admin session. It links no passkey.
 //
 // `base` is "/api/admin-signin" (ADMIN_SIGNIN_BASE). Berry Wallet and Nautilus sign a text that names the ADMIN: Berry signs the page `${origin}/admin`

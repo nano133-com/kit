@@ -1264,8 +1264,11 @@ owner's wallet, and /admin never holds it.
    own, or a wallet the account linked with its key. The game must be listed and take sign-ins from Nanoterra (`"signin": "exchange"`). A Nanoterra sign-in
    that was agreed to in NanChat, Nautilus or Berry Wallet opens no admin: anyone can send such a request, and it says nothing about an admin. The creator
    signs in there with a passkey; a creator with one of those wallets uses it on /admin itself.
-2. **Only a press on /admin starts it** (a POST of the game's own page), with a state in a cookie of its own (`__Host-admin-nanoterra-state`, 10 minutes, once). A
-   link that someone else made has a state that is not in this browser's cookie, and nothing is traded for it.
+2. **Only the game's own /admin page starts it** (a POST that another site's page cannot send), with a state in a cookie of its own
+   (`__Host-admin-nanoterra-state`, 10 minutes, once). A callback link that someone else made has a state that is not in this browser's cookie, and nothing is
+   traded for it. **The creator's Admin key on Nanoterra** opens `/admin#from=nanoterra`, and the page then makes the same POST by itself, once (since 0.28.0; the
+   address loses the word first, and a refusal, a reload or a sign-out starts nothing). That word is no proof and gives nothing: a stranger who sends the link
+   only makes the reader's own browser ask Nanoterra "is this the creator?", and everybody but the creator reads "Sign in at nanoterra.party as this game's creator".
 3. **A player's sign-in from Nanoterra stays a player's.** It has another start, another cookie, another question to Nanoterra and the word `"nanoterra"`, which the
    guard refuses as before. The admin's session has the word `"nanoterra-admin"`, which only this code writes.
 4. **It counts one day, and only while the game has it on.** Take `nanoterra` (or the secret) away, or change the owner address, and it ends at the next request.

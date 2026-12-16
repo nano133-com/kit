@@ -316,3 +316,55 @@ test("a second call of the hook (the gate shows again) stops the first view's wa
   await new Promise((r) => setTimeout(r, 2200));
   assert.equal(p.calls.filter((c) => c.endsWith("/check")).length, checks, "the first view stopped asking");
 });
+
+// The address's words (since 0.28.0): the page starts a sign-in by itself only once, only from Nanoterra's Admin key, and only while the game offers it. A
+// second start by itself would be a loop between two sites, or a sign-in right after "Sign out".
+test("#from=nanoterra starts Continue with Nanoterra once, with the address clean first; a fault, a game that has it off, a sign-out and an owner who is signed in start nothing", async () => {
+  const went: string[] = [];
+  const real = globalThis.location;
+  const at = (hash: string) => win.history.replaceState(null, "", `/admin${hash}`);
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { get hash() { return win.location.hash; }, get pathname() { return win.location.pathname; }, get search() { return win.location.search; }, assign: (u: string) => went.push(`assign ${u}`), replace: (u: string) => went.push(`replace ${u}`) } });
+  Object.defineProperty(globalThis, "history", { configurable: true, value: win.history });
+  try {
+    const open = async (hash: string, on: boolean, o: { jar?: Map<string, string> } = {}) => {
+      at(hash);
+      went.length = 0;
+      const p = page();
+      for (const [k, v] of o.jar ?? []) p.jar.set(k, v);
+      const starts: { body: unknown; hash: string }[] = [];
+      const send = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        if (!String(input).endsWith("/api/admin-signin/nanoterra")) return p.send(input, init);
+        starts.push({ body: JSON.parse(String(init.body)), hash: win.location.hash });
+        return new Response(JSON.stringify({ url: "https://nanoterra.test/authorize" }), { headers: { "Content-Type": "application/json" } });
+      }) as typeof fetch;
+      const mounted = adminPanel.mountAdmin(p.root, { looks: LOOKS, fetch: send, signIn: panel.adminSignIn({ fetch: send, touch: false, nanoterra: Promise.resolve(on) }), signOut: panel.adminSignOut({ fetch: send }) });
+      await mounted.ready;
+      await settle();
+      return { ...p, mounted, starts, status: () => text(p.root.querySelector(".n133s-status")) };
+    };
+    const sent = await open("#from=nanoterra", true);
+    assert.deepEqual(sent.starts, [{ body: {}, hash: "" }], "one start, and the address was clean before it");
+    assert.deepEqual(went, ["replace https://nanoterra.test/authorize"]);
+    await sent.mounted.reload();
+    await settle();
+    assert.equal(sent.starts.length, 1, "the gate again: no second start");
+    for (const [hash, on] of [["#from=nanoterra", false], ["#nanoterra=not_owner", true], ["#nanoterra=from", true], ["#from=nanoterra&x", true], ["#from=elsewhere", true], ["", true]] as const) {
+      const p = await open(hash, on);
+      assert.deepEqual([p.starts.length, went.length], [0, 0], hash);
+    }
+    // Signed in already: the admin opens and the word is gone, so the gate after "Sign out" starts nothing.
+    const first = await open("", true);
+    (first.root.querySelector('[data-way="berry"]') as HTMLElement).click();
+    await settle();
+    at("#from=nanoterra");
+    await first.mounted.reload();
+    assert.equal(win.location.hash, "");
+    byText(first.root, "Sign out")!.click();
+    await settle();
+    assert.ok(first.root.querySelector("#n133-gate .n133s-tile"), "the gate");
+    assert.equal(first.starts.length, 0);
+  } finally {
+    Object.defineProperty(globalThis, "location", { configurable: true, value: real });
+    at("");
+  }
+});

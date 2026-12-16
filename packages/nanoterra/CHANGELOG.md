@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.28.0 (2026-12-16)
+
+- **The Admin key on Nanoterra signs the creator in.** It opened the game's /admin, which then asked for a sign-in again (the owner, 2026-12-16: "aren't we
+  transferring the sign in of the creator?"). The key now opens `/admin#from=nanoterra`, and the panel makes the press on "Continue with Nanoterra" itself.
+  - It is the same POST, state cookie, code and owner check as the press. The word is no proof: the server never sees it. No check changed.
+  - Once: the address loses the word before anything starts. A refusal shows its words and never tries again; a reload, Back and "Sign out" start nothing; an
+    owner who is signed in already just sees the admin. A game that has "Continue with Nanoterra" off shows its usual sign-in.
+- **What a game must change:** nothing. The panel's new test holds the rule "once", and five broken copies of it were tried: four failed the test, and the
+  fifth took away one of two guards that each hold the same rule.
+
 ## 0.27.0 (2026-12-16)
 
 - **"Continue with Nanoterra" for /admin** (`createAdminSignin({ nanoterra: { clientId, secret } })` and `adminSignIn({ nanoterra })`; off unless the game turns it

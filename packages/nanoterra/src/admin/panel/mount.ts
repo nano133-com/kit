@@ -185,6 +185,8 @@ export function mountAdmin(root: HTMLElement, options: MountOptions): MountedAdm
   function render(s: AdminSummary) {
     const fresh = !signedIn;
     signedIn = true;
+    // From Nanoterra's Admin key, and signed in already: the word has done its work. Left there, the gate after a sign-out would start a sign-in.
+    if (typeof location === "object" && location.hash === "#from=nanoterra") history.replaceState(null, "", location.pathname + location.search);
     gate.el.hidden = true;
     gate.clear();
     views ??= makeViews();
