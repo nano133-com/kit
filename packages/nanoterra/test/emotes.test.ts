@@ -250,14 +250,17 @@ test("a loop plays until a move, is sent again every 10 s, and a repeat of it do
   assert.equal(e.playing, "dance");
   assert.deepEqual(sent, [{ id: "dance", again: false }, { id: "dance", again: true }, { id: "dance", again: true }]);
   // A remote repeat of a loop on show does not start it again (the body is where it was, not at the first frame).
+  // `at` is a time of this process's clock, and a clip starts as far in as the play is old. So each play here is of now: the clip starts at its first
+  // frame at any age of the process. (With `at: 1` the start was the process's age into the loop, and at one age in each second, .63 s, the pose 0.7 s
+  // later was nearer to a fresh start than to the next frame: the test failed there, on a loaded machine and on CI, 2026-12-16.)
   const other = createCharacter();
-  playRemote(other, { id: "dance", at: 1 });
+  playRemote(other, { id: "dance", at: performance.now() });
   run(other, 0.7);
   const before = pose(other);
-  playRemote(other, { id: "dance", at: 2 });
+  playRemote(other, { id: "dance", at: performance.now() + 1 });
   other.update(DT);
   const fresh = createCharacter();
-  playRemote(fresh, { id: "dance", at: 3 });
+  playRemote(fresh, { id: "dance", at: performance.now() });
   fresh.update(DT);
   assert.ok(apart(pose(other), before) < apart(pose(fresh), before), "the repeat went on from where it was");
   // Sit: past its frames it goes on in its seated part (the hips stay low).
