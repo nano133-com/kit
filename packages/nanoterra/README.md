@@ -601,11 +601,11 @@ The panel reads the codes and the facts, never the English of `warnings`, which 
 keep them: the panel drops them by their codes. `notesOf(warnings)` and `setupOf(status, notes)` are exported from `/admin`.
 
 **The guard** is `adminAccess({ owner, session, now, maxAgeMs? })`, one pure function with the same five checks as the game starter's `adminGuard`, in the same order: the
-game has a real owner address; there is a login; it was made with a wallet signature (a sign-in from Nanoterra names an address but proves no key, so it never opens the
-admin); it is the owner's address; it is not more than a day old. **It only refuses more than the starter does, never less**: a bad owner, a time that is not a number
-or lies more than five minutes in the future, a login word that is not exactly `"wallet"` and a limit that is not a real number are refusals, a limit above one day is cut
-to one day, and a fault inside the guard is a refusal. A test runs the starter's guard and this one over 10,000 inputs and proves that this one never allows what the
-starter refuses.
+game has a real owner address; there is a login; it was made with a wallet signature (a player's sign-in from Nanoterra names an address but proves no key, so it never opens the
+admin; the two other ways in are a linked passkey, since 0.12.0, and the admin's own sign-in from Nanoterra, since 0.27.0, each off unless the game turns it on); it is the owner's address; it is not more than a day old. **It only refuses more than the starter does, never less**: a bad owner, a time that is not a number
+or lies more than five minutes in the future, a login word that is not exactly one of the three and a limit that is not a real number are refusals, a limit above one day is cut
+to one day, and a fault inside the guard is a refusal. A test runs the starter's guard and this one over 10,000 inputs and proves that this one allows what the
+starter refuses only by those two rules.
 
 **The handler** refuses a request that says it comes from another page, for a read as for a write: an `Origin` that is not the game's (also `"null"`), or `Sec-Fetch-Site` `cross-site` or `same-site`
 (a sibling subdomain has the game's cookies). The admin API is called only by its own page, so whatever CORS headers a game's router might add, the answer is not for another page. A tool with
@@ -812,7 +812,7 @@ sign-out takes the drawn data off the page). A server that does not answer gets 
 drawn before stays under it. Options: `api` (the handler's base path), `header` and `theme` (since 0.21.0, below), `noAddressHelp`, `lookPicture(look)`
 (your own picture of a look for the Looks tab and the Best sellers), `repoHelp` (what the Draft bar's "?" says when the status gives no repository),
 `loginsNote`, `playerPasskeys` (the game offers its players a passkey: on `*.workers.dev`, "Notes from your game" and the Passkeys fold say that
-passkeys turn on with the game's own domain), `cards` (since 0.12.0: cards of the game's own for Settings, `{ el, refresh? }`, each a fold of "Set once"
+the players' passkeys turn on with the game's own domain), `cards` (since 0.12.0: cards of the game's own for Settings, `{ el, refresh? }`, each a fold of "Set once"
 titled by its `h2` or `h3`; `refresh()` runs at each sign-in; the owner's passkeys card is one), `plays` (since 0.15.0: plays.json) and `fetch`.
 
 **The header** (since 0.21.0). With `header: { name, back? }`, the panel draws the game's name on a sign, the tag **Live** or **Test mode**, and at the
@@ -1120,13 +1120,14 @@ minutes**, is delivered for **one more minute**, and works **once**; only the br
 **NanChat is OFF by default.** Its text must start "Login to <host>" and **cannot name the ADMIN**, so the owner who is asked to sign cannot tell an admin sign-in from a game
 sign-in. A start with `way: "nanchat"` is refused: "NanChat cannot open the admin yet. Use Berry Wallet or Nautilus." A game may turn it on with `nanchat: true` (and the
 panel's `nanchat: true`): it then signs "Login to <host>" as a player's NanChat sign-in does, with the same admin checks, and the panel says that its text cannot say ADMIN.
-**Berry Wallet is first** in every list of wallets. A passkey opens /admin only when the owner linked it (`passkeys: true`, see "A passkey for the owner" below).
+**Berry Wallet is first** in every list of wallets. A passkey opens /admin only when the owner linked it (`passkeys: true`, see "A passkey for the owner" below), and Nanoterra only for a game that turns it
+on (`nanoterra`, see "The owner's Nanoterra account" below).
 
 **The two logins stay apart, on the server.** The admin login is its own cookie, `admin` (`__Host-admin` on https; HttpOnly, SameSite=Lax, **one day**), beside the player's
 `session`, so the game and /admin can have different people signed in at once. The database keeps the SHA-256 of `"admin:"` and the token (`adminKey`), and the player's
 session its plain hash: a player's token put in the admin cookie opens nothing, a player's starter copied to `starter-admin` finishes nothing, and an admin request never
 makes a player's login (the store reads only its own scope's rows). **Only the game's own address (`owner`) makes an admin login**; the guard (`adminAccess`) decides again
-on every call of /admin. `session(request)` gives `{ address, createdAt, via }` (a stored word other than `"wallet"`, `"nanoterra"` or `"passkey"` is `"unknown"`: refused;
+on every call of /admin. `session(request)` gives `{ address, createdAt, via }` (a stored word other than `"wallet"`, `"nanoterra"`, `"nanoterra-admin"` or `"passkey"` is `"unknown"`: refused, as `"nanoterra"` is;
 a `"passkey"` session also carries `linkedTo`, only while its link exists: see below).
 
 **What it keeps.** Each admin login writes one row of the sign-in list: the time, the country of Cloudflare's country header (two letters, or none) and a short browser
@@ -1141,7 +1142,7 @@ passkey opens /admin only after a wallet login linked it. So:
   kit's `test/admin-panel-harness.ts` does, or sign with a key made in the test (the kit's `test/admin-signin-helpers.ts`, the starter's
   `test/helpers.ts`: `berryAnswer`, `nautilusAnswer`). Never ship such a hook: in the deployed Worker, `session` is `adminSignin.session`.
 - **To see the real panel,** deploy a preview (`*.workers.dev`) with your own address as `RECEIVE_ADDRESS` and `TEST_MODE` on, open `/admin` there
-  and sign in with Berry Wallet or Nautilus. A preview offers no passkey (`previewHost`).
+  and sign in with Berry Wallet or Nautilus. The owner's passkeys work there too, for that address only.
 
 **The stores** read and write only their three tables or collections, and only the admin's rows:
 
@@ -1222,6 +1223,10 @@ only with a wallet session; a passkey's session sees "You signed in with a passk
 is used. Keys 44 px or more. The passkey comes from the
 game's frozen scheme (the player sheet's), so a passkey the owner also uses to play may be linked too: its PLAYER signature still opens nothing here.
 
+**On a preview address** (`*.workers.dev`) offer it too (since 0.27.0; before, the starter hid it there). A passkey belongs to one domain for good, so one added
+there opens nothing after the move to the game's own domain: the card says so, and the owner signs in there once with the wallet and adds a new one. The owner
+loses nothing with it (it is only a key to /admin). A PLAYER's passkey is the player's account, so the player's sheet still offers none there (`previewHost`).
+
 **The store** needs the passkey methods (`createSession`, `linkPasskey`, `unlinkPasskey`, `passkeys`, `linked`, `useOnce`; the package's three stores have them, and
 `createAdminSignin({ passkeys: true })` refuses a store without them); `adminSigninStoreConformance(make, { passkeys: true })` proves them. **D1** keeps them in two
 new tables at the end of `d1.sql`. **A starter-shaped game adds this migration** (the starter: `migrations/0009_admin_passkeys.sql`); a game that already ran
@@ -1243,6 +1248,46 @@ CREATE TABLE IF NOT EXISTS admin_once (
 Without it, the wallet sign-in and `clean()` work as before (the clean-up skips the missing table); only `passkeys: true` needs it. **Firestore** keeps one document
 per owner in `admin_passkeys/{owner}` (`{ owner, passkeys: [{ address, createdAt }] }`, no `deleteAt`) and the used signatures in `admin_once/{key}` (`{ until,
 deleteAt }`: add it to the TTL policy). Other names: `createD1AdminSignin(db, { passkeys, once })`, `createFirestoreAdminSignin(db, { passkeys, once })`.
+
+### The owner's Nanoterra account (since 0.27.0)
+
+A creator whose Nanoterra account is a passkey has no wallet app that holds the game's address, so neither a wallet nor a linked passkey can open their
+/admin. **"Continue with Nanoterra"** can: the page goes to Nanoterra and comes back signed in. It is off unless the game turns it on.
+
+**What it means, in plain words.** Nanoterra says "this is the game's creator", and the game believes it. So whoever is signed in to Nanoterra as that creator
+opens /admin: the game's settings, prices and sales list. Turn it on only when the owner accepts that. **No money can move with it**: the key is in the
+owner's wallet, and /admin never holds it.
+
+**The rules that keep it narrow.**
+
+1. **Nanoterra answers only for the game's creator there**, and only about the one address the game's server asks about (its receive address): the account's
+   own, or a wallet the account linked with its key. The game must be listed and take sign-ins from Nanoterra (`"signin": "exchange"`).
+2. **Only a press on /admin starts it** (a POST of the game's own page), with a state in a cookie of its own (`__Host-admin-nanoterra-state`, 10 minutes, once). A
+   link that someone else made has a state that is not in this browser's cookie, and nothing is traded for it.
+3. **A player's sign-in from Nanoterra stays a player's.** It has another start, another cookie, another question to Nanoterra and the word `"nanoterra"`, which the
+   guard refuses as before. The admin's session has the word `"nanoterra-admin"`, which only this code writes.
+4. **It counts one day, and only while the game has it on.** Take `nanoterra` (or the secret) away, or change the owner address, and it ends at the next request.
+   "Sign out everywhere" ends it too. It cannot add or remove a passkey: that needs the wallet.
+
+```ts
+// The Worker: the same client id and secret as the player's connect takes
+const adminSignin = createAdminSignin({ store: createD1AdminSignin(env.DB), owner: receiveAddress(env), passkeys: true, limit, visitor, personCheck,
+  nanoterra: { clientId: env.NANOTERRA_CLIENT_ID, secret: env.NANOTERRA_SECRET, site: env.NANOTERRA_ORIGIN } });
+// The router: the admin's sign-in BEFORE the player's connect. Both answer /nanoterra/callback; this one takes only an admin sign-in of this browser.
+const answer = (await adminSignin.handle(request)) ?? (await connect.handle(request));
+// The page needs to know whether the key works here: put `adminSignin.nanoterra` (true when the client id and the secret are set) in a public route,
+// with the game's switch "Players can sign in with Nanoterra" (while it is off, Nanoterra makes no codes for the game).
+
+// The admin page: the key shows when the promise says true
+signIn: adminSignIn({ personCheck, nanoterra: configOf().then((c) => c.nanoterraAdmin) }),
+```
+
+| Route (with `nanoterra`) | Who may call it | What it does |
+|---|---|---|
+| `POST {base}/nanoterra` `{ turnstile? }` | the admin page | the person check and the start limit, then `{ url }` (Nanoterra's authorize address with `for=admin`) and the state cookie |
+| `GET /nanoterra/callback` | the browser, back from Nanoterra | only with this browser's admin state (else `null`: the player's connect answers). Trades the code with `for: "admin"` and the owner address; `{ admin: true, address }` for exactly that address gives a new admin session, the sign-in list row and /admin. A fault gives `/admin#nanoterra=signed_out`, `not_owner` or `failed`, which the gate says in words |
+
+The store needs `createSession` (the package's three have it); **no migration**. A game's Content Security Policy needs nothing: the page goes there, it loads nothing from there.
 
 ## The friends list (`/friends`; since 0.6.0)
 
@@ -1620,7 +1665,7 @@ server keeps no credential and checks no assertion: the proof is the signature, 
 - **A passkey belongs to one domain** (its relying party id: the page's host, or `rpId`). Moving the game to another domain gives every player another
   account. Choose the domain before the first player. So the sheet offers **no passkey on a preview address** (`*.workers.dev`, `previewHost`), where the game
   starter runs first: the wallet apps only, until the game has its own domain (`passkey: true` offers it there anyway). The admin says so when `mountAdmin`
-  gets `playerPasskeys: true` (since 0.21.0 in Home's fold "Notes from your game" and in the Passkeys fold of Settings): "Passkeys turn on when your game has its own domain."
+  gets `playerPasskeys: true` (since 0.21.0 in Home's fold "Notes from your game" and in the Passkeys fold of Settings): "Your players' passkeys turn on when your game has its own domain."
 - **It needs PRF** in the browser and in the passkey's provider. Where the browser says it has none, the passkey shows last ("Not on this browser"); where a
   passkey gives no PRF answer, the sheet says so in plain words and offers the wallet apps. As known in 2026-11, not tested here on each device (the sheet
   asks the browser, `getClientCapabilities`, and never guesses):

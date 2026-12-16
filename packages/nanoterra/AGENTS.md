@@ -83,7 +83,9 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   the ADMIN; NanChat stays off (`nanchat: false`) unless the owner asks: its text cannot name the admin. Only the owner's address makes an admin login; give
   `adminSignin.session` to `createAdminHandler`. Do not change its checks or its signed texts. The owner's linked passkeys (`passkeys: true`, since 0.12.0) only if
   the owner asks: only a wallet admin session links one, and a passkey opens /admin only while its link to the current owner exists. Never set `linkedTo` on a
-  session yourself, and never loosen `adminAccess` beyond its one passkey rule.
+  session yourself, and never loosen `adminAccess` beyond its two approved rules (the linked passkey, and `"nanoterra-admin"`).
+  "Continue with Nanoterra" (`nanoterra: { clientId, secret }`, since 0.27.0) only if the owner asks: it trusts Nanoterra with /admin. A PLAYER's sign-in
+  from Nanoterra (`via: "nanoterra"`) never opens it, and only the package writes the word `"nanoterra-admin"`. Ask the admin's sign-in before the connect.
 
 - **The admin page** (`/admin/panel`, `/admin/style.css`; its look since 0.21.0): give `mountAdmin` `header: { name, back }` and let the panel draw the
   header (the game's name, "Back to the game", "Sign out"); the page draws no heading of its own. Load only `/admin/style.css` (it styles the sign-in too)

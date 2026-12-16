@@ -13,6 +13,9 @@
 //
 // With `passkeys: true` (and the game's frozen `scheme` and `name`), "Use my passkey" comes first: a passkey that the owner linked in Settings ("Passkeys",
 // ./passkeys.ts) opens /admin. A passkey that is not linked is refused by the server, and the gate says so.
+//
+// With `nanoterra`, "Continue with Nanoterra" stands before the wallets too (since 0.27.0): the page goes to Nanoterra and comes back signed in, or to
+// "#nanoterra=<fault>", which the gate says in words once.
 
 import type { PasskeyScheme } from "@nano133/signin/passkey";
 import { ApiError, createApi } from "../../admin/panel/api.js";
@@ -42,6 +45,11 @@ export type AdminSigninViewOptions = {
   name?: string;
   /** The passkeys' relying party id: the game's domain. Default: the page's host name. */
   rpId?: string;
+  /**
+   * Offer "Continue with Nanoterra" (the server's `nanoterra`), for a creator with no wallet app. Default false. Give what the server says
+   * (`AdminSignin.nanoterra`), or a promise of it: the key shows when it is true.
+   */
+  nanoterra?: boolean | Promise<boolean>;
   /** The person check (Turnstile): fills `box` and gives its token, before a start. No hook: no check. */
   personCheck?: (box: HTMLElement) => Promise<string | null | undefined>;
   /** Draws a QR code of `text` (a wallet's link). Default: the package's own QR code; a link too long for it is shown as a link. */
@@ -76,6 +84,13 @@ const nameOf = (way: AdminWay) => WALLETS.find((w) => w.way === way)!.name;
 export const ADMIN_SIGNIN_INTRO = "No password and no payment: your wallet signs a short message. Sign only what you started here.";
 /** What NanChat's sign-in says, when it is on (the "?" of its step): its text cannot say "admin". */
 export const ADMIN_NANCHAT_NOTE = "NanChat shows a plain sign-in to this game: its text cannot say ADMIN. Sign only a request that you started here, just now.";
+
+/** What the gate says when the owner comes back from Nanoterra with no sign-in ("#nanoterra=<fault>"). */
+const NANOTERRA_FAULTS: Record<string, string> = {
+  signed_out: "You are not signed in to Nanoterra. Sign in there, then come back and try again.",
+  not_owner: "That Nanoterra account is not this game's creator.",
+  failed: "Nanoterra did not open the admin. Try again.",
+};
 
 let tips = 0;
 /** The round "?" key and its note, the markup of the admin's tip (../../admin/panel/ui.ts, which this bundle cannot carry): the sheet shows the note while
@@ -118,6 +133,21 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   const area = h("div", { class: "n133s-area" });
   const node = h("div", { class: "n133s-view n133-admin-signin" }, area, check, status, h("p", { class: "nt-note" }, ADMIN_SIGNIN_INTRO));
 
+  // The row and the line under it live as long as the view: the server's answer may show them while the tiles stand.
+  const nanoterra = h(
+    "div",
+    { class: "adm-passrow" },
+    h("button", { class: "bk adm-wide", type: "button", "data-way": "nanoterra", strip: "Continue with Nanoterra", onclick: () => void useNanoterra() }, "Continue with Nanoterra"),
+    ...tip("Nanoterra", "For this game's creator on Nanoterra. You go there and come back signed in."),
+  );
+  const or = h("p", { class: "adm-or n133s-or" }, "or a wallet");
+  const showNanoterra = (on: boolean) => {
+    nanoterra.hidden = !on;
+    or.hidden = !on && !passkeysOn;
+  };
+  showNanoterra(options.nanoterra === true);
+  if (options.nanoterra) void Promise.resolve(options.nanoterra).then((on) => showNanoterra(on === true), () => {});
+
   const say = (text: string) => (status.textContent = text);
   /** A block key: the sun (one a screen), or a plain one. */
   const key = (text: string, onclick: () => void, main?: boolean) => h("button", { class: main ? "bk bk--main" : "bk", type: "button", strip: text, onclick }, text);
@@ -140,6 +170,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   function showTiles() {
     stopWaiting();
     side = null;
+    nanoterra.querySelectorAll("button").forEach((b) => (b.disabled = false));
     const tiles = wallets.map((w) =>
       h("button", { class: "bk bk--tile adm-wallet n133s-tile", type: "button", "data-way": w.way, strip: w.name, onclick: () => void choose(w.way) }, h("span", { class: `bk-tag nt-tag--${w.tag} adm-mark`, "aria-hidden": "true" }, w.mark), h("b", {}, w.name)),
     );
@@ -153,9 +184,10 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
               h("button", { class: "bk bk--main adm-wide", type: "button", "data-way": "passkey", strip: "Use my passkey", onclick: () => void usePasskey() }, icon("key", 20), "Use my passkey"),
               ...tip("passkeys", "Your device asks for Face ID, Touch ID or its PIN. No passkey yet? Sign in with a wallet, then add one in Settings."),
             ),
-            h("p", { class: "adm-or n133s-or" }, "or a wallet"),
           ]
         : []),
+      ...(options.nanoterra ? [nanoterra] : []),
+      ...(options.nanoterra || passkeysOn ? [or] : []),
       h("div", { class: "adm-wallets n133s-tiles", "data-count": String(tiles.length) }, ...tiles),
     );
   }
@@ -184,6 +216,24 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
       if (stopped) return;
       back();
       say(e instanceof ApiError ? e.message : passkeyFaultText(e));
+    }
+  }
+
+  // ---- the owner's Nanoterra account: the page goes there and comes back ----
+
+  async function useNanoterra() {
+    stopWaiting();
+    current = null;
+    disable();
+    say("Going to Nanoterra…");
+    try {
+      const turnstile = options.personCheck ? await options.personCheck(check) : undefined;
+      const { url } = await api.post<{ url: string }>("/nanoterra", turnstile ? { turnstile } : {});
+      if (!stopped) location.assign(url);
+    } catch (e) {
+      if (stopped) return;
+      back();
+      say(e instanceof ApiError ? e.message : NANOTERRA_FAULTS.failed);
     }
   }
 
@@ -301,6 +351,12 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   }
 
   showTiles();
+  // Back from Nanoterra with no sign-in: its words once, and the address without them.
+  const fault = typeof location === "object" && /^#nanoterra=(\w+)$/.exec(location.hash)?.[1];
+  if (fault) {
+    say(NANOTERRA_FAULTS[fault] ?? NANOTERRA_FAULTS.failed);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   return {
     node,
     stop() {

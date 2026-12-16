@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.27.0 (2026-12-16)
+
+- **"Continue with Nanoterra" for /admin** (`createAdminSignin({ nanoterra: { clientId, secret } })` and `adminSignIn({ nanoterra })`; off unless the game turns it
+  on). A creator whose Nanoterra account is a passkey has no wallet app that holds the game's address, and could not open their own /admin at all. Nanoterra
+  now answers the question "is this the creator of this game, and is this address theirs?" (`for=admin`, nanoterra.party 1.29.0), and a yes is an admin session
+  of one day, `via: "nanoterra-admin"`. **It trusts Nanoterra with the admin page** (never with money): README, "The owner's Nanoterra account".
+  - **The guard's second approved rule** (Wes, 2026-12-16): `adminAccess` accepts `"nanoterra-admin"` with the owner's address. A player's sign-in from Nanoterra
+    (`"nanoterra"`) is refused as before, and the grid test proves that nothing else changed. Such a session links no passkey.
+  - `AdminSignin.nanoterra` says whether it works here (for the page). New routes: `POST {base}/nanoterra`, and `GET /nanoterra/callback` only for an admin sign-in
+    that this browser started. The store needs `createSession` (the package's have it); no migration.
+- **The owner's passkeys work on a preview address** (`*.workers.dev`): the Passkeys card says there that a passkey works on that address only. A game whose page
+  hides them there (`previewHost`, as the starter did) takes that condition out. The players' passkeys stay off there, and the admin's note says "Your players'
+  passkeys turn on when your game has its own domain." (was "Passkeys turn on ...").
+- The connect's paths, setup checks, state and compare moved to a file of their own (`connect/setup.ts`), with no change; every export stays where it was.
+- **What a game must change:** nothing, if it wants neither. For "Continue with Nanoterra": the option on the server and in the panel, `adminSignin.handle` asked
+  before the connect, and its value in the game's public config.
+- `test/admin-signin-nanoterra.test.ts` holds the ways in that must stay shut; ten broken copies of the rules each failed it or the guard's grid.
+
 ## 0.26.0 (2026-12-16)
 
 - **A touch screen can show the QR code** (the admin's sign-in and the player's sign-in sheet). A wallet's step showed one thing by the device: on a

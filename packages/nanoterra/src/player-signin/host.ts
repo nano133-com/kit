@@ -8,5 +8,5 @@ export function previewHost(hostname: string): boolean {
   return host === "workers.dev" || host.endsWith(".workers.dev");
 }
 
-/** What the admin says on a preview address of a game that offers its players a passkey. */
-export const PASSKEY_PREVIEW_NOTE = "Passkeys turn on when your game has its own domain.";
+/** What the admin says of the PLAYERS' passkeys on a preview address of a game that offers its players a passkey. */
+export const PASSKEY_PREVIEW_NOTE = "Your players' passkeys turn on when your game has its own domain.";

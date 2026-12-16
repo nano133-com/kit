@@ -145,10 +145,10 @@ function starterAllows(owner: string | null, session: { address: string; created
   return true;
 }
 
-test("the package guard allows nothing that the starter's guard refuses (a grid of 100,000+ inputs), except the ONE rule of 2026-11-01: via \"passkey\" with linkedTo === owner", () => {
+test("the package guard allows nothing that the starter's guard refuses (a grid of 100,000+ inputs), except the two approved rules: via \"passkey\" with linkedTo === owner (2026-11-01), and via \"nanoterra-admin\" of the owner's address (2026-12-16)", () => {
   const owners = [OWNER, OTHER, null, "", "nano_short", OWNER.toUpperCase(), OWNER.replace("nano_", "xrb_"), `nano_0${"a".repeat(59)}`, `nano_1${"l".repeat(59)}`, `nano_1${"v".repeat(59)}`, `nano_2${"a".repeat(59)}`];
   const addresses = [OWNER, OTHER, OWNER.toUpperCase(), "", "x", ` ${OWNER}`];
-  const vias = ["wallet", "nanoterra", "play", "", "WALLET", "passkey", "Passkey", "unknown"];
+  const vias = ["wallet", "nanoterra", "nanoterra-admin", "Nanoterra-admin", "play", "", "WALLET", "passkey", "Passkey", "unknown"];
   // linkedTo: absent, the owner (each owner of the grid in turn: OWNER, OTHER ...), another address, a changed form, not a text.
   const links: unknown[] = [undefined, OWNER, OTHER, OWNER.toUpperCase(), "", null, 1];
   const ages = [-10 * ADMIN_SESSION_MS, -CLOCK_SKEW_MS - 1, -CLOCK_SKEW_MS, -1, 0, 1, 1000, ADMIN_SESSION_MS - 1, ADMIN_SESSION_MS, ADMIN_SESSION_MS + 1, 10 * ADMIN_SESSION_MS, Number.NaN, Infinity, -Infinity];
@@ -157,6 +157,7 @@ test("the package guard allows nothing that the starter's guard refuses (a grid 
   let grid = 0;
   let allowedByStarterRule = 0;
   let allowedByPasskeyRule = 0;
+  let allowedByNanoterraRule = 0;
   for (const owner of owners) for (const address of addresses) for (const via of vias) for (const linkedTo of links) for (const age of ages) for (const now of nows) for (const maxAgeMs of maxes) {
     const withLink = linkedTo === undefined ? {} : { linkedTo: linkedTo as string };
     for (const session of [{ address, createdAt: now - age, via, ...withLink }, null]) {
@@ -169,7 +170,14 @@ test("the package guard allows nothing that the starter's guard refuses (a grid 
         assert.equal(session!.via, "wallet", input);
         continue;
       }
-      // Not allowed by the starter: it must be exactly the one new rule, with every other check passed.
+      if (session !== null && session.via === "nanoterra-admin") {
+        // The admin's own sign-in from Nanoterra: allowed exactly where the owner's wallet login would be.
+        allowedByNanoterraRule++;
+        assert.ok(starterAllows(owner, { ...session, via: "wallet" }, now), `a Nanoterra admin login allowed where a wallet is not: ${input}`);
+        assert.ok(typeof owner === "string" && OWNER_PATTERN.test(owner), input);
+        continue;
+      }
+      // Not allowed by the starter: it must be exactly the passkey rule, with every other check passed.
       allowedByPasskeyRule++;
       assert.ok(session !== null && session.via === "passkey", `allowed beyond the starter with no passkey: ${input}`);
       assert.ok(typeof session.linkedTo === "string" && session.linkedTo === owner, `a passkey allowed without linkedTo === owner: ${input}`);
@@ -179,5 +187,5 @@ test("the package guard allows nothing that the starter's guard refuses (a grid 
     }
   }
   assert.ok(grid > 100_000, `grid ${grid}`);
-  assert.ok(allowedByStarterRule > 0 && allowedByPasskeyRule > 0, "the grid has allowed cases of both kinds, so the proof is not empty");
+  assert.ok(allowedByStarterRule > 0 && allowedByPasskeyRule > 0 && allowedByNanoterraRule > 0, "the grid has allowed cases of every kind, so the proof is not empty");
 });

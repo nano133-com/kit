@@ -4,7 +4,8 @@
 // DO NOT LOOSEN THIS. It is the game starter's `adminGuard` (src/worker/admin.ts), with the same five checks in the same order, and it may only
 // refuse MORE than the starter does, never less (a test runs both over a grid of inputs and proves it). Deny by default: anything this function
 // does not understand is a refusal, and a fault inside it is a refusal too.
-// The ONE rule Wes approved on 2026-11-01 (the owner's linked passkey): a "passkey" session opens /admin only with `linkedTo` === the owner (checks 3 and 4).
+// Two rules were added, each approved by Wes: on 2026-11-01 the owner's linked passkey (a "passkey" session opens /admin only with `linkedTo` === the
+// owner, checks 3 and 4); on 2026-12-16 the creator's own sign-in from Nanoterra ("nanoterra-admin", check 3; its address is compared as a wallet's is).
 
 /** An admin login a game has found for this request: the address that signed, when the login was made (ms), and how it was made. */
 export type AdminSession = {
@@ -12,7 +13,8 @@ export type AdminSession = {
   createdAt: number;
   /**
    * "wallet" is a signature made with the address's key. "passkey" is a signature by a passkey that the owner linked: it counts only with `linkedTo`.
-   * Anything else (a sign-in from Nanoterra names an address but proves no key) never opens /admin.
+   * "nanoterra-admin" is the admin's own sign-in from Nanoterra, started on /admin (`createAdminSignin({ nanoterra })`): only that code writes the word.
+   * Anything else never opens /admin: a PLAYER's sign-in from Nanoterra ("nanoterra") names an address, and the owner did not ask for the admin.
    */
   via: string;
   /**
@@ -38,7 +40,7 @@ export type AdminRefusal = {
   ok: false;
   status: 401 | 403;
   error: string;
-  /** "no_address": the game has no real owner address yet. "nanoterra": a Nanoterra sign-in names an address but proves no key. "other_address": a wallet that is not the owner's. "misconfigured": the host passed a value the guard cannot trust. */
+  /** "no_address": the game has no real owner address yet. "nanoterra": a player's sign-in from Nanoterra, or a login made some other way that does not count. "other_address": a wallet that is not the owner's. "misconfigured": the host passed a value the guard cannot trust. */
   reason?: "no_address" | "nanoterra" | "other_address" | "misconfigured";
   /** For "other_address": the address that is signed in (the page says "you are signed in as ..."). */
   signedInAs?: string;
@@ -84,13 +86,13 @@ function decide(input: AdminAccessInput): AdminAccess {
   if (!session || typeof session !== "object") return refuse(401, "Sign in with your Nano address.");
   const { address, createdAt, via } = session;
   if (typeof address !== "string" || typeof via !== "string" || typeof createdAt !== "number") return refuse(401, "Sign in with your Nano address.");
-  // 3. It was made with a wallet signature, or (the one rule of 2026-11-01) by a passkey whose link the sign-in read on this request. A sign-in from
-  //    Nanoterra names an address but proves no key.
+  // 3. It was made with a wallet signature, or (2026-11-01) by a passkey whose link the sign-in read on this request, or (2026-12-16) by the admin's own
+  //    sign-in from Nanoterra. A player's sign-in from Nanoterra ("nanoterra") is none of them.
   let linkedTo: unknown;
   if (via === "passkey") {
     linkedTo = session.linkedTo;
     if (typeof linkedTo !== "string") return refuse(403, "Sign in with your Nano wallet to open this page.", { reason: "nanoterra" });
-  } else if (via !== "wallet") return refuse(403, "Sign in with your Nano wallet to open this page.", { reason: "nanoterra" });
+  } else if (via !== "wallet" && via !== "nanoterra-admin") return refuse(403, "Sign in with your Nano wallet to open this page.", { reason: "nanoterra" });
   // 4. It is the owner's address (the same text, no other form): a wallet's own address, or the address a passkey's link points to.
   if ((via === "passkey" ? linkedTo : address) !== owner) return refuse(403, "Only the game's own address can open this page.", { reason: "other_address", signedInAs: address });
   // 5. It is not older than the limit (one day at most), and not from the future.

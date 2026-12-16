@@ -23,6 +23,16 @@
 // Each passkey signature counts once (the admin's own table) and within 5 minutes. A passkey session opens /admin only while its link to the CURRENT owner
 // exists: `session(request)` reads the link on every request, so a removed link or a new owner address ends it at the next request.
 //
+// With `nanoterra: { clientId, secret }` (since 0.27.0), the owner's sign-in from Nanoterra, for a creator with no wallet app:
+//
+//   POST {base}/nanoterra      { turnstile? }, from /admin: makes a state, keeps it in a cookie of this browser → { url } (Nanoterra's authorize address, for=admin)
+//   GET  /nanoterra/callback   the way back, ONLY when the link's state is the one in the admin's own state cookie (else null: the player's connect answers
+//                              the same path). Trades the code from the server; Nanoterra must say { admin: true } for the game's CURRENT owner address → a
+//                              NEW admin session { via: "nanoterra-admin" } of one day, and /admin. A fault: /admin#nanoterra=<signed_out|not_owner|failed>
+//
+// No other page can start it (the start is a POST of the game's own page), a link that someone else made has a state that is not in this browser's cookie,
+// and a player's sign-in from Nanoterra (its own start, its own cookie, via "nanoterra") never makes an admin session. It links no passkey.
+//
 // `base` is "/api/admin-signin" (ADMIN_SIGNIN_BASE). Berry Wallet and Nautilus sign a text that names the ADMIN: Berry signs the page `${origin}/admin`
 // with NO query (Berry refused "/admin?from=US" with "Sign-in requires a public HTTPS website", device test 2026-10-27), Nautilus signs the label "ADMIN of
 // <host> sign-in ABCD-EFGH from <country>" and shows "Sign in to the ADMIN of <host>. Started <time> UTC from <country>. If you did not start this, do not
@@ -62,12 +72,17 @@ import {
   type NautilusOptions,
   type RequestCheck,
 } from "@nano133/signin";
+import { CONNECT_PATHS, newState, sameText } from "../connect/setup.js";
 import { ADMIN_SESSION_MS, adminAccess } from "../admin/guard.js";
 import { fail, json, memoryLimiter, readLimited, sameOrigin } from "../admin/http.js";
 import type { AdminLogin } from "../admin/store.js";
 import { countryOf, shortBrowser } from "./browser.js";
+import { adminAuthorizeUrl, adminExchange, adminNanoterraSetup, faultOf, type AdminNanoterraFault, type AdminNanoterraOptions } from "./nanoterra.js";
 import {
   ADMIN_DELIVER_MS,
+  ADMIN_NANOTERRA_COOKIE,
+  ADMIN_NANOTERRA_SECONDS,
+  ADMIN_NANOTERRA_VIA,
   ADMIN_ONCE_MS,
   ADMIN_PAGE,
   ADMIN_PASSKEY_LIMIT,
@@ -115,6 +130,14 @@ export type AdminSigninOptions = {
    * panel the same `passkeys: true` and the game's frozen passkey `scheme`.
    */
   passkeys?: boolean;
+  /**
+   * The owner's sign-in from Nanoterra (since 0.27.0), for a creator with no wallet app. Default: none. Give the game's client id and client secret (the
+   * same as the player's connect takes). It opens /admin only when Nanoterra says that the person in this browser is this game's creator there and that
+   * `owner` is an address of theirs. TURNING IT ON TRUSTS NANOTERRA WITH THE ADMIN PAGE. With values that are missing or not well formed it stays off
+   * (`AdminSignin.nanoterra` is false). The router must ask this sign-in BEFORE the player's connect: both answer /nanoterra/callback, this one only for
+   * an admin sign-in that this browser started. The store needs `createSession` (the package's stores have it; no migration).
+   */
+  nanoterra?: AdminNanoterraOptions;
   /** The cookies' names. Default { session: "admin", starter: "starter-admin" } (the starter's). On https they get the __Host- prefix. */
   cookies?: { session?: string; starter?: string };
   /** The shared limiter of the starts: false means "too many". Default: a fixed window in this process's memory. */
@@ -131,6 +154,8 @@ export type AdminSigninOptions = {
 
 export type AdminSignin = {
   base: string;
+  /** Whether "Continue with Nanoterra" works here (`nanoterra` is given and well formed): tell the page, for the panel's `nanoterra`. */
+  nanoterra: boolean;
   /** Answers a route of the admin's sign-in, or null when the request is not one. */
   handle(request: Request): Promise<Response | null>;
   /** The ADMIN login of this request (the admin cookie only), or null: give it to `createAdminHandler` as its `session`. Never a player's login. */
@@ -211,6 +236,9 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
   const nanchatOn = options.nanchat === true;
   const passkeysOn = options.passkeys === true;
   const pk = store as Required<AdminSigninStore>;
+  // Only a game with a real owner address can have it: the address is what Nanoterra is asked about.
+  const nt = typeof owner === "string" && validAddress(owner) ? adminNanoterraSetup(options.nanoterra) : null;
+  if (nt && typeof store.createSession !== "function") throw new Error("nanoterra needs a store with createSession() (the package's stores have it)");
   if (passkeysOn) {
     for (const m of ["createSession", "linkPasskey", "unlinkPasskey", "passkeys", "linked", "useOnce"] as const) {
       if (typeof store[m] !== "function") throw new Error(`passkeys: true needs a store with ${m}() (the package's stores have it)`);
@@ -400,6 +428,8 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
       if (!passkeysOn || typeof owner !== "string" || !validAddress(owner)) return null;
       return (await pk.linked(owner, s.address)) ? { address: s.address, createdAt: s.createdAt, via: "passkey", linkedTo: owner } : null;
     }
+    // The owner's sign-in from Nanoterra counts only while the game has it on: turned off, or its secret gone, its sessions end at the next request.
+    if (s.via === ADMIN_NANOTERRA_VIA) return nt ? { address: s.address, createdAt: s.createdAt, via: ADMIN_NANOTERRA_VIA } : null;
     // Only the words a login can carry are read; any other is "unknown", never a wallet login (a fail-open map would turn a stray value into a login that opens /admin).
     return { address: s.address, createdAt: s.createdAt, via: s.via === "wallet" || s.via === "nanoterra" ? s.via : "unknown" };
   }
@@ -476,6 +506,43 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     return json({ status: "signedin", address: sig.address, linkedTo: owner }, 200, { "Set-Cookie": cookieHeader(req, sessionName, token, ADMIN_SESSION_MS / 1000) });
   }
 
+  // ---- the owner, from Nanoterra ----
+
+  /** POST {base}/nanoterra: the page's own press. The state (192 random bits) goes into this browser's cookie and into Nanoterra's address. */
+  async function nanoterraStart(req: Request, b: Record<string, unknown>, at: number): Promise<Response> {
+    if (!(await limit(`signin|${await visitorOf(req)}`, ADMIN_SIGNIN_LIMITS.signin.limit, ADMIN_SIGNIN_LIMITS.signin.windowMs, at))) return fail(429, "Too many sign-ins. Wait a few minutes.");
+    if (!(await person(b.turnstile, req))) return fail(403, "The person check failed. Try again.");
+    const state = newState();
+    return json({ url: adminAuthorizeUrl(nt!, state) }, 200, { "Set-Cookie": cookieHeader(req, ADMIN_NANOTERRA_COOKIE, state, ADMIN_NANOTERRA_SECONDS) });
+  }
+
+  /** GET /nanoterra/callback, for an admin sign-in that THIS browser started; null for any other (the player's connect then answers it). */
+  async function nanoterraCallback(req: Request, url: URL, at: number): Promise<Response | null> {
+    const kept = readCookie(req, ADMIN_NANOTERRA_COOKIE);
+    const state = url.searchParams.get("state");
+    if (req.method !== "GET" || !kept || !state || !(await sameText(kept, state))) return null;
+    // The state has done its work in every answer from here on: it works once.
+    const back = (fault: AdminNanoterraFault | null, more: string[] = []) => {
+      const headers = new Headers({ Location: fault ? `${page}#nanoterra=${fault}` : page, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+      for (const c of [cookieHeader(req, ADMIN_NANOTERRA_COOKIE, "", 0), ...more]) headers.append("Set-Cookie", c);
+      return new Response(null, { status: 303, headers });
+    };
+    if (!memory(`${base}|nanoterra|${ipOf(req)}`, ADMIN_SIGNIN_LIMITS.nanoterra.limit, ADMIN_SIGNIN_LIMITS.nanoterra.windowMs, at)) return back("failed");
+    const code = url.searchParams.get("code");
+    if (!code) return back(faultOf(url.searchParams.get("error")));
+    try {
+      // The state comes from the COOKIE, and the address from this game's setting: the link gives only the code.
+      if (!/^[A-Za-z0-9_-]{43}$/.test(code) || !(await adminExchange(nt!, code, kept, owner!, options.nanoterra!.fetch ?? ((i, o) => fetch(i, o))))) return back("failed");
+      const token = randomHex(32);
+      await pk.createSession({ idHash: await adminKey(token), address: owner!, createdAt: at, expiresAt: at + ADMIN_SESSION_MS, via: ADMIN_NANOTERRA_VIA });
+      await store.recordLogin({ at, country: countryOf(req), browser: shortBrowser(req.headers.get("User-Agent")) });
+      return back(null, [cookieHeader(req, sessionName, token, ADMIN_SESSION_MS / 1000)]);
+    } catch (e) {
+      report(e);
+      return back("failed");
+    }
+  }
+
   async function signOut(req: Request): Promise<string> {
     const token = readCookie(req, sessionName);
     if (token) await store.endSession(await adminKey(token));
@@ -488,7 +555,9 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     const berryId = path.startsWith(`${base}/nano/`) ? /^[0-9a-f]{32}$/.exec(path.slice(base.length + 6))?.[0] : undefined;
     const passkeyPaths = [`${base}/passkey`, `${base}/passkey/link`, `${base}/passkey/unlink`, `${base}/passkeys`];
     const mine =
-      berryId !== undefined || [`${base}/start`, `${base}/check`, `${base}/signout`, `${base}/nautilus`].includes(path) || (nanchatOn && path === `${base}/nanchat`) || (passkeysOn && passkeyPaths.includes(path));
+      berryId !== undefined || [`${base}/start`, `${base}/check`, `${base}/signout`, `${base}/nautilus`].includes(path) || (nanchatOn && path === `${base}/nanchat`) || (passkeysOn && passkeyPaths.includes(path)) || (nt !== null && path === `${base}/nanoterra`);
+    // The way back from Nanoterra has one address for the player's sign-in and the admin's: this one takes only its own.
+    if (nt && path === CONNECT_PATHS.callback && (!options.domain || url.host === options.domain)) return nanoterraCallback(req, url, now());
     if (!mine) return null;
     try {
       if (options.domain && url.host !== options.domain) return fail(403, `This sign-in belongs to ${options.domain}.`);
@@ -526,6 +595,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
       if (path === `${base}/passkey/link`) return await link(req, b, at);
       if (path === `${base}/passkey/unlink`) return await unlink(req, b, at);
       if (path === `${base}/passkeys`) return await list(req, at);
+      if (path === `${base}/nanoterra`) return await nanoterraStart(req, b, at);
       return await start(req, b, at);
     } catch (e) {
       report(e);
@@ -535,6 +605,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
 
   return {
     base,
+    nanoterra: nt !== null,
     handle,
     session: sessionOf,
     signOut,

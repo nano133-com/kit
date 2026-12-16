@@ -15,6 +15,7 @@ import { ApiError, createApi, type Api } from "../../admin/panel/api.js";
 import { h } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import type { AdminCard } from "../../admin/panel/card.js";
+import { previewHost } from "../../player-signin/host.js";
 import { checkScheme } from "../../player-signin/scheme-check.js";
 import { ADMIN_SIGNIN_BASE, adminLinkDomain, adminPasskeyDomain, type AdminPasskey } from "../types.js";
 
@@ -95,6 +96,8 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
     { class: "owner-passkeys", "aria-labelledby": "n133-passkeys-title" },
     h("h2", { id: "n133-passkeys-title" }, "Passkeys"),
     h("p", { class: "adm-board-note" }, "Sign in with Face ID, Touch ID or your device PIN. A passkey cannot move money."),
+    // A passkey belongs to one domain for good: one made on a preview address opens nothing after the move.
+    previewHost(options.rpId ?? location.hostname) ? h("p", { class: "adm-board-note" }, "A passkey works on this address only. Add a new one when the game has its own domain.") : "",
     items,
     note,
     add,
@@ -126,7 +129,7 @@ export function ownerPasskeys(options: AdminPasskeyOptions): AdminCard {
     );
     if (!l.passkeys.length) items.append(h("li", {}, "No passkey is linked yet."));
     // A line only where it says why a key is missing: a passkey's own session adds and removes nothing.
-    note.textContent = l.canChange ? "" : "You signed in with a passkey. Sign in with your wallet to add or remove a passkey.";
+    note.textContent = l.canChange ? "" : `You signed in with ${l.via === "passkey" ? "a passkey" : "Nanoterra"}. Sign in with your wallet to add or remove a passkey.`;
     showAdd();
   }
 

@@ -314,6 +314,10 @@ do not change what the wallet signs.
    `migrations/0009_admin_passkeys.sql`, `admin_passkeys` and `admin_once`); Firestore: add `admin_once` to the TTL policy. Only a WALLET admin session of the owner links
    or removes a passkey (at most 10), each passkey proves its key when it is linked, and a passkey's login counts only while its link to the current owner address
    exists. Never write your own passkey check for /admin, never let a passkey session link another passkey, and never give `linkedTo` to a session yourself.
+   Offer it on a `*.workers.dev` address too: the card says that a passkey made there works on that address only.
+   **"Continue with Nanoterra" (only if the owner asks; since 0.27.0)**, for a creator with no wallet app: it trusts Nanoterra with /admin. Pass
+   `nanoterra: { clientId, secret, site }` (the connect's own settings) to `createAdminSignin`, ask `adminSignin.handle` BEFORE the connect in the router, put
+   `adminSignin.nanoterra` in the game's public config, and give `adminSignIn` the same as `nanoterra` (a boolean or a promise of one). No migration.
 7. **Tests.** Run `adminSigninConformance` (`@nano133/nanoterra/admin/conformance`) on the game's own chain (its player sign-in and the admin's), and `adminConformance` with
    the admin handler and `adminSignin.session`. A store of your own runs `adminSigninStoreConformance(make, { passkeys: true })` when the passkeys are on.
    A test that pins the handler's route list (`admin.routes`) has `POST /api/admin/sendback` at the end since 0.21.0 ("I sent it", step 15): the route is

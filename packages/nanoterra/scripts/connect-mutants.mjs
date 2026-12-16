@@ -33,10 +33,10 @@ mkdirSync(out, { recursive: true });
 
 /** [id, the rule it takes out, file, the text, its broken form]. Each text must be in the file exactly once. */
 const MUTANTS = [
-  ["M01", "S1 the authorize route", "core.ts", 'export const AUTHORIZE_PATH = "/api/nanoterra/authorize";', 'export const AUTHORIZE_PATH = "/api/nanoterra/authorise";'],
+  ["M01", "S1 the authorize route", "setup.ts", 'export const AUTHORIZE_PATH = "/api/nanoterra/authorize";', 'export const AUTHORIZE_PATH = "/api/nanoterra/authorise";'],
   ["M02", "S1 the client id in the redirect", "core.ts", '    to.searchParams.set("client_id", setup.clientId);\n', ""],
-  ["M03", "S2 a state of 128 bits or more", "core.ts", "const STATE_BYTES = 24;", "const STATE_BYTES = 8;"],
-  ["M04", "S3 a new state at each start", "core.ts", "export const newState = () => b64url(crypto.getRandomValues(new Uint8Array(STATE_BYTES)));", 'export const newState = () => "a".repeat(32);'],
+  ["M03", "S2 a state of 128 bits or more", "setup.ts", "const STATE_BYTES = 24;", "const STATE_BYTES = 8;"],
+  ["M04", "S3 a new state at each start", "setup.ts", "export const newState = () => b64url(crypto.getRandomValues(new Uint8Array(STATE_BYTES)));", 'export const newState = () => "a".repeat(32);'],
   ["M05", "S4/C3 the __Host- name (a copy that treats every host as a dev server)", "core.ts", 'const localUrl = (u: URL) => u.protocol === "http:" && (u.hostname === "localhost"', 'const localUrl = (u: URL) => true || (u.hostname === "localhost"'],
   ["M06", "S4 HttpOnly", "core.ts", "; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax", "; Max-Age=${maxAgeSec}; SameSite=Lax"],
   ["M07", "S4 SameSite=Lax (Strict breaks the return; None lets any site send it)", "core.ts", "; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax", "; Max-Age=${maxAgeSec}; HttpOnly; SameSite=None"],
@@ -109,8 +109,8 @@ const MUTANTS = [
   ["N03", "F1 localDevSecret honoured away from a local dev server", "core.ts", "  const refusedHere = (req: Request) => problem !== null && !localDev(req, origins);", "  const refusedHere = (req: Request) => false && problem !== null;"],
   ["N04", "F1 localDevSecret with Nanoterra itself (no stand-in needed)", "core.ts", "  if (problem && (siteOf(o.site) === null || liveSite(siteOf(o.site)))) throw", "  if (false) throw"],
   ["N05", "F1 localDevSecret with origins that name another site", "core.ts", "  if (problem && o.origins?.length && !o.origins.every(localOrigin)) throw", "  if (false) throw"],
-  ["N06", "F1 the secret's placeholder check (any 43 characters pass)", "core.ts", "  return SECRET_SHAPE.test(s) && kinds(s.slice(3)) >= SECRET_KINDS;", "  return SECRET_SHAPE.test(s);"],
-  ["N07", "F1 the signing key's length", "core.ts", "key.length >= SIGNING_KEY_MIN && kinds(key) >= SIGNING_KEY_KINDS", "key.length > 0"],
+  ["N06", "F1 the secret's placeholder check (any 43 characters pass)", "setup.ts", "  return SECRET_SHAPE.test(s) && kinds(s.slice(3)) >= SECRET_KINDS;", "  return SECRET_SHAPE.test(s);"],
+  ["N07", "F1 the signing key's length", "setup.ts", "key.length >= SIGNING_KEY_MIN && kinds(key) >= SIGNING_KEY_KINDS", "key.length > 0"],
   ["N08", "F1 the Worker answers a weak secret by throwing (Cloudflare's own error page, no guest link)", "worker.ts", "    if (e instanceof ConnectSetupError) return setupWrongConnect(options);\n", ""],
   ["N09", "F4 signIn after a screen gets items: [] (the code before the review)", "core.ts", "    const { items: _none, ...player } = read;", "    const player = read;"],
   ["N10", "F5 the cookies' names from the request, not from origins (the code before the review)", "core.ts", "  return origins && origins.length ? origins.every((x) => localUrl(new URL(x))) : localUrl(new URL(req.url));", "  return localUrl(new URL(req.url));"],
