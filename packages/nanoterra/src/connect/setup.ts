@@ -88,3 +88,9 @@ export async function sameText(a: string, b: string): Promise<boolean> {
   for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return diff === 0;
 }
+
+/** The visitor's IP address as Cloudflare saw it; an IPv6 address by its /64 (one home network). */
+export function visitorIp(req: Request): string {
+  const ip = req.headers.get("CF-Connecting-IP") ?? "local";
+  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") + "::/64" : ip;
+}

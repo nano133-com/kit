@@ -1261,13 +1261,16 @@ owner's wallet, and /admin never holds it.
 **The rules that keep it narrow.**
 
 1. **Nanoterra answers only for the game's creator there**, and only about the one address the game's server asks about (its receive address): the account's
-   own, or a wallet the account linked with its key. The game must be listed and take sign-ins from Nanoterra (`"signin": "exchange"`).
+   own, or a wallet the account linked with its key. The game must be listed and take sign-ins from Nanoterra (`"signin": "exchange"`). A Nanoterra sign-in
+   that was agreed to in NanChat, Nautilus or Berry Wallet opens no admin: anyone can send such a request, and it says nothing about an admin. The creator
+   signs in there with a passkey; a creator with one of those wallets uses it on /admin itself.
 2. **Only a press on /admin starts it** (a POST of the game's own page), with a state in a cookie of its own (`__Host-admin-nanoterra-state`, 10 minutes, once). A
    link that someone else made has a state that is not in this browser's cookie, and nothing is traded for it.
 3. **A player's sign-in from Nanoterra stays a player's.** It has another start, another cookie, another question to Nanoterra and the word `"nanoterra"`, which the
    guard refuses as before. The admin's session has the word `"nanoterra-admin"`, which only this code writes.
 4. **It counts one day, and only while the game has it on.** Take `nanoterra` (or the secret) away, or change the owner address, and it ends at the next request.
-   "Sign out everywhere" ends it too. It cannot add or remove a passkey: that needs the wallet.
+   "Sign out everywhere" ends it too, but a browser that is still signed in to Nanoterra as the creator can press the key again: after a lost or stolen device,
+   sign out on Nanoterra first. It cannot add or remove a passkey: that needs the wallet.
 
 ```ts
 // The Worker: the same client id and secret as the player's connect takes
@@ -1285,7 +1288,7 @@ signIn: adminSignIn({ personCheck, nanoterra: configOf().then((c) => c.nanoterra
 | Route (with `nanoterra`) | Who may call it | What it does |
 |---|---|---|
 | `POST {base}/nanoterra` `{ turnstile? }` | the admin page | the person check and the start limit, then `{ url }` (Nanoterra's authorize address with `for=admin`) and the state cookie |
-| `GET /nanoterra/callback` | the browser, back from Nanoterra | only with this browser's admin state (else `null`: the player's connect answers). Trades the code with `for: "admin"` and the owner address; `{ admin: true, address }` for exactly that address gives a new admin session, the sign-in list row and /admin. A fault gives `/admin#nanoterra=signed_out`, `not_owner` or `failed`, which the gate says in words |
+| `GET /nanoterra/callback` | the browser, back from Nanoterra | only with this browser's admin state (else `null`: the player's connect answers). Trades the code with `for: "admin"` and the owner address; `{ admin: true, address }` for exactly that address gives a new admin session, the sign-in list row and /admin. A fault gives `/admin#nanoterra=not_owner`, `by_link` or `failed`, which the gate says in words |
 
 The store needs `createSession` (the package's three have it); **no migration**. A game's Content Security Policy needs nothing: the page goes there, it loads nothing from there.
 

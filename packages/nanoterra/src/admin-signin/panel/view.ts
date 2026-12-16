@@ -87,8 +87,8 @@ export const ADMIN_NANCHAT_NOTE = "NanChat shows a plain sign-in to this game: i
 
 /** What the gate says when the owner comes back from Nanoterra with no sign-in ("#nanoterra=<fault>"). */
 const NANOTERRA_FAULTS: Record<string, string> = {
-  signed_out: "You are not signed in to Nanoterra. Sign in there, then come back and try again.",
-  not_owner: "That Nanoterra account is not this game's creator.",
+  not_owner: "Sign in at nanoterra.party as this game's creator, then try again.",
+  by_link: "You signed in to Nanoterra with a wallet app. Sign in there with a passkey, or use your wallet here.",
   failed: "Nanoterra did not open the admin. Try again.",
 };
 

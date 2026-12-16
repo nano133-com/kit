@@ -28,7 +28,7 @@
 //   POST {base}/nanoterra      { turnstile? }, from /admin: makes a state, keeps it in a cookie of this browser → { url } (Nanoterra's authorize address, for=admin)
 //   GET  /nanoterra/callback   the way back, ONLY when the link's state is the one in the admin's own state cookie (else null: the player's connect answers
 //                              the same path). Trades the code from the server; Nanoterra must say { admin: true } for the game's CURRENT owner address → a
-//                              NEW admin session { via: "nanoterra-admin" } of one day, and /admin. A fault: /admin#nanoterra=<signed_out|not_owner|failed>
+//                              NEW admin session { via: "nanoterra-admin" } of one day, and /admin. A fault: /admin#nanoterra=<not_owner|by_link|failed>
 //
 // No other page can start it (the start is a POST of the game's own page), a link that someone else made has a state that is not in this browser's cookie,
 // and a player's sign-in from Nanoterra (its own start, its own cookie, via "nanoterra") never makes an admin session. It links no passkey.
@@ -72,7 +72,7 @@ import {
   type NautilusOptions,
   type RequestCheck,
 } from "@nano133/signin";
-import { CONNECT_PATHS, newState, sameText } from "../connect/setup.js";
+import { CONNECT_PATHS, newState, sameText, visitorIp } from "../connect/setup.js";
 import { ADMIN_SESSION_MS, adminAccess } from "../admin/guard.js";
 import { fail, json, memoryLimiter, readLimited, sameOrigin } from "../admin/http.js";
 import type { AdminLogin } from "../admin/store.js";
@@ -527,7 +527,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
       for (const c of [cookieHeader(req, ADMIN_NANOTERRA_COOKIE, "", 0), ...more]) headers.append("Set-Cookie", c);
       return new Response(null, { status: 303, headers });
     };
-    if (!memory(`${base}|nanoterra|${ipOf(req)}`, ADMIN_SIGNIN_LIMITS.nanoterra.limit, ADMIN_SIGNIN_LIMITS.nanoterra.windowMs, at)) return back("failed");
+    if (!memory(`${base}|nanoterra|${visitorIp(req)}`, ADMIN_SIGNIN_LIMITS.nanoterra.limit, ADMIN_SIGNIN_LIMITS.nanoterra.windowMs, at)) return back("failed");
     const code = url.searchParams.get("code");
     if (!code) return back(faultOf(url.searchParams.get("error")));
     try {

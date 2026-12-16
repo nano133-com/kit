@@ -125,7 +125,7 @@ const MUTANTS = [
   ["N18", "the setting of the site before ignored (no way back)", "../sites.ts", "  if (liveSite(site)) return site;", "  if (liveSite(site)) return NANOTERRA_SITE;"],
 ];
 
-const files = ["core.ts", "screens.ts", "node.ts", "worker.ts", "../sites.ts"];
+const files = ["core.ts", "setup.ts", "screens.ts", "node.ts", "worker.ts", "../sites.ts"];
 /** M15: after the compare, the link's state and the cookie's are the same text, so sending either is the same request. */
 const EXPECTED_LIVE = new Set(["M15"]);
 const rows = [];

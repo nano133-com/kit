@@ -13,7 +13,10 @@
 - **The owner's passkeys work on a preview address** (`*.workers.dev`): the Passkeys card says there that a passkey works on that address only. A game whose page
   hides them there (`previewHost`, as the starter did) takes that condition out. The players' passkeys stay off there, and the admin's note says "Your players'
   passkeys turn on when your game has its own domain." (was "Passkeys turn on ...").
-- The connect's paths, setup checks, state and compare moved to a file of their own (`connect/setup.ts`), with no change; every export stays where it was.
+  - Nanoterra makes no admin code for a sign-in there that came from a wallet app's request (NanChat, Nautilus, Berry Wallet): anyone can send such a request. It
+    says one word for "signed out" and "another account", so a game never learns who is signed in there. The old site, nano133.com, has no such way.
+- The connect's paths, setup checks, state, compare and `visitorIp` moved to a file of their own (`connect/setup.ts`), with no change; every export stays where
+  it was.
 - **What a game must change:** nothing, if it wants neither. For "Continue with Nanoterra": the option on the server and in the panel, `adminSignin.handle` asked
   before the connect, and its value in the game's public config.
 - `test/admin-signin-nanoterra.test.ts` holds the ways in that must stay shut; ten broken copies of the rules each failed it or the guard's grid.

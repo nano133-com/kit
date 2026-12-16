@@ -37,13 +37,13 @@ import { oneSpelling } from "../base64url.js";
 import { unpackRecord } from "../character/record.js";
 import { validAddress } from "../shop/address.js";
 import { liveSite, siteOf } from "../sites.js";
-import { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, TOKEN_PATH, b64url, connectSetupProblem, newState, randomHex, sameText, setupOf, sha256Hex, type ConnectSetup } from "./setup.js";
+import { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, TOKEN_PATH, b64url, connectSetupProblem, newState, randomHex, sameText, setupOf, sha256Hex, visitorIp, type ConnectSetup } from "./setup.js";
 import { errorHtml, pageHeaders, shortAddress, signInHtml, switchHtml, type ConnectErrorKey, type ConnectScreens } from "./screens.js";
 
 /** The site that a live game trades codes with: nanoterra.party, or nano133.com (Nanoterra's site before) for a game that names it (../sites.ts). */
 export { NANOTERRA_OLD_SITE, NANOTERRA_SITE, siteOf } from "../sites.js";
 /** The paths, the shape of the settings, the state and the compare: shared with the admin's sign-in from Nanoterra (./setup.ts). */
-export { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, SIGNING_KEY_MIN, TOKEN_PATH, connectSetupProblem, newState, sameText, setupOf, strongSecret, strongSigningKey } from "./setup.js";
+export { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, SIGNING_KEY_MIN, TOKEN_PATH, connectSetupProblem, newState, sameText, setupOf, strongSecret, strongSigningKey, visitorIp } from "./setup.js";
 export type { ConnectSetup } from "./setup.js";
 /** A code is 32 random bytes in base64url. */
 const CODE = /^[A-Za-z0-9_-]{43}$/;
@@ -583,9 +583,9 @@ export function setupWrongConnect(o: Pick<ConnectOptions, "screens" | "after" | 
   return { ready: false, start: answer, callback: answer, confirm: answer, cancel: answer, handle };
 }
 
-// ---- The memory limit and the visitor ----
+// ---- The memory limit ----
 
-// Moved from the starter's src/worker/ratelimit.ts (the memory layer) and src/worker/http.ts (visitorIp), unchanged.
+// Moved from the starter's src/worker/ratelimit.ts (the memory layer), unchanged. (`visitorIp`, from its src/worker/http.ts, is in ./setup.ts.)
 
 const memory = new Map<string, { count: number; until: number }>();
 
@@ -601,11 +601,6 @@ export function memoryLimit(key: string, limit: number, windowMs: number, now = 
   return hit.count <= limit;
 }
 
-/** The visitor's IP address as Cloudflare saw it; an IPv6 address by its /64 (one home network). */
-export function visitorIp(req: Request): string {
-  const ip = req.headers.get("CF-Connecting-IP") ?? "local";
-  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") + "::/64" : ip;
-}
 
 
 // ---- Moved from the starter's src/worker/http.ts (the cookie helpers of this flow) ----
