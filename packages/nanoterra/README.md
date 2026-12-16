@@ -17,7 +17,7 @@ themselves. This package gives your game these things:
 - **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
 - **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's rules for paid rounds in /admin.
 - **The clock** (`/clock`, since 0.22.0): one small Cloudflare Worker that holds one cron trigger and starts the timed job of every game of the account (the shop's payment scan and the clean-ups). For an account with more than 5 games: the Workers Free plan gives one account 5 cron triggers. Server code: two lines for the clock, and 10 lines in each game.
-- **An Unreal Engine web game** (`/unreal`, `/unreal/body`, since 0.22.0): the page's half of the bridge between a web page and an Unreal Engine 5.9 game built for the web. One line each way, never a command: the page tells the game the look that the player wears, the game tells the page what happened, and the game can draw the player's Nanoterra character. The game's half is a C++ plugin in the public starter; this package ships no C++.
+- **A game engine's web build, Unreal Engine or Unity** (`/engine`, `/engine/body`, since 0.22.0; named `/unreal` before 0.25.0): the page's half of the bridge between a web page and an Unreal Engine 5.9 game built for the web. One line each way, never a command: the page tells the game the look that the player wears, the game tells the page what happened, and the game can draw the player's Nanoterra character. The game's half is a C++ plugin in the public starter; this package ships no C++.
 
 It replaces `@nano133/character` 0.1.0, `@nano133/ticket` 0.1.0 and `@nano133/looks` 0.1.0
 (see "Moving from the three old packages"). The signature checks, checkout and late returns stay in their own packages
@@ -108,8 +108,8 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/connect/style.css` | the screens' stylesheet on the `--n133-*` tokens (since 0.17.0) | no | 8.4 kB of CSS (not minified) |
 | `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nano133.com, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
 | `@nano133/nanoterra/clock` | the clock Worker, for a Cloudflare account with more than 5 games: `createClock` (one cron trigger starts every game's timed job through service bindings, and "Run now" for the owner), `runClock`, `clockGames` (server code; since 0.22.0; see "The clock") | no | 1.0 kB (988 B; 1.7 kB minified); it imports nothing |
-| `@nano133/nanoterra/unreal` | the page's half of the bridge to an Unreal Engine web game: `tellGame`, `stateLine`, `onGame`, `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer`, `readLine` and the three readers of a word (since 0.22.0; see "An Unreal Engine web game") | no | 0.9 kB (896 B; 1.7 kB minified); it imports no other code |
-| `@nano133/nanoterra/unreal/body` | the kit's character built in the page and drawn by the engine: `startBody`, and its bytes and pose (`bodyBytes`, `writePose`, `writeMatrix`) (since 0.22.0) | yes | 22.0 kB with the character's builder (which `/character` shares); 2.5 kB of it is the body's own |
+| `@nano133/nanoterra/engine` | the page's half of the bridge to an Unreal Engine web game: `tellGame`, `stateLine`, `onGame`, `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer`, `readLine` and the three readers of a word (since 0.22.0; see "An Unreal Engine web game") | no | 0.9 kB (896 B; 1.7 kB minified); it imports no other code |
+| `@nano133/nanoterra/engine/body` | the kit's character built in the page and drawn by the engine: `startBody`, and its bytes and pose (`bodyBytes`, `writePose`, `writeMatrix`) (since 0.22.0) | yes | 22.0 kB with the character's builder (which `/character` shares); 2.5 kB of it is the body's own |
 
 Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock and the two Unreal paths 2026-12-13, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
 All four paths together: 23.6 kB. A test of the package proves that the record, the ticket, the looks and the small part import no package at all.
@@ -3183,7 +3183,12 @@ nothing promises that it stays. A payment scan should stand on documented behavi
 - [Service bindings: RPC](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/): `WorkerEntrypoint`, the `entrypoint` field.
 - [Cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 
-## An Unreal Engine web game (`/unreal`, `/unreal/body`; since 0.22.0)
+## A game engine's web build: Unreal Engine or Unity (`/engine`, `/engine/body`; since 0.22.0, with this name since 0.25.0)
+
+**The same bridge serves every engine that builds for the web.** It was made for Unreal Engine first, and this section says "Unreal" in most places. A Unity web
+game uses the same two paths with no change: its game half is three files of the public starter
+[nano133-com/nano-unity-starter](https://github.com/nano133-com/nano-unity-starter) (`NanoPage.jslib`, `NanoPage.cs`, `NanoBody.cs`) in place of the C++ plugin.
+Before 0.25.0 the paths were `/unreal` and `/unreal/body`; those names are gone.
 
 **Nano in an Unreal Engine game that runs in the browser.** Unreal Engine 5.9 can build a game for the web (WebAssembly and WebGPU; Epic calls the
 target Experimental). In such a build the game is a canvas inside a web page. This package is JavaScript, and it runs in that page, over the canvas:
@@ -3191,7 +3196,7 @@ the shop, the pay sheet, the sign-in, the player's character. The game and the p
 **page's half** of that bridge:
 
 ```ts
-import { stateLine, tellGame, onGame, readWhole, holdPointer } from "@nano133/nanoterra/unreal";
+import { stateLine, tellGame, onGame, readWhole, holdPointer } from "@nano133/nanoterra/engine";
 
 tellGame(stateLine(wornLook(), sheetOpen));              // the page tells the game: "body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0"
 onGame("round", (w) => ({ result: readWhole(w.result) }), (round) => { /* the game told the page: show it */ });
@@ -3219,9 +3224,9 @@ the browser
     over the canvas       this package: the Looks sheet, the pay sheet, the sign-in sheet       your page's script
     between them          one line each way
 
-  the page's half   @nano133/nanoterra/unreal        tellGame(line)   ->  window.nanoPage.set(line)        ->  NanoPage::Poll(Line)
+  the page's half   @nano133/nanoterra/engine        tellGame(line)   ->  window.nanoPage.set(line)        ->  NanoPage::Poll(Line)
   (JavaScript)                                       onGame(name, …)  <-  'nano-game' window event         <-  NanoPage::Tell(Line)
-                    @nano133/nanoterra/unreal/body   startBody(look)  ->  window.nanoPage.body(bytes)      ->  UNanoBodyComponent
+                    @nano133/nanoterra/engine/body   startBody(look)  ->  window.nanoPage.body(bytes)      ->  UNanoBodyComponent
                                                      each frame       ->  window.nanoPage.pose(floats)         (draws the body)
                                                      each frame       <-  window.nanoPage.motion()
 
@@ -3242,7 +3247,7 @@ plugin's `NanoPage.h` says so, and `NanoPage.cpp` does it).
 | An Unreal Engine 5.9 project in C++ that builds for the web | The steps are a guide: [Put an Unreal Engine 5.9 game on the web](https://nano133.com/guides/put-an-unreal-game-on-the-web). The starter's README lists the computer and the programs. |
 | The Nano Page plugin | Copy `Plugins/NanoPage` from the [starter](https://github.com/nano133-com/nano-unreal-starter) into your project's `Plugins` folder. |
 | A page script | A JavaScript module of your own that the game's page loads. See "Where the page lives". |
-| `three` | Only for the player's character (`/unreal/body`). The bridge needs none. |
+| `three` | Only for the player's character (`/engine/body`). The bridge needs none. |
 
 **In the project**, three small changes name the plugin (the starter's files show each one):
 
@@ -3275,15 +3280,15 @@ headers for an Unreal page: copy the starter's `web/src/shared/security.ts`, or 
 ### Install for an Unreal game
 
 ```sh
-npm install @nano133/nanoterra          # the bridge: /unreal
-npm install @nano133/nanoterra three    # with the player's character: /unreal/body
+npm install @nano133/nanoterra          # the bridge: /engine
+npm install @nano133/nanoterra three    # with the player's character: /engine/body
 ```
 
-**Why two paths.** `three` is an optional peer dependency of this package (`>=0.174.0`), as it is for `/character`. `/unreal` imports no Three.js
-and no other code of the package: 0.9 kB. A game that shows its own character loads that and nothing more. `/unreal/body` is the part that draws the
+**Why two paths.** `three` is an optional peer dependency of this package (`>=0.174.0`), as it is for `/character`. `/engine` imports no Three.js
+and no other code of the package: 0.9 kB. A game that shows its own character loads that and nothing more. `/engine/body` is the part that draws the
 kit's character: it imports Three.js and the character's builder (22.0 kB without Three.js). In the starter's build that chunk, with Three.js in it,
 is 395 kB (99 kB gzip). Load it with `import()` after the game is on the page, so that it never slows the first screen. A test of the package proves
-that `/unreal` loads with Three.js refused, and that the same loader stops `/unreal/body`.
+that `/engine` loads with Three.js refused, and that the same loader stops `/engine/body`.
 
 ### The least that works
 
@@ -3315,7 +3320,7 @@ The plugin works in a web build only. On every other platform each call does not
 **In the page (your script):**
 
 ```ts
-import { holdPointer, onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+import { holdPointer, onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/engine";
 
 let sheetOpen = false;
 function showInGame() {
@@ -3384,7 +3389,7 @@ rest). The lines wait in a short queue in the game (past 64 waiting lines the ol
 arrives as a window event named `nano-game`, with the line as the event's `detail`, in the order told.
 
 ```ts
-import { onGame, readColor, readFlag, readLine, readWhole } from "@nano133/nanoterra/unreal";
+import { onGame, readColor, readFlag, readLine, readWhole } from "@nano133/nanoterra/engine";
 
 readLine("round result=1 seconds=12.50 crates=0");
 // { name: "round", words: { result: "1", seconds: "12.50", crates: "0" } }
@@ -3435,7 +3440,7 @@ The whole path of a look that a player buys, with the part of the package that d
 ```ts
 import { checkLooks, isOutfit, type Change, type Look } from "@nano133/nanoterra/looks";
 import { mountShop } from "@nano133/nanoterra/shop/panel";
-import { holdPointer, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+import { holdPointer, stateLine, tellGame } from "@nano133/nanoterra/engine";
 import list from "../looks.json" with { type: "json" };
 
 type Outfit = Look & { change: Change };
@@ -3478,7 +3483,7 @@ mountShop(document.body, {
 showInGame();
 ```
 
-`examples/unreal-page.ts` in the package is this page script whole, with a line of the game's own and the kit's character. The package's tests
+`examples/engine-page.ts` in the package is this page script whole, with a line of the game's own and the kit's character. The package's tests
 type-check it against the package's own types. The starter's `web/src/client/main.ts` is the same shape with a sign-in sheet and an account menu.
 
 **The check in step 3 is for honesty of the screen, not for safety.** A player can type any `body=` and `hat=` into the console and see that look on
@@ -3508,7 +3513,7 @@ Tell the game too (`sheet=1` in the line), so that the game waits. The starter's
 
 Count every sheet. The starter's `sheetOpen` is true while the shop, the sign-in sheet or its account menu is open.
 
-### The player's character (`/unreal/body`)
+### The player's character (`/engine/body`)
 
 A player who arrives from Nanoterra brings a character (a `record`: see "The record"). This path builds that character in the page, with the
 package's own code, and the game draws it. The game has no copy of the character's code: the page sends the finished shapes once, and then a pose
@@ -3531,13 +3536,13 @@ game hides or shows its own character there. With no body from the page the comp
 **In the page**, after the game is there:
 
 ```ts
-import { onBody, whenGameIsThere } from "@nano133/nanoterra/unreal";
-import type { Body } from "@nano133/nanoterra/unreal/body";
+import { onBody, whenGameIsThere } from "@nano133/nanoterra/engine";
+import type { Body } from "@nano133/nanoterra/engine/body";
 
 let body: Body | null = null;
 
 whenGameIsThere(() => {
-  void import("@nano133/nanoterra/unreal/body")           // Three.js loads now, not with the first screen
+  void import("@nano133/nanoterra/engine/body")           // Three.js loads now, not with the first screen
     .then(({ startBody }) => {
       body = startBody({ record: null, shirt: "#4aa8ff" });   // the kit's first body, at once
       body?.set({ record: playerRecord, shirt: null });       // then the player's own, when you have it
@@ -3555,6 +3560,8 @@ onBody((shown) => { /* { ok: 1, toon: 10596, ink: 8940, bones: 28 }: the game sh
 | `body.wave()` | The kit's wave. |
 | `body.stop()` | Takes the body away: the page gives the game an empty body, the game shows its own again, and the frames end. |
 | `options.head` | `{ lift?, scale? }`: the head's frame that the game gets after the bones (the plugin's `Head()`). It is the kit's head socket (round the middle of the head), lifted by `lift` (default `HEAD_LIFT`, 0.3: the top of the head) and made `scale` times larger (default 1). The starter's hats are made for a smaller head, and it gives `{ head: { scale: 0.42 / 0.34 } }`. |
+| `options.frames` | Since 0.25.0. More of the kit's sockets as frames, after the head's and in this order: `["hand"]` (the right hand's grip: a held thing stands along its +Y, which points the way the body faces), `"back"`. The game gets one matrix more for each. Default: none. |
+| `options.ink` | Since 0.25.0. `false`: no ink hull, and the kit's shapes at quality "low", for a game that is not drawn in the toon look. The bytes are about half the size. Default `true`. |
 
 Each frame (`requestAnimationFrame`) the page reads `window.nanoPage.motion()` (the game says how the actor moves: metres a second over the ground,
 in the air or not, metres a second up), moves the character with the kit's own walk, run and jump, and writes the pose. It sets the
@@ -3592,7 +3599,7 @@ pose only when every number in it is finite.
 
 ### What the paths export
 
-`@nano133/nanoterra/unreal` (no Three.js):
+`@nano133/nanoterra/engine` (no Three.js):
 
 | Export | What |
 |---|---|
@@ -3606,7 +3613,7 @@ pose only when every number in it is finite.
 | `holdPointer(sheetOpen)` | the pointer, for a sheet of the page |
 | `STATE_LIMIT`, `TOLD_LIMIT` | 255 and 200: the plugin's two line lengths |
 
-`@nano133/nanoterra/unreal/body` (Three.js):
+`@nano133/nanoterra/engine/body` (Three.js):
 
 | Export | What |
 |---|---|
@@ -3634,7 +3641,7 @@ window.nanoPage.body(new Uint8Array(0));                              // takes t
 **In your page's tests, with no engine.** A stand-in for the game is one object and two events. This is how the package's own tests do it:
 
 ```ts
-import { onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/unreal";
+import { onGame, readWhole, stateLine, tellGame } from "@nano133/nanoterra/engine";
 
 const got: string[] = [];
 tellGame(stateLine({ change: { body: "#ff8a3d" } }, false));          // before the game: it waits
@@ -3710,7 +3717,7 @@ Epic's own `index.html`.
 - The guide to the engine's web build: [Put an Unreal Engine 5.9 game on the web](https://nano133.com/guides/put-an-unreal-game-on-the-web).
 - The guide to the shop in such a game: <https://nano133.com/guides/sell-looks-in-an-unreal-web-game>.
 - In this README: "The shop" (the Looks sheet, the pay sheet, the server), "The looks ladder" (`looks.json`), "The character" and "The record" (what
-  `/unreal/body` builds), "The player's sign-in".
+  `/engine/body` builds), "The player's sign-in".
 
 ## The colour tokens of the panels (since 0.17.1)
 

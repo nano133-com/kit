@@ -1,6 +1,6 @@
-// "@nano133/nanoterra/unreal": the PAGE's half of the bridge between a web page and an Unreal Engine web (Wasm) game.
+// "@nano133/nanoterra/engine": the PAGE's half of the bridge between a web page and an Unreal Engine web (Wasm) game.
 //
-//   import { stateLine, tellGame, onGame, holdPointer } from "@nano133/nanoterra/unreal";
+//   import { stateLine, tellGame, onGame, holdPointer } from "@nano133/nanoterra/engine";
 //   tellGame(stateLine(wornLook, sheetOpen));                                       // "body=ff8a3d hat=cap hatcolor=1c6e4f sheet=0"
 //   onGame("round", (w) => ({ result: readWhole(w.result) }), (round) => { /* show it */ });
 //
@@ -21,7 +21,7 @@
 //     player can make any event in the browser's console.
 //
 // This file imports nothing that runs and loads no Three.js: a game with its own character pays for the bridge only. The player's character (the kit's,
-// built in the page and drawn by the engine) is the path "@nano133/nanoterra/unreal/body", which does load Three.js.
+// built in the page and drawn by the engine) is the path "@nano133/nanoterra/engine/body", which does load Three.js.
 //
 // Nothing here runs when the file loads: it reads `window` and `document` only inside a call, so the path loads in Node too.
 
@@ -136,7 +136,7 @@ export function onWorn(heard: (worn: Worn) => void): () => void {
 /** "body": the game shows the page's body (ok 1) with these counts of vertices and bones, or its own body (ok 0). */
 export type BodyShown = { ok: number; toon: number; ink: number; bones: number };
 
-/** Calls `heard` each time the game took or refused a body of "@nano133/nanoterra/unreal/body" (the plugin's body component sends the line). */
+/** Calls `heard` each time the game took or refused a body of "@nano133/nanoterra/engine/body" (the plugin's body component sends the line). */
 export function onBody(heard: (body: BodyShown) => void): () => void {
   return onGame("body", (w) => ({ ok: readWhole(w.ok), toon: readWhole(w.toon), ink: readWhole(w.ink), bones: readWhole(w.bones) }), heard);
 }

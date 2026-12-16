@@ -453,15 +453,15 @@ trigger (step 13). README "The clock" has every file in full.
 `["constructor", "tick"]`. `wrangler deploy --dry-run` of the clock prints one binding for each game (`my-game#Clock`). After the owner's deploy the
 clock's log has one line for each game and a `"run":"done"` line every 10 minutes.
 
-## 19. An Unreal Engine web game: the page's half of the bridge (`/unreal`, `/unreal/body`; since 0.22.0)
+## 19. An Unreal Engine web game: the page's half of the bridge (`/engine`, `/engine/body`; since 0.22.0)
 
 In an Unreal Engine 5.9 web build the game is a canvas inside a web page, and the kit runs in that page, over the canvas. The game's half of the
 bridge is C++: the Nano Page plugin, the folder `Plugins/NanoPage` of the public starter nano133-com/nano-unreal-starter. The package ships no C++:
 copy the plugin's folder into the project, and never copy kit code into the C++. README "An Unreal Engine web game" has every step, and
-`examples/unreal-page.ts` is a whole page script.
+`examples/engine-page.ts` is a whole page script.
 
 1. **Ask the owner** whether the player is the kit's character (the player's Nanoterra character, drawn by the game) or the game's own. The game's
-   own: import only `/unreal`, which loads no Three.js. The kit's: `/unreal/body` too, with `import()` inside `whenGameIsThere`, never with a static
+   own: import only `/engine`, which loads no Three.js. The kit's: `/engine/body` too, with `import()` inside `whenGameIsThere`, never with a static
    import; the game's C++ puts the plugin's `UNanoBodyComponent` on the player's actor.
 2. **The page tells the game one line of state:** `tellGame(stateLine(look, sheetOpen))`, after every change (a look worn, a sheet opened or closed,
    the player read again). Never call `window.nanoPage` at the page's start: the game puts it there seconds later, and `tellGame` keeps the line.

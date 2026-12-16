@@ -64,7 +64,7 @@ prize. Follow `packages/three/ai/SPEC.md` step by step.
 Use it when a game wants the player's Nanoterra identity: a sign-in ticket (a game on a
 **static site**), the player's character in a Three.js scene, or the looks ladder for a game
 that sells looks, a friends list, an options menu, emotes, the player's sign-in, or a shop for its looks. One package; the main paths: `/ticket`, `/character` (and `/character/record`
-with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`, `/admin-signin`, `/shop`, `/connect`, `/maintenance`, `/clock` and `/unreal` (with `/unreal/body`). Follow `packages/nanoterra/ai/SPEC.md` step by step.
+with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`, `/admin-signin`, `/shop`, `/connect`, `/maintenance`, `/clock` and `/engine` (with `/engine/body`). Follow `packages/nanoterra/ai/SPEC.md` step by step.
 
 - **The ticket** (`/ticket`): a game with a server uses the code exchange, not this. A ticket
   proves nothing to a server: never give a sale, a prize or a score on it. Ask "Sign in as
@@ -164,12 +164,12 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   in a package, and give the game's Node tests the stand-in for it. Never take a selling game's own trigger away before the clock runs the game.
   "Run now" stays off (no `RUN_KEY`, `"workers_dev": false`) unless the owner asks; never print, log or commit the key.
 
-- **An Unreal Engine web game** (`/unreal`, `/unreal/body`; since 0.22.0; SPEC step 19): the page's half of the bridge to an Unreal Engine 5.9 web
+- **An Unreal Engine web game** (`/engine`, `/engine/body`; since 0.22.0; SPEC step 19): the page's half of the bridge to an Unreal Engine 5.9 web
   build. The game's half is the C++ plugin `Plugins/NanoPage` of nano133-com/nano-unreal-starter: the package ships no C++, and no kit code goes into
   the C++. One line each way, never a command. `tellGame(stateLine(look, sheetOpen))` says only how things look: never a rule, a score or a speed (a
   player can type any line into the console). A line of the game (`onGame`) is a fact for the screen only: never a sale, a prize or a score on a line
-  alone. Never call `window.nanoPage` at the page's start: `tellGame` keeps the line until the game is there. `/unreal` loads no Three.js; import
-  `/unreal/body` only with `import()` inside `whenGameIsThere`, and only when the game draws the kit's character. The body is a drawing only: the
+  alone. Never call `window.nanoPage` at the page's start: `tellGame` keeps the line until the game is there. `/engine` loads no Three.js; import
+  `/engine/body` only with `import()` inside `whenGameIsThere`, and only when the game draws the kit's character. The body is a drawing only: the
   same collider, speed and jump for every body.
 
 ## Working in this repository

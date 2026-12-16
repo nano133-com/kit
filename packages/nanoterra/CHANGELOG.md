@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.0 (2026-12-15)
+
+- **The engine bridge has a neutral name: `/engine` and `/engine/body`** (they were `/unreal` and `/unreal/body`). The contract is one line each way
+  and a body as bytes, and it serves any engine that builds for the web: Unreal Engine (the public starter `nano-unreal-starter`) and Unity (the public
+  starter `nano-unity-starter`: its game half is `NanoPage.jslib`, `NanoPage.cs` and `NanoBody.cs`). No name of a function, a type or a word of a line
+  changed, and neither did the bytes.
+- **`startBody` has two new options.** `frames: ["hand"]` sends more of the kit's sockets as frames after the head's (the right hand's grip, the
+  back), so that the game can put a held thing in the hand. `ink: false` leaves the ink hull out and builds the kit's shapes at quality "low", for a
+  game that is not drawn in the toon look: the bytes are about half the size.
+- **What a game must change:** the two import paths, `@nano133/nanoterra/unreal` to `@nano133/nanoterra/engine` and
+  `@nano133/nanoterra/unreal/body` to `@nano133/nanoterra/engine/body`. **The old paths are gone**: there is no alias. `examples/unreal-page.ts` is
+  `examples/engine-page.ts`. Nothing else changes.
+
 ## 0.24.1 (2026-12-15)
 
 - **No bar at the left.** Two of the package's default looks marked a line with a 4 px bar at its left, the stock look of a generated page. Both are a

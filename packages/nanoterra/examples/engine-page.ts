@@ -7,8 +7,8 @@ import "@nano133/nanoterra/shop/style.css";
 import type { LookRecord } from "@nano133/nanoterra/character/record";
 import { checkLooks, isOutfit, type Change, type Look } from "@nano133/nanoterra/looks";
 import { mountShop } from "@nano133/nanoterra/shop/panel";
-import { holdPointer, onBody, onGame, onWorn, readWhole, stateLine, tellGame, whenGameIsThere } from "@nano133/nanoterra/unreal";
-import type { Body } from "@nano133/nanoterra/unreal/body";
+import { holdPointer, onBody, onGame, onWorn, readWhole, stateLine, tellGame, whenGameIsThere } from "@nano133/nanoterra/engine";
+import type { Body } from "@nano133/nanoterra/engine/body";
 
 // ---- the looks (in a game: looks.json, read by the page and by the server) ----
 
@@ -98,7 +98,7 @@ onBody(() => {});
 // Three.js and the character load now, after the game is on the page, not with the first screen. A game with its own character leaves this part out.
 
 whenGameIsThere(() => {
-  void import("@nano133/nanoterra/unreal/body")
+  void import("@nano133/nanoterra/engine/body")
     .then(({ startBody }) => {
       // The kit's first body first (the game shows a body at once); showInGame then gives it the player's own.
       body = startBody({ record: null, shirt: FREE.change.body });

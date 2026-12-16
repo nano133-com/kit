@@ -1,6 +1,6 @@
-// "@nano133/nanoterra/unreal/body": the player's body in an Unreal Engine web game: the kit's character, built in the page and drawn by the game.
+// "@nano133/nanoterra/engine/body": the player's body in an Unreal Engine web game: the kit's character, built in the page and drawn by the game.
 //
-//   import { startBody } from "@nano133/nanoterra/unreal/body";      // load it with import(), after the game is on the page
+//   import { startBody } from "@nano133/nanoterra/engine/body";      // load it with import(), after the game is on the page
 //   const body = startBody({ record: null, shirt: "#4aa8ff" });       // null: this game build draws no body of the page
 //   body?.set({ record, shirt });  body?.wave();  body?.stop();
 //
@@ -12,10 +12,11 @@
 // A body is a drawing and nothing more: no collision and no mass. Keep the actor's collider, weight, speed and jump the same for every body.
 //
 // This path loads Three.js and the kit's character (in the starter's build the chunk is 395 kB, 99 kB gzip). A game with its own character never
-// imports it, and a game with the kit's character loads it with import() after the game is on the page, so that it never slows the first screen. The bridge with no Three.js is "@nano133/nanoterra/unreal".
+// imports it, and a game with the kit's character loads it with import() after the game is on the page, so that it never slows the first screen. The bridge with no Three.js is "@nano133/nanoterra/engine".
 
 import * as THREE from "three";
 import { createCharacter, DEFAULT_RECORD, HEIGHT, recordProblem, type Character, type LookRecord } from "../character/index.js";
+import type { SocketName } from "../character/sockets.js";
 import { INK, INK_WIDTH } from "../character/toon.js";
 import { bodyBytes, MATRIX_FLOATS, writePose } from "./bytes.js";
 
@@ -59,6 +60,16 @@ export type StartBodyOptions = {
    * `scale` times larger (default 1). The starter's hats are made for a smaller head than the kit's, and it gives `scale: 0.42 / 0.34`.
    */
   head?: { lift?: number; scale?: number };
+  /**
+   * More frames, after the head's, in this order: the kit's sockets as they are ("hand": the right hand's grip, where a held thing stands along +Y;
+   * "back"). The game gets one matrix for each, after the bones and the head's frame. Since 0.25.0. Default: none.
+   */
+  frames?: readonly SocketName[];
+  /**
+   * False: no ink hull, and the kit's shapes at its quality "low" (a game that is not drawn in the toon look, or a small character). The bytes are
+   * about half the size. Since 0.25.0. Default true.
+   */
+  ink?: boolean;
 };
 
 export type Body = {
@@ -72,7 +83,7 @@ export type Body = {
 
 /**
  * Starts the body. Null when this game build has no room for one (a build without the plugin's body calls): the game keeps its own body.
- * `window.nanoPage` must be there (the 'nano-page' event: `whenGameIsThere` of "@nano133/nanoterra/unreal").
+ * `window.nanoPage` must be there (the 'nano-page' event: `whenGameIsThere` of "@nano133/nanoterra/engine").
  */
 export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body | null {
   const game = page();
@@ -83,6 +94,8 @@ export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body
   /** The kit's ink colour, linear. */
   const ink = new THREE.Color(INK);
   const headScale = options.head?.scale ?? 1;
+  const frames = options.frames ?? [];
+  const withInk = options.ink !== false;
   let character: Character | null = null;
   let look: BodyLook = { record: null, shirt: null };
   let stopped = false;
@@ -102,7 +115,7 @@ export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body
     return { toon: toon as THREE.SkinnedMesh | null, ink: hull as THREE.SkinnedMesh | null };
   };
 
-  /** Sends the shapes. The game answers with a "body" line (`onBody` of "@nano133/nanoterra/unreal"). */
+  /** Sends the shapes. The game answers with a "body" line (`onBody` of "@nano133/nanoterra/engine"). */
   function sendShapes(): boolean {
     if (!character) return false;
     const parts = meshes(character);
@@ -111,7 +124,7 @@ export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body
     try {
       // The kit's flat shadow disc stays out: the engine casts a real shadow.
       const bytes = bodyBytes(
-        { toon: parts.toon, ink: parts.ink },
+        { toon: parts.toon, ink: withInk ? parts.ink : null },
         { unitHeight: HEIGHT, inkPixels: INK_WIDTH * canvasScale(), ink: [ink.r, ink.g, ink.b], skipBones: ["shadow"] },
       );
       return bytes.length <= send.bodyLimit && send.body(bytes);
@@ -125,7 +138,7 @@ export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body
     if (next.record && recordProblem(next.record)) return false;
     const colors = next.shirt ? { shirt: next.shirt } : null;
     try {
-      if (!character) character = createCharacter({ ...(next.record ? { record: next.record } : {}), ...(colors ? { colors } : {}), quality: "high" });
+      if (!character) character = createCharacter({ ...(next.record ? { record: next.record } : {}), ...(colors ? { colors } : {}), quality: withInk ? "high" : "low" });
       else {
         // The kit builds new shapes for another base, hair or clothes, and only paints for a colour. The game needs the
         // shapes again in both cases: the colours are in them.
@@ -153,9 +166,10 @@ export function startBody(first: BodyLook, options: StartBodyOptions = {}): Body
     if (!toon) return;
     // The head's frame: the kit's head socket, lifted to the top of the head.
     hat.multiplyMatrices(character.socket("head").matrixWorld, lift);
-    const count = toon.skeleton.bones.length + 1;
+    const count = toon.skeleton.bones.length + 1 + frames.length;
     if (1 + count * MATRIX_FLOATS > pose.length) return;
-    writePose(pose, toon.skeleton, [{ matrix: hat.elements, scale: headScale }], scratch);
+    const body = character;
+    writePose(pose, toon.skeleton, [{ matrix: hat.elements, scale: headScale }, ...frames.map((name) => ({ matrix: body.socket(name).matrixWorld.elements }))], scratch);
     send.pose(pose.subarray(0, 1 + count * MATRIX_FLOATS));
   }
 

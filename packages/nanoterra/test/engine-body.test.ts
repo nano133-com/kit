@@ -1,5 +1,5 @@
-// "@nano133/nanoterra/unreal/body": the body that crosses from the page to an Unreal Engine web game: the kit's character as bytes, and its pose as
-// matrices (src/unreal/bytes.ts; the game's reader is NanoSkin.cpp in the Nano Page plugin of nano133-com/nano-unreal-starter). The kit runs here as it
+// "@nano133/nanoterra/engine/body": the body that crosses from the page to an Unreal Engine web game: the kit's character as bytes, and its pose as
+// matrices (src/engine/bytes.ts; the game's reader is NanoSkin.cpp in the Nano Page plugin of nano133-com/nano-unreal-starter). The kit runs here as it
 // runs in the page. The proof of the pose is three.js itself: a vertex moved by this file's matrices is where three.js puts it. Then `startBody`
 // against a fake `window.nanoPage` that keeps what the game would get. No engine and no browser: the frames are run by hand.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import test from "node:test";
 import * as THREE from "three";
 import { createCharacter, DEFAULT_RECORD, diceRecord, HEIGHT, type Character, type LookRecord } from "../src/character/index.js";
 import { INK, INK_WIDTH } from "../src/character/toon.js";
-import { BODY_MAGIC, bodyBytes, corners, HEAD_LIFT, HEADER_FIELDS, MATRIX_FLOATS, MAX_BONES, MAX_VERTICES, startBody, TOON_FLIP, writeMatrix, writePose } from "../src/unreal/body.js";
+import { BODY_MAGIC, bodyBytes, corners, HEAD_LIFT, HEADER_FIELDS, MATRIX_FLOATS, MAX_BONES, MAX_VERTICES, startBody, TOON_FLIP, writeMatrix, writePose } from "../src/engine/body.js";
 
 const OPTIONS = { unitHeight: HEIGHT, inkPixels: 2.6, ink: [0.012, 0.008, 0.03] as const, skipBones: ["shadow"] };
 const pad4 = (n: number) => (n + 3) & ~3;

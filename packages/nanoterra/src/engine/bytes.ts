@@ -1,5 +1,5 @@
 // The kit's character (../character), as the bytes that the game's C++ reads (NanoSkin.h in the Nano Page plugin: the folder Plugins/NanoPage of
-// nano133-com/nano-unreal-starter). A part of "@nano133/nanoterra/unreal/body".
+// nano133-com/nano-unreal-starter). A part of "@nano133/nanoterra/engine/body".
 //
 // The kit builds a character in the page with three.js: one skinned mesh with a colour on each vertex, one skinned hull
 // for the ink line, and a skeleton. The game is Unreal Engine, so nothing of three.js draws here. This file turns the

@@ -71,11 +71,11 @@ const PATHS: [string, string[], number, boolean][] = [
   ["@nano133/nanoterra/clock", ["clock/index.js"], 1_100, false],
   // The Unreal bridge (the page's half of the bridge to an Unreal Engine web game): the lines both ways and the pointer, with no Three.js and no other
   // file of the package (896 B here, 1,654 B minified). A game with its own character loads this and nothing of the body.
-  ["@nano133/nanoterra/unreal", ["unreal/index.js"], 1_000, false],
+  ["@nano133/nanoterra/engine", ["engine/index.js"], 1_000, false],
   // The Unreal body: the kit's character built in the page, with its bytes and its pose for the engine (21,992 B here, 61,632 B minified). The
   // character's builder is nearly all of it, shared with /character in a page that has both; the bytes, the pose and startBody are 2.5 kB of it
   // (2,493 B with the character's files kept outside). A game loads it with import(), after the game is on the page.
-  ["@nano133/nanoterra/unreal/body", ["unreal/body.js"], 22_600, true],
+  ["@nano133/nanoterra/engine/body", ["engine/body.js"], 22_600, true],
 ];
 /** The emote clips: their own chunk, loaded on the first emote (never in a path's bundle above: "./clips.js" stays outside). */
 /** The name, the file, the ceiling (gzip), whether it has a default export, and the files it shares with the path that loads it (a bundler keeps those in that path's chunk). */

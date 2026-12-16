@@ -1,4 +1,4 @@
-// "@nano133/nanoterra/unreal": the page's half of the bridge to an Unreal Engine web game. One line each way, never a command: the line of state that
+// "@nano133/nanoterra/engine": the page's half of the bridge to an Unreal Engine web game. One line each way, never a command: the line of state that
 // the page tells the game (the newest wins, and it waits for the game), the lines that the game tells the page, and the pointer. The game's half is
 // C++ in another repository (the Nano Page plugin of nano133-com/nano-unreal-starter); here a fake `window.nanoPage` and 'nano-game' events stand in,
 // in a fake DOM (happy-dom). The starter's own tests hold the two halves together: they read the plugin's C++ beside this path's files.
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { Window } from "happy-dom";
 import { checkLooks, HATS, isOutfit, type Look } from "../src/looks/index.js";
-import { holdPointer, onBody, onGame, onWorn, readColor, readFlag, readLine, readWhole, STATE_LIMIT, stateLine, tellGame, TOLD_LIMIT, whenGameIsThere, type BodyShown, type Worn } from "../src/unreal/index.js";
+import { holdPointer, onBody, onGame, onWorn, readColor, readFlag, readLine, readWhole, STATE_LIMIT, stateLine, tellGame, TOLD_LIMIT, whenGameIsThere, type BodyShown, type Worn } from "../src/engine/index.js";
 
 let win: Window;
 /** What the fake game got through `window.nanoPage.set`, in order. */
