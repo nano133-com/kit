@@ -228,7 +228,24 @@ test("a wallet: the start goes to the handler; with a mouse the game's QR hook d
   const open = byText(touch.v.node, "Open Nautilus") as HTMLAnchorElement;
   assert.match(open.getAttribute("href")!, /^nanoauth:/);
   assert.match(touch.v.node.textContent!, /Check that Nautilus shows this code: [A-Z2-9]{4}-[A-Z2-9]{4}/);
+  assert.equal(byText(touch.v.node, "Show a QR code"), undefined, "no qr hook: a touch screen offers no QR code");
   touch.v.stop();
+
+  // A tablet whose wallet is on a phone: with the game's qr hook, "Show a QR code" draws the same request's link, and "Open on this device" goes back.
+  const tablet = view({ touch: true, qr: (text) => (drawn.push(text), document.createElement("canvas")) });
+  await settle();
+  click(tablet.v.node.querySelectorAll(".n133s-tile")[2]);
+  await settle(30);
+  const before = drawn.length;
+  click(byText(tablet.v.node, "Show a QR code")!);
+  assert.equal(drawn.length, before + 1);
+  assert.match(drawn[before], /^nanoauth:/);
+  assert.equal(byText(tablet.v.node, "Open Nautilus"), undefined);
+  assert.match(tablet.v.node.textContent!, /Scan this with Nautilus on another device\. Then approve the sign-in\./);
+  assert.match(tablet.v.node.textContent!, /Check that Nautilus shows this code: [A-Z2-9]{4}-[A-Z2-9]{4}/);
+  click(byText(tablet.v.node, "Open on this device")!);
+  assert.ok(byText(tablet.v.node, "Open Nautilus"));
+  tablet.v.stop();
 });
 
 test("a wallet on a computer: Nautilus's sign-in link (about 480 bytes) is a QR code that jsQR reads back; a qr hook that throws gives the sheet's own words, never its message", async () => {

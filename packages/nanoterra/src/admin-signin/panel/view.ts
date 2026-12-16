@@ -1,9 +1,10 @@
 // The ADMIN's sign-in in the browser (/admin), with Berry Wallet or Nautilus (and NanChat only when the game turned it on), and the owner's linked passkey.
 // It draws into the admin's gate (mountAdmin's `signIn(into, done)`: the "Sign in" panel of ../../admin/panel/views/gate.ts) as the design's gate draws it
 // (nano133-notes/kit-admin-facelift/final/gate.html): the main key "Use my passkey" (it opens the device's prompt at once) with its "?", the divider "or a
-// wallet", the wallet tiles (Berry Wallet first), and the foot line. For the chosen wallet: one key that opens it (a phone) or a QR code to scan with it (a
-// computer), with one line and Back. The page asks the game every 2 seconds until the wallet has signed. It makes the ADMIN login (its own cookie, on the
-// fixed route "/api/admin-signin"), so the game and /admin can have different people signed in at once.
+// wallet", the wallet tiles (Berry Wallet first), and the foot line. For the chosen wallet: one key that opens it (a touch screen) or a QR code to scan
+// with it (a computer), with one line and Back; a small key swaps the two ("Show a QR code", "Open on this device": the wallet of a person at a tablet
+// is often on their phone). The page asks the game every 2 seconds until the wallet has signed. It makes the ADMIN login (its own cookie, on the fixed
+// route "/api/admin-signin"), so the game and /admin can have different people signed in at once.
 //
 // Plain DOM, no framework, no package. The tiles show letters, not logos: no wallet's licence clearly allows its logo. Every key is a Nanoterra block key
 // (`bk`, styled by the admin's sheet, "@nano133/nanoterra/admin/style.css", under .n133-admin): its strip is drawn by the admin's painter (../../admin/panel/
@@ -43,9 +44,9 @@ export type AdminSigninViewOptions = {
   rpId?: string;
   /** The person check (Turnstile): fills `box` and gives its token, before a start. No hook: no check. */
   personCheck?: (box: HTMLElement) => Promise<string | null | undefined>;
-  /** Draws a QR code of `text` (a wallet's link), for a screen with a mouse. Default: the package's own QR code; a link too long for it is shown as a link. */
+  /** Draws a QR code of `text` (a wallet's link). Default: the package's own QR code; a link too long for it is shown as a link. */
   qr?: (text: string) => HTMLElement | SVGElement;
-  /** A touch screen (one key that opens the app) or not (a QR code). Default: `(pointer: coarse)`. */
+  /** A touch screen (first the key that opens the app) or not (first the QR code). The person can swap the two. Default: `(pointer: coarse)`. */
   touch?: boolean;
   /** The `fetch` to use (default: the page's). */
   fetch?: typeof fetch;
@@ -105,6 +106,11 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The request that is waiting. Back keeps it: the person may have approved it already. */
   let current: Start | null = null;
+  /** The side of the wallet's step that the person asked for with the swap key, or null: the device's own (the key on a touch screen, the QR code on a
+   *  computer). "Try again" keeps it; the tiles start at the device's own side again. */
+  let side: "qr" | "key" | null = null;
+  /** A check of the waiting request is under way: its answer starts the next one, so Back and the same wallet again must not start a second loop. */
+  let checking = false;
 
   // An empty status line and an empty person check take no room (the gate's sheet); the status line stays in the page, so a screen reader hears it.
   const status = h("p", { class: "n133s-status", role: "status" });
@@ -120,6 +126,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   /** Back to the first step, with the keyboard's focus on its first key. */
   const back = () => {
     showTiles();
+    say("");
     focusFirst();
   };
 
@@ -132,6 +139,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
 
   function showTiles() {
     stopWaiting();
+    side = null;
     const tiles = wallets.map((w) =>
       h("button", { class: "bk bk--tile adm-wallet n133s-tile", type: "button", "data-way": w.way, strip: w.name, onclick: () => void choose(w.way) }, h("span", { class: `bk-tag nt-tag--${w.tag} adm-mark`, "aria-hidden": "true" }, w.mark), h("b", {}, w.name)),
     );
@@ -182,7 +190,12 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   // ---- a wallet ----
 
   async function choose(way: AdminWay) {
-    if (current?.way === way && Date.now() < current.expiresAt) return showWallet(current);
+    if (current?.way === way && Date.now() < current.expiresAt) {
+      // The request that waited through Back: its step again, and its checks again (Back stopped the timer between two checks).
+      showWallet(current);
+      if (!timer && !checking) void poll(current);
+      return;
+    }
     stopWaiting();
     current = null;
     disable();
@@ -217,32 +230,47 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
     focusFirst();
   }
 
-  /** A QR code of the link, or the link alone when the code cannot hold it (Nautilus's link is longer than the package's QR code holds). */
+  /** A QR code of the link, or the link alone when the code cannot hold it (a game's own `qr` hook may hold less than Nautilus's link). */
   function qrOf(text: string, name: string): HTMLElement {
     try {
       const code = options.qr ? options.qr(text) : qrSvg(text, `QR code to sign in with ${name}`);
       code.setAttribute("aria-label", `QR code to sign in with ${name}`);
       return h("div", { class: "n133s-qr" }, code);
     } catch {
-      return h("p", {}, `Open this page on your phone to sign in with ${name}, or `, h("a", { href: text }, `open ${name} on this computer`), ".");
+      return h("p", {}, `Open this page on your phone to sign in with ${name}, or `, h("a", { href: text }, `open ${name} on this ${touch() ? "device" : "computer"}`), ".");
     }
   }
 
-  /** What the person does with the wallet: on a phone, one key that opens it; on a computer, a QR code for the phone and one line. */
+  /**
+   * What the person does with the wallet: one key that opens it on this device, or a QR code for a wallet on another device. A touch screen shows the
+   * key first and a computer the QR code; the small key under the step swaps them, and the same request goes on.
+   */
   function walletSteps(s: Start, name: string): Node[] {
     // NanChat opens in a new tab: a browser gives a target="_blank" link no opener (rel="noopener" is the default since 2021; this bundle has no room).
     const open = (href: string, newTab?: boolean, other?: boolean) => {
       const text = other ? "Another wallet" : `Open ${name}`;
       return h("a", { class: other ? "bk" : "bk bk--main", href, strip: text, target: newTab ? "_blank" : undefined }, text);
     };
-    const comeBack = h("p", { class: "nt-note" }, `Approve the sign-in in ${s.way === "berry" ? "your wallet" : name}, then come back to this page.`);
-    const scan = (how: string) => h("p", {}, `Scan this with ${how}, then approve the sign-in${s.way === "nanchat" ? " in NanChat" : ""}.`);
-    if (s.way === "nautilus") {
-      const code = h("p", {}, "Check that Nautilus shows the code ", h("strong", {}, s.code ?? ""), ".");
-      return touch() ? [code, h("div", { class: "nt-row" }, open(s.link)), comeBack] : [qrOf(s.link, name), scan("Nautilus on your phone"), code];
+    const onTouch = touch();
+    const qrSide = side ? side === "qr" : !onTouch;
+    const swapText = qrSide ? "Open on this device" : "Show a QR code";
+    const swap = h("div", { class: "nt-row adm-swap" }, h("button", { class: "bk bk--s n133s-swap", type: "button", strip: swapText, onclick: () => swapSide(s, qrSide ? "key" : "qr") }, swapText));
+    const code = s.way === "nautilus" ? [h("p", {}, "Check that Nautilus shows the code ", h("strong", {}, s.code ?? ""), ".")] : [];
+    if (qrSide) {
+      // The scanner is a phone's camera for NanChat's link, and the wallet's own scanner for the two others. At a touch screen the wallet is on another device.
+      const how = s.way === "nanchat" ? "your phone's camera" : `${name} on ${onTouch ? "another device" : "your phone"}`;
+      return [qrOf(s.link, name), h("p", {}, `Scan this with ${how}, then approve the sign-in${s.way === "nanchat" ? " in NanChat" : ""}.`), ...code, swap];
     }
-    if (s.way === "nanchat") return touch() ? [h("div", { class: "nt-row" }, open(s.link, true)), comeBack] : [qrOf(s.link, name), scan("your phone's camera")];
-    return touch() ? [h("div", { class: "nt-row" }, open(s.link), open(s.walletLink ?? s.link, false, true)), comeBack] : [qrOf(s.link, name), scan("Berry Wallet on your phone")];
+    const comeBack = h("p", { class: "nt-note" }, `Approve the sign-in in ${s.way === "berry" ? "your wallet" : name}, then come back to this page.`);
+    const keys = s.way === "berry" ? [open(s.link), open(s.walletLink ?? s.link, false, true)] : [open(s.link, s.way === "nanchat")];
+    return [...code, h("div", { class: "nt-row" }, ...keys), comeBack, swap];
+  }
+
+  /** The other side of the wallet's step, for the same request; the focus stays on the swap key. */
+  function swapSide(s: Start, to: "qr" | "key") {
+    side = to;
+    showWallet(s);
+    area.querySelector<HTMLElement>(".n133s-swap")?.focus({ preventScroll: true });
   }
 
   /** The request ended without a sign-in: say why, and offer a new one. */
@@ -253,8 +281,10 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   }
 
   async function poll(s: Start) {
+    timer = undefined;
     if (stopped || current !== s) return;
     if (Date.now() > s.expiresAt + 5000) return again(s, "This sign-in expired.");
+    checking = true;
     try {
       const r = await api.post<{ status: string; address?: string }>("/check", { id: s.id, way: s.way });
       if (stopped || current !== s) return;
@@ -264,6 +294,8 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
       if (r.status === "expired") return again(s, "This sign-in expired.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) say("Too many checks. Waiting a moment…");
+    } finally {
+      checking = false;
     }
     timer = setTimeout(() => void poll(s), 2000);
   }

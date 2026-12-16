@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.26.0 (2026-12-16)
+
+- **A touch screen can show the QR code** (the admin's sign-in and the player's sign-in sheet). A wallet's step showed one thing by the device: on a
+  touch screen the key that opens the wallet app, with a mouse the QR code. A person at a tablet whose wallet is on their phone had no code to scan
+  (the owner, 2026-12-16, at his game's /admin on an iPad). A small key under the step now swaps the two, for the same request: "Show a QR code" and
+  "Open on this device".
+  - **The admin's sign-in** (`adminSignIn`, `adminSigninView`): the key is on every screen, a small block key in the middle under the step. On a
+    computer it gives the key that opens the wallet on that computer. Under the code a touch screen says "on another device", not "on your phone".
+  - **The player's sign-in sheet** (`mountPlayerSignin`, `signInView`): the key is on a touch screen only, and only when the game gives the `qr`
+    hook (a screen with a mouse keeps its line "On this computer: open a wallet"). Three new words, each with a default: `showQr`, `openHere` and
+    `scanOther(wallet)`.
+  - "Try again" keeps the side. Back and the ways' screen start at the device's own side again.
+- **Fixed: Back, then the same wallet again, waited for ever** (both sign-ins, since the first version of each). Back stopped the page's checks, and
+  the step that showed again for the same request never started them: a wallet's signature was not seen. The step asks the game again now, and
+  never with two loops at once.
+- **Fixed: the admin's gate said "Waiting for Berry Wallet…" under the wallet tiles after Back.** Back clears the line.
+- **What a game must change:** nothing. A game with its own words for the sheet (`words`) gives the three new ones in its language; a game that
+  writes a whole `PlayerSigninWords` object (not the `words` option, which takes any part) must add them. A game whose stylesheet dresses the sheet
+  may style `.n133s-swap` (a quiet `.n133s-btn`, underlined).
+- Two existing panel tests hold the new key. The admin's: the same request with no second start, the focus on the key, and a check that follows
+  Back and the same wallet. The player's: the drawn link and the words. Looked at in Chrome, the admin's gate and the sheet, on 1024x768 and 390x844
+  with a touch screen and on 1280x800 with a mouse: Berry Wallet, NanChat and Nautilus.
+
 ## 0.25.0 (2026-12-15)
 
 - **The engine bridge has a neutral name: `/engine` and `/engine/body`** (they were `/unreal` and `/unreal/body`). The contract is one line each way

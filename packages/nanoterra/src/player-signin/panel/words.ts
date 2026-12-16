@@ -93,6 +93,12 @@ export type PlayerSigninWords = {
   scanWith: (wallet: string) => string;
   /** Under NanChat's QR code: the phone's camera opens it. */
   scanCamera: (wallet: string) => string;
+  /** Under a QR code on a touch screen (since 0.26.0): the wallet is on another device. */
+  scanOther: (wallet: string) => string;
+  /** The key on a touch screen that shows the QR code in place of the key that opens the app (since 0.26.0). */
+  showQr: string;
+  /** The key that brings the key that opens the app back (since 0.26.0). */
+  openHere: string;
   /** Before Nautilus's code (the code follows, bold). */
   checkCode: string;
   tryAgain: string;
@@ -171,6 +177,9 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   yourWallet: "your wallet",
   scanWith: (wallet) => `Scan this with ${wallet} on your phone. Then approve the sign-in.`,
   scanCamera: (wallet) => `Scan this with your phone's camera to open ${wallet}. Then approve the sign-in.`,
+  scanOther: (wallet) => `Scan this with ${wallet} on another device. Then approve the sign-in.`,
+  showQr: "Show a QR code",
+  openHere: "Open on this device",
   checkCode: "Check that Nautilus shows this code: ",
   tryAgain: "Try again",
   otherWay: "Choose another way",

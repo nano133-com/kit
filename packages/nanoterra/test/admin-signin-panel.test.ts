@@ -116,14 +116,14 @@ test("in mountAdmin: the gate draws the design's sign-in (the wallet tiles, Berr
   mounted.destroy();
 });
 
-test("a wallet's step on a computer: Back, the wallet's name, its QR code and one line (Nautilus's code too); Back gives the tiles again with the focus on the first", async () => {
+test("a wallet's step on a computer: Back, the wallet's name, its QR code, one line and the swap key (Nautilus's code too); Back gives the tiles again with the focus on the first", async () => {
   const p = page({ signAs: null });
   const v = panel.adminSigninView({ fetch: p.send, touch: false });
   p.root.append(v.node);
   (v.node.querySelector('[data-way="berry"]') as HTMLElement).click();
   await settle();
   const step = area(v.node);
-  assert.deepEqual(parts(step), ["div.adm-sumline", "div.n133s-qr", "p."]);
+  assert.deepEqual(parts(step), ["div.adm-sumline", "div.n133s-qr", "p.", "div.nt-row adm-swap"]);
   assert.deepEqual(parts(step.firstElementChild!), ["button.bk bk--s", "h3.n133s-step"], "Back and the wallet's name on one line");
   const back = step.firstElementChild!.firstElementChild as HTMLButtonElement;
   assert.equal(text(back), "Back");
@@ -132,12 +132,21 @@ test("a wallet's step on a computer: Back, the wallet's name, its QR code and on
   assert.equal(step.querySelector(".adm-q"), null, "Berry Wallet's step has no \"?\"");
   assert.ok(step.querySelector(".n133s-qr svg"), "a QR code");
   assert.equal(step.querySelector(".n133s-qr svg")!.getAttribute("aria-label"), "QR code to sign in with Berry Wallet");
-  assert.equal(text(step.lastElementChild), "Scan this with Berry Wallet on your phone, then approve the sign-in.", "one line");
+  assert.equal(text(step.querySelector(":scope > p")), "Scan this with Berry Wallet on your phone, then approve the sign-in.", "one line");
+  assert.equal(byText(step, "Open on this device")!.className, "bk bk--s n133s-swap", "the swap key: a small block key, never a second sun");
   assert.equal(text(v.node.querySelector(".n133s-status")), "Waiting for Berry Wallet…");
   assert.doesNotMatch(text(v.node), /Only approve|On this computer/, "the foot line says what to sign; the step says one thing");
   assert.ok(text(v.node).includes("Sign only what you started here."), "the foot stays under every step");
   assert.equal(document.activeElement, back, "the focus goes to the step");
-  back.click();
+  // The swap key: the key that opens the wallet on this computer, for the SAME request (no second start), and the focus stays on the swap key.
+  const starts = p.calls.filter((c) => c.endsWith("/start")).length;
+  byText(step, "Open on this device")!.click();
+  assert.ok(byText(v.node, "Open Berry Wallet"), "the key that opens the wallet");
+  assert.equal(v.node.querySelector(".n133s-qr"), null);
+  assert.equal(text(document.activeElement), "Show a QR code", "the swap key keeps the focus, with its new words");
+  assert.equal(p.calls.filter((c) => c.endsWith("/start")).length, starts, "the same request");
+  byText(v.node, "Back")!.click();
+  assert.equal(text(v.node.querySelector(".n133s-status")), "", "Back at the tiles, nothing waits on the screen");
   assert.deepEqual(parts(area(v.node)), ["div.adm-wallets n133s-tiles"]);
   assert.equal(document.activeElement, v.node.querySelector('[data-way="berry"]'), "back at the tiles, the focus on the first");
 
@@ -160,7 +169,7 @@ test("a wallet's step on a computer: Back, the wallet's name, its QR code and on
   thrower.stop();
 });
 
-test("a wallet's step on a phone: one sun that opens the wallet (Berry Wallet: and Another wallet), and the line to come back", async () => {
+test("a wallet's step on a phone: one sun that opens the wallet (Berry Wallet: and Another wallet), the line to come back, and the swap key to a QR code for a wallet on another device", async () => {
   const p = page({ signAs: null });
   const phone = panel.adminSigninView({ fetch: p.send, touch: true });
   p.root.append(phone.node);
@@ -177,6 +186,20 @@ test("a wallet's step on a phone: one sun that opens the wallet (Berry Wallet: a
   assert.equal(phone.node.querySelectorAll(".bk--main").length, 1);
   assert.equal(phone.node.querySelector(".n133s-qr"), null, "no QR code on a phone");
   assert.ok(text(phone.node).includes("Approve the sign-in in your wallet, then come back to this page."));
+  // A tablet whose wallet is on a phone: "Show a QR code" gives the code of the same request, and Back starts at the key again.
+  byText(phone.node, "Show a QR code")!.click();
+  assert.ok(phone.node.querySelector(".n133s-qr svg"), "the QR code on a touch screen");
+  assert.equal(byText(phone.node, "Open Berry Wallet"), undefined);
+  assert.ok(text(phone.node).includes("Scan this with Berry Wallet on another device, then approve the sign-in."));
+  assert.equal(text(phone.node.querySelector(".n133s-status")), "Waiting for Berry Wallet…");
+  byText(phone.node, "Back")!.click();
+  const checks = () => p.calls.filter((c) => c.endsWith("/check")).length;
+  const checked = checks();
+  (phone.node.querySelector('[data-way="berry"]') as HTMLElement).click();
+  await settle();
+  assert.equal(phone.node.querySelector(".n133s-qr"), null, "a step opened again starts at the device's own side");
+  assert.equal(p.calls.filter((c) => c.endsWith("/start")).length, 1, "the same request");
+  assert.equal(checks(), checked + 1, "and the page asks the game again: Back stopped the checks (before 0.26.0 the step then waited for ever)");
   byText(phone.node, "Back")!.click();
   (phone.node.querySelector('[data-way="nautilus"]') as HTMLElement).click();
   await settle();

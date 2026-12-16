@@ -80,7 +80,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/admin/conformance` | test cases that a game runs against its own admin (a dev dependency in practice; since 0.2.0) | no | n/a |
 | `@nano133/nanoterra/admin-signin` | the admin's wallet sign-in on one fixed route, `/api/admin-signin`: the routes, `session(request)` for the admin handler, "Sign out everywhere", the sign-in list, a memory store, and (since 0.12.0, `passkeys: true`) the owner's linked passkeys (server code; it needs `@nano133/signin`; since 0.11.0) | no | 6.9 kB without `@nano133/signin` |
 | `@nano133/nanoterra/admin-signin/d1`, `/admin-signin/firestore` | its store on D1 (the starter's own tables; a new game adds `/admin-signin/d1.sql`) or Firestore (a small interface, no Firebase dependency) (since 0.11.0) | no | 1.9 kB, 2.2 kB |
-| `@nano133/nanoterra/admin-signin/panel` | the admin's sign-in in the browser, for `mountAdmin`'s `signIn` and `signOut`: `adminSignIn()`, `adminSignOut()`, with its own QR code, and (since 0.12.0) "Use my passkey" and the `ownerPasskeys()` card (the passkey code loads only at a passkey's use) (since 0.11.0); since 0.21.0 the admin's own sheet (`/admin/style.css`) styles it in the admin's gate, and `@nano133/nanoterra/admin-signin/style.css` (the player sheet's) no longer reaches it | no | 9.9 kB (the QR code's 40 versions since 0.17.1) |
+| `@nano133/nanoterra/admin-signin/panel` | the admin's sign-in in the browser, for `mountAdmin`'s `signIn` and `signOut`: `adminSignIn()`, `adminSignOut()`, with its own QR code, and (since 0.12.0) "Use my passkey" and the `ownerPasskeys()` card (the passkey code loads only at a passkey's use) (since 0.11.0); since 0.21.0 the admin's own sheet (`/admin/style.css`) styles it in the admin's gate, and `@nano133/nanoterra/admin-signin/style.css` (the player sheet's) no longer reaches it | no | 10.0 kB (the QR code's 40 versions since 0.17.1; the swap key of 0.26.0) |
 | `@nano133/nanoterra/admin-signin/conformance` | the store's rules as test cases, for a store a game writes itself (since 0.11.0) | no | n/a |
 | `@nano133/nanoterra/friends` | the game's own friends list: the handler, the rules, a memory store (server code; since 0.6.0) | no | 3.7 kB |
 | `@nano133/nanoterra/friends/d1`, `/friends/firestore` | the friends store for D1 (with the migration `/friends/d1.sql`) or Firestore (a small interface, no Firebase dependency): `createD1Friends`, `createFirestoreFriends` (since 0.6.0) | no | 3.0 kB each |
@@ -1158,7 +1158,7 @@ passkey opens /admin only after a wallet login linked it. So:
 **The rest:** `base` (keep the default), `page` (default `/admin`), `domain` (the host every text names; a call to another host is refused), `cookies`
 (default `{ session: "admin", starter: "starter-admin" }`), `now`, `onError`. Starts: 20 in 10 minutes per visitor (the player's key: one count for both);
 checks 90 a minute and the wallets' calls 30 a minute per IP address. **The panel** (`adminSignIn(options)`, `adminSigninView(options)`, `adminSignOut(options)`): the
-wallets as tiles (Berry Wallet first), on a phone one key that opens the app, on a computer a QR code (the package's own; since 0.17.1 it holds Nautilus's link too; a `qr` hook that throws shows the link), the
+wallets as tiles (Berry Wallet first), on a phone one key that opens the app, on a computer a QR code (the package's own; since 0.17.1 it holds Nautilus's link too; a `qr` hook that throws shows the link), since 0.26.0 a small key under the step that swaps the two ("Show a QR code", "Open on this device": the wallet of an owner at a tablet is often on their phone), the
 check every 2 seconds, and `done()` once the owner has signed in. Options: `base`, `nanchat`, `personCheck(box)`, `qr(text)`, `touch`, `fetch`. **Since 0.21.0** it is drawn in the
 admin's gate (the "Sign in" panel) with Nanoterra's block keys, 44 px or more: "Use my passkey" first when passkeys are on, the divider "or a wallet", the tiles and the foot
 line (`ADMIN_SIGNIN_INTRO`, new words: "No password and no payment: your wallet signs a short message. Sign only what you started here."). The admin's sheet
@@ -1724,7 +1724,9 @@ const player = await signin.open();              // the shop's "sign in first": 
   per press shows one key, "Open my passkey".
 - The faults, in plain words: no passkey used, no PRF, no passkeys in this browser, a password manager's answer in a form the kit does not read, another
   game's passkey, another passkey than the one just made, two answers for one passkey, the wrong host. None names a seed or a key; none says to delete a passkey.
-- A wallet: on a touch screen one key that opens the app; with a mouse its QR code. The page asks every 2 s, at most 5 minutes.
+- A wallet: on a touch screen one key that opens the app; with a mouse its QR code. The page asks every 2 s, at most 5 minutes. Since 0.26.0 a
+  touch screen with the `qr` hook has a quiet key under the step, "Show a QR code" (the words `showQr`, `openHere` and `scanOther`): the wallet of a
+  player at a tablet is often on their phone. It draws the same request's link, and "Open on this device" brings the key back.
 - **The QR code** (since 0.17.1). `qrSvg` (from `@nano133/nanoterra/shop/panel`) holds every wallet's sign-in link: versions 1 to 40, level M up to
   213 bytes (every `nano:` link: the same code as before), level L above (up to 2,953 bytes). The links, measured with the package's handlers on a host of
   28 characters: Berry Wallet 129 bytes, NanChat 207, Nautilus 540 (the admin's: 135, 213, 612); Nautilus's is a code of 81 to 85 modules. The sheet

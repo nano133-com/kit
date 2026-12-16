@@ -6,8 +6,9 @@
 //      then used at once (its seed comes from a USE, never from the answer at create: @nano133/signin/passkey); where the browser allows one prompt
 //      per press, one key "Open my passkey" finishes it. A NEW account then shows "Keep a spare key" (it can be skipped, not missed; a passkey with no copy cannot skip it). The purse signs
 //      the game's sign-in text in the page (@nano133/signin/purse, loaded only then) and the server checks it ({base}/passkey).
-//   3. A wallet app: on a touch screen one key that opens the app; with a mouse its QR code (the game's `qr` hook) for the phone. The page asks every
-//      2 seconds until the wallet has signed (5 minutes at most).
+//   3. A wallet app: on a touch screen one key that opens the app; with a mouse its QR code (the game's `qr` hook) for the phone. On a touch screen
+//      a small key swaps the two ("Show a QR code", "Open on this device": the wallet of a player at a tablet is often on their phone). The page
+//      asks every 2 seconds until the wallet has signed (5 minutes at most).
 //
 // The seed lives in local variables of one sign-in only: never in storage, a log, an error text or an address. The page remembers only the passkeys'
 // ids and the last way (./memo.ts).
@@ -44,13 +45,14 @@ export type PlayerSigninViewOptions = {
   spareKey?: boolean;
   /** The person check (Turnstile): fills `box` and gives its token, before a wallet start and a passkey sign-in. No hook: no check. */
   personCheck?: (box: HTMLElement) => Promise<string | null | undefined>;
-  /** Draws a QR code of `text` (a wallet's link), for a screen with a mouse. No hook: the link is shown as a link. */
+  /** Draws a QR code of `text` (a wallet's link), for a screen with a mouse, and for a touch screen whose player asks for it. No hook: the link is
+   *  shown as a link, and a touch screen offers no QR code. */
   qr?: (text: string) => HTMLElement;
   /** The player signed in. */
   onSignedIn?: (player: SignedIn) => void;
   /** The `fetch` to use (default: the page's). */
   fetch?: typeof fetch;
-  /** A touch screen (one key that opens the app) or not (a QR code). Default: `(pointer: coarse)`. */
+  /** A touch screen (the key that opens the app; with `qr`, the player can ask for the QR code) or not (a QR code). Default: `(pointer: coarse)`. */
   touch?: boolean;
   /** The game's words for the sheet, over the defaults (PLAYER_SIGNIN_WORDS): `{ lead: "No password.", faults: { cancelled: { ... } } }`. */
   words?: PlayerSigninWordsOption;
@@ -113,6 +115,10 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   let prompt: AbortController | null = null;
   /** The wallet request that is waiting. Back keeps it: the player may have approved it already. */
   let current: Start | null = null;
+  /** On a touch screen, the player asked for the QR code (the wallet is on another device). "Try again" keeps it; the ways' screen starts at the key again. */
+  let swapped = false;
+  /** A check of the waiting request is under way: its answer starts the next one, so Back and the same wallet again must not start a second loop. */
+  let checking = false;
   let support: "yes" | "no" | "unknown" = "unknown";
 
   const status = h("p", { class: "n133s-status", role: "status", "aria-live": "polite" });
@@ -197,6 +203,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
 
   function showWays() {
     stopWaiting();
+    swapped = false;
     busy(false);
     const pk = passkeyOn ? passkeyTile() : null;
     const first = pk && support !== "no";
@@ -359,7 +366,12 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   // ---- a wallet app ----
 
   async function choose(way: Way) {
-    if (current?.way === way && Date.now() < current.expiresAt) return showWallet(current);
+    if (current?.way === way && Date.now() < current.expiresAt) {
+      // The request that waited through Back: its step again, and its checks again (Back stopped the timer between two checks).
+      showWallet(current);
+      if (!timer && !checking) void poll(current);
+      return;
+    }
     stopWaiting();
     current = null;
     busy(true);
@@ -386,7 +398,17 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     focusFirst();
   }
 
-  /** What the player does with the wallet: on a touch screen, one key; with a mouse, a QR code for the phone. */
+  /** The other side of the wallet's step on a touch screen, for the same request; the focus stays on the swap key. */
+  function swapSide(s: Start) {
+    swapped = !swapped;
+    showWallet(s);
+    area.querySelector<HTMLElement>(".n133s-swap")?.focus({ preventScroll: true });
+  }
+
+  /**
+   * What the player does with the wallet: on a touch screen, one key; with a mouse, a QR code for the phone. On a touch screen with the game's `qr`
+   * hook, a small key swaps the key for the QR code and back (the wallet is on another device); the same request goes on.
+   */
   function walletSteps(s: Start, name: string): Node[] {
     const open = (text: string, href: string, newTab = false) => h("a", { class: "n133s-btn n133s-primary", href, target: newTab ? "_blank" : undefined, rel: newTab ? "noopener" : undefined }, text);
     // The game's QR code of the link; the sheet's own words when there is no hook, or when the hook throws (a text longer than its code holds): never the
@@ -405,17 +427,23 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     };
     const only = h("p", { class: "n133s-fine" }, w.onlyYours(location.host));
     const comeBack = h("p", { class: "n133s-fine" }, w.comeBack(s.way === "berry" ? w.yourWallet : name));
+    const onTouch = touch();
+    // The swap key: only on a touch screen (a screen with a mouse has its "On this computer" link), and only when the game draws a QR code.
+    const swap = onTouch && options.qr ? [h("button", { class: "n133s-btn n133s-quiet n133s-swap", type: "button", onclick: () => swapSide(s) }, swapped ? w.openHere : w.showQr)] : [];
+    const qrSide = !onTouch || (swapped && swap.length > 0);
+    // Under the QR code. At a touch screen the wallet is on another device; NanChat's link is for a camera on every screen.
+    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch && s.way !== "nanchat" ? w.scanOther(name) : text);
     if (s.way === "nautilus") {
       const code = h("p", { class: "n133s-text" }, w.checkCode, h("strong", { class: "n133s-signcode" }, s.code ?? ""));
-      return touch() ? [code, open(w.openApp(name), s.link), comeBack] : [qr(s.link), h("p", { class: "n133s-text" }, w.scanWith(name)), code, only];
+      return qrSide ? [qr(s.link), scanned(w.scanWith(name)), code, only, ...swap] : [code, open(w.openApp(name), s.link), comeBack, ...swap];
     }
     if (s.way === "nanchat") {
       const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: s.link, target: "_blank", rel: "noopener" }, w.openLink(name)));
-      return touch() ? [open(w.openApp(name), s.link, true), comeBack, only] : [qr(s.link), h("p", { class: "n133s-text" }, w.scanCamera(name)), only, here];
+      return qrSide ? [qr(s.link), scanned(w.scanCamera(name)), only, ...(onTouch ? swap : [here])] : [open(w.openApp(name), s.link, true), comeBack, only, ...swap];
     }
     const other = h("a", { class: "n133s-btn n133s-plain", href: s.walletLink ?? s.link }, w.anotherWallet);
     const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: s.walletLink ?? s.link }, w.openLink(w.aWallet)));
-    return touch() ? [open(w.openApp(name), s.link), other, comeBack] : [qr(s.link), h("p", { class: "n133s-text" }, w.scanWith(name)), only, here];
+    return qrSide ? [qr(s.link), scanned(w.scanWith(name)), only, ...(onTouch ? swap : [here])] : [open(w.openApp(name), s.link), other, comeBack, ...swap];
   }
 
   /** The request ended without a sign-in: say why, and offer a new one. */
@@ -426,8 +454,10 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   }
 
   async function poll(s: Start) {
+    timer = undefined;
     if (stopped || current !== s) return;
     if (Date.now() > s.expiresAt + 5000) return again(s, w.expired);
+    checking = true;
     try {
       const r = await api.post<{ status: string; address?: string }>(`${base}/check`, { id: s.id, way: s.way });
       if (stopped || current !== s) return;
@@ -436,6 +466,8 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
       if (r.status === "expired") return again(s, w.expired);
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) say(w.tooManyChecks);
+    } finally {
+      checking = false;
     }
     timer = setTimeout(() => void poll(s), 2000);
   }

@@ -58,7 +58,8 @@ const PATHS: [string, string[], number, boolean][] = [
   ["@nano133/nanoterra/admin-signin/d1", ["admin-signin/adapters/d1.js"], 1_950, false],
   ["@nano133/nanoterra/admin-signin/firestore", ["admin-signin/adapters/firestore.js"], 2_300, false],
   // 0.17.1: the QR code's versions 11 to 40, so Nautilus's admin link (about 540 to 740 bytes) is a code too (9,793 B here, +0.33 kB).
-  ["@nano133/nanoterra/admin-signin/panel", ["admin-signin/panel/index.js"], 10_000, false],
+  // 0.26.0: the key that swaps a wallet's key and its QR code, and the checks that go on after Back (10,040 B here, +0.17 kB).
+  ["@nano133/nanoterra/admin-signin/panel", ["admin-signin/panel/index.js"], 10_300, false],
   // Since 0.17.0 the connect (Sign in from Nanoterra): server code only (no byte of it reaches a page); the core holds the record's lists and the address
   // check, the Worker's adapter the D1 store too.
   ["@nano133/nanoterra/connect", ["connect/index.js"], CONNECT_CEILING, false],

@@ -3,7 +3,7 @@
    One paper panel with a hanging sign ("Sign in"), "Use my passkey" as the main key with its "?", "or a wallet", the wallet
    tiles, the foot line, and the game's own looks standing on the panel's top edge. #n133-gate and the n133s-* hooks stay.
    From the design work's final.css; the mock is gate.html. The steps no mock draws (a wallet's QR code or its key on a phone,
-   Try again, Signed in) and the no-answer line are drawn here in the same pieces.
+   the key that swaps the two, Try again, Signed in) and the no-answer line are drawn here in the same pieces.
    The sign-in's root (.n133-admin-signin) has no .n133-signin: the player's sheet and a game's own .n133-signin rules stay off it.
    ========================================================================================================================== */
 
@@ -127,6 +127,11 @@
   width: calc(var(--n133-qr-modules, 84) * 4px);
   max-width: 100%;
   height: auto;
+}
+/* The swap key under a wallet's step ("Show a QR code", "Open on this device"): a small key in the middle, apart from the step's
+   own keys, so that the step keeps one thing to do. */
+.n133-admin .adm-swap {
+  justify-content: center;
 }
 .n133-admin .n133s-done {
   display: flex;

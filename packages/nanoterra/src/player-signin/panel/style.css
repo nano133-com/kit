@@ -403,6 +403,12 @@
   color: var(--ink-soft);
 }
 
+/* The swap key under a wallet's step on a touch screen ("Show a QR code", "Open on this device"): a quiet key in the middle. */
+.n133-signin .n133s-swap {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .n133-signin .n133s-btn:disabled,
 .n133-signin .n133s-tile:disabled,
 .n133-signin .n133s-pk:disabled {
