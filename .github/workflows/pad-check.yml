@@ -1,0 +1,106 @@
+name: Pad check
+
+# Builds the pad check (tools/pad-check) from the packages on npm and deploys it to GitHub Pages:
+# https://nano133-com.github.io/kit/pad-check/
+#
+# It runs after the Release workflow publishes @nano133/nanoterra or @nano133/signin, after a push to main that
+# changes the page, and by hand. The repository's Pages source must be "GitHub Actions" (Settings, Pages).
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - "tools/pad-check/**"
+      - ".github/workflows/pad-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One build and deploy at a time, in order: a run starts after the one before it ends, so it reads npm after that one. A run that has started always
+# finishes; a newer run that waits replaces an older one that waits. Every Release run starts this workflow, but only a tag push in this repository
+# that passes the build's test (below, the same test) builds the page: any other gets a group of its own, so it never replaces a run that waits.
+concurrency:
+  group: >-
+    ${{ (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'nanoterra-v') || startsWith(github.event.workflow_run.head_branch, 'signin-v'))))
+      && 'pages' || format('pad-check-nothing-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # After a release: only one that worked, of a nanoterra-v* or signin-v* tag pushed to this repository. A pull request runs its own copy of the
+    # workflows, and one from a fork could name a workflow "Release" and a branch "signin-v0.5.0": its run is no tag push in this repository. The
+    # concurrency group above has the same test.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'nanoterra-v') || startsWith(github.event.workflow_run.head_branch, 'signin-v')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Wait until npm shows the released version
+        id: release
+        if: github.event_name == 'workflow_run'
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          pkg="${TAG%-v*}"
+          version="${TAG##*-v}"
+          case "$pkg" in
+            nanoterra | signin) ;;
+            *) echo "::error::not a nanoterra or signin tag"; exit 1 ;;
+          esac
+          semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          [[ "$version" =~ $semver ]] || { echo "::error::the tag has no version"; exit 1; }
+          for i in $(seq 1 20); do
+            if [ "$(npm view "@nano133/$pkg@$version" version --prefer-online 2>/dev/null)" = "$version" ]; then
+              echo "npm shows @nano133/$pkg $version"
+              echo "pkg=$pkg" >> "$GITHUB_OUTPUT"
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "npm does not show @nano133/$pkg $version yet ($i of 20)"
+            sleep 30
+          done
+          echo "::error::npm did not show @nano133/$pkg $version in 10 minutes. Run this workflow by hand when it does (Actions, Pad check, Run workflow)."
+          exit 1
+      # After a release: that version, and the newest of the other package. Else: the newest of both.
+      - name: Build the site from npm
+        env:
+          PKG: ${{ steps.release.outputs.pkg }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [ -n "$PKG" ]; then
+            node tools/pad-check/build.mjs --from npm "--$PKG" "$VERSION"
+          else
+            node tools/pad-check/build.mjs --from npm
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: tools/pad-check/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}pad-check/
+    steps:
+      # It reads the repository's Pages settings, so it runs here, with the Pages permission, and not in the build.
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

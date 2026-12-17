@@ -18,6 +18,9 @@ AI setup prompt and spec, and manual steps.
 
 What a stage means: [nano133.com/stages](https://nano133.com/stages).
 
+Try a game controller with the Nanoterra kit: [the pad check](https://nano133-com.github.io/kit/pad-check/)
+([`tools/pad-check`](tools/pad-check)).
+
 Security: how to report, and the advisories, are in [SECURITY.md](SECURITY.md). Use the newest version of each package.
 
 Set it up with AI: see `AGENTS.md`, or the Claude Code skills in `skills/`.

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- build.mjs puts the Content-Security-Policy here -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pad check: try a game controller with the Nanoterra kit</title>
+<!-- Every address here is relative: the page works on GitHub Pages, at 127.0.0.1 and at a tunnel's https address alike. The sign-in's passkey code
+     is a second package of the kit; the page gives it a stand-in that never makes or uses a passkey (no-passkey.js). Its purse needs one more
+     package, which this page does not serve (no-purse.js). -->
+<script type="importmap">
+{
+  "imports": {
+    "@nano133/signin/passkey": "./no-passkey.js",
+    "@nano133/signin/purse": "./no-purse.js"
+  }
+}
+</script>
+<link rel="stylesheet" href="./kit/src/options/panel/style.css">
+<link rel="stylesheet" href="./kit/src/player-signin/panel/style.css">
+<link rel="stylesheet" href="./kit/src/shop/panel/style.css">
+<link rel="stylesheet" href="./kit/src/shop/panel/tryon.css">
+<link rel="stylesheet" href="./kit/src/emotes/panel/style.css">
+<link rel="stylesheet" href="./kit/src/friends/panel/style.css">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #17212b;
+    --soft: #5a6773;
+    --line: #d5dbe1;
+    --page: #eef1f4;
+    --card: #fff;
+    --lit: #20c9a6;
+    --held: #e8a33d;
+    --field: #234a36;
+    --link: #0b6e5c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--link); }
+  header { padding: 16px 20px 4px; max-width: 1240px; }
+  h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  h3 { margin: 16px 0 6px; font-size: 14px; color: var(--soft); text-transform: uppercase; letter-spacing: 0.04em; }
+  header p { margin: 4px 0 0; color: var(--soft); }
+  /* A browser shows a pad to a page only after a press of one of its buttons. */
+  .press { display: inline-block; margin: 10px 0 0; padding: 8px 14px; border: 2px solid var(--held); border-radius: 10px; background: #fff4dc; color: var(--ink); font-size: 17px; font-weight: 700; }
+  .press[hidden] { display: none; }
+  main { display: grid; gap: 16px; padding: 12px 20px 32px; grid-template-columns: minmax(0, 1fr); max-width: 1240px; }
+  @media (min-width: 900px) {
+    main { grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); }
+    .check { grid-column: 1 / -1; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+
+  /* The game: the kit's keys on a bar, and a square that walks, looks and jumps. */
+  .game { display: flex; flex-direction: column; background: var(--field); border-radius: 14px; overflow: hidden; color: #fff; }
+  .hud { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; background: rgb(0 0 0 / 0.22); }
+  .hud > span { display: contents; }
+  .own-key { min-height: 44px; padding: 0 16px; border: 1px solid rgb(0 0 0 / 0.1); border-radius: 999px; background: #fff; color: #111827; font: 600 16px system-ui, sans-serif; cursor: pointer; }
+  .own-key:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
+  .field { position: relative; flex: 1 0 auto; min-height: clamp(240px, 40vh, 380px); background-image: linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px); background-size: 40px 40px; }
+  .square { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 10px; background: #ffd23f; box-shadow: 0 3px 0 rgb(0 0 0 / 0.25); }
+  .square.jump { animation: hop 420ms ease-out; }
+  @keyframes hop { 0% { scale: 1; } 40% { scale: 1.5; box-shadow: 0 14px 10px rgb(0 0 0 / 0.3); } 100% { scale: 1; } }
+  .eye { position: absolute; left: 17px; top: 17px; width: 10px; height: 10px; border-radius: 50%; background: #1b2430; }
+  .bubble { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; white-space: nowrap; background: #fff; color: #111; padding: 2px 10px; border-radius: 999px; font-weight: 600; }
+  .covered { position: absolute; inset: auto 10px 10px; margin: 0; padding: 6px 10px; border-radius: 8px; background: rgb(0 0 0 / 0.55); text-align: center; }
+  .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 12px 10px; font-size: 14px; background: rgb(0 0 0 / 0.22); }
+  .under p { margin: 0; }
+
+  /* The pad now. */
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 0 0 14px; }
+  .facts dt { color: var(--soft); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .facts dd.no { color: #b4441b; }
+  .pad { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: start; justify-items: center; padding: 12px 4px; border: 1px solid var(--line); border-radius: 12px; }
+  .side { display: grid; gap: 10px; justify-items: center; }
+  .row { display: flex; gap: 6px; }
+  .mid { display: flex; gap: 6px; padding-top: 52px; }
+  .lamp { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; border-radius: 19px; border: 2px solid var(--line); background: #f6f8fa; font-weight: 700; font-size: 13px; transition: background 60ms; }
+  .lamp.on { background: var(--lit); border-color: var(--lit); color: #062b23; }
+  .lamp.held { box-shadow: 0 0 0 3px var(--held); }
+  .trig { display: grid; justify-items: center; font-size: 11px; color: var(--soft); }
+  .cross, .diamond { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 2px; }
+  .cross .lamp, .diamond .lamp { min-width: 0; width: 38px; padding: 0; }
+  .stick { position: relative; width: 92px; height: 92px; border-radius: 50%; border: 2px solid var(--line); background: #f6f8fa; }
+  .stick .dz { position: absolute; inset: calc(50% - 7px); border-radius: 50%; border: 1px dashed #9aa6b1; }
+  .stick .dot, .stick .raw { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+  .stick .dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--lit); }
+  .stick .raw { width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 3px solid var(--held); }
+  .xy { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .legend { margin: 10px 0 0; font-size: 13px; color: var(--soft); }
+  .legend b { color: var(--ink); }
+  @media (max-width: 480px) {
+    header { padding: 14px 12px 2px; }
+    main { padding: 10px 10px 24px; }
+    .card { padding: 14px 12px; }
+    .pad { gap: 4px; }
+    .lamp { min-width: 32px; height: 32px; padding: 0 4px; font-size: 12px; }
+    .cross, .diamond { grid-template-columns: repeat(3, 32px); grid-template-rows: repeat(3, 32px); }
+    .cross .lamp, .diamond .lamp { width: 32px; }
+    .stick { width: 80px; height: 80px; }
+    .mid { flex-direction: column; padding-top: 44px; }
+  }
+  .log { list-style: none; margin: 12px 0 0; padding: 8px 10px; min-height: 60px; max-height: 210px; overflow: auto; background: #f6f8fa; border-radius: 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* What to try. */
+  .check ol { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+  .check label { display: flex; gap: 10px; align-items: flex-start; }
+  .check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; }
+  .check p { margin: 0 0 8px; }
+  .check .note { margin: 10px 0 0; color: var(--soft); }
+  .check button { margin-top: 12px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; }
+
+  /* The page's own sheet: a Paused card. It takes the pad's ring itself, as SPEC step 20 says. */
+  .paused { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 16px; background: rgb(10 20 30 / 0.55); }
+  .paused[hidden] { display: none; }
+  .paused section { width: min(340px, 100%); display: grid; gap: 10px; padding: 20px; border-radius: 16px; background: #fff; box-shadow: 0 20px 50px rgb(0 0 0 / 0.35); }
+  .paused h2 { margin: 0 0 4px; font-size: 20px; text-align: center; }
+  .paused button { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: #f6f8fa; font: 600 16px system-ui, sans-serif; color: var(--ink); }
+  .paused button.main { background: #0e8a72; border-color: #0e8a72; color: #fff; }
+  .paused .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .paused p { margin: 0; min-height: 1.45em; text-align: center; color: var(--soft); font-size: 14px; }
+  .paused button:focus-visible, :root[data-n133-input="pad"] .paused :focus { outline: 3px solid var(--lit); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Try a game controller with the Nanoterra kit</h1>
+  <p id="where">Loading…</p>
+  <p>How to add it to a game: <a href="https://github.com/nano133-com/kit/blob/main/packages/nanoterra/README.md#a-game-controller-nano133nanoterrainput-since-0290">README "A game controller"</a> and <a href="https://github.com/nano133-com/kit/blob/main/packages/nanoterra/ai/SPEC.md#20-a-game-controller-any-game-that-a-player-can-play-with-a-pad-since-0290">SPEC step 20</a>.</p>
+  <p class="press" id="press" role="status">Press any button on the controller.</p>
+</header>
+<main>
+  <section class="game" aria-label="The game">
+    <div class="hud" id="hud">
+      <span id="key-options"></span>
+      <span id="key-shop"></span>
+      <span id="key-emotes"></span>
+      <span id="key-friends"></span>
+      <button class="own-key" id="open-signin" type="button">Sign in</button>
+      <button class="own-key" id="open-paused" type="button">Paused card</button>
+    </div>
+    <div class="field" id="field">
+      <div class="square" id="square"><span class="eye" id="eye"></span><span class="bubble" id="bubble" hidden></span></div>
+      <p class="covered" id="covered" hidden>A sheet is open. The game hears nothing.</p>
+    </div>
+    <div class="under">
+      <p id="controls"></p>
+      <p id="score">Jumps: 0</p>
+    </div>
+  </section>
+
+  <section class="card live" aria-label="The pad now">
+    <h2>The pad now</h2>
+    <dl class="facts">
+      <dt>Connected</dt><dd id="f-connected"></dd>
+      <dt>Pad</dt><dd id="f-id"></dd>
+      <dt>Mapping</dt><dd id="f-mapping"></dd>
+      <dt>Last used</dt><dd id="f-used"></dd>
+      <dt>Last press</dt><dd id="f-press"></dd>
+      <dt>Sheets open</dt><dd id="f-sheets"></dd>
+      <dt>Last input</dt><dd id="f-input"></dd>
+      <dt>Window focus</dt><dd id="f-focus"></dd>
+      <dt>Sound</dt><dd id="f-sound"></dd>
+    </dl>
+    <div class="pad" id="pad">
+      <div class="side">
+        <div class="row">
+          <span class="trig"><span class="lamp" data-b="LeftTrigger"></span><span data-v="LeftTrigger">0.00</span></span>
+          <span class="lamp" data-b="LeftShoulder"></span>
+        </div>
+        <div class="stick" data-side="left"><span class="dz"></span><span class="raw"></span><span class="dot"></span></div>
+        <span class="xy" data-xy="left"></span>
+        <span class="lamp" data-b="LeftStickPress"></span>
+        <div class="cross">
+          <span></span><span class="lamp" data-b="DpadUp"></span><span></span>
+          <span class="lamp" data-b="DpadLeft"></span><span></span><span class="lamp" data-b="DpadRight"></span>
+          <span></span><span class="lamp" data-b="DpadDown"></span><span></span>
+        </div>
+      </div>
+      <div class="mid">
+        <span class="lamp" data-b="Select"></span>
+        <span class="lamp" data-b="Start"></span>
+      </div>
+      <div class="side">
+        <div class="row">
+          <span class="lamp" data-b="RightShoulder"></span>
+          <span class="trig"><span class="lamp" data-b="RightTrigger"></span><span data-v="RightTrigger">0.00</span></span>
+        </div>
+        <div class="diamond">
+          <span></span><span class="lamp" data-b="North"></span><span></span>
+          <span class="lamp" data-b="West"></span><span></span><span class="lamp" data-b="East"></span>
+          <span></span><span class="lamp" data-b="South"></span><span></span>
+        </div>
+        <div class="stick" data-side="right"><span class="dz"></span><span class="raw"></span><span class="dot"></span></div>
+        <span class="xy" data-xy="right"></span>
+        <span class="lamp" data-b="RightStickPress"></span>
+      </div>
+    </div>
+    <p class="legend"><b>Green</b>: the game reads it (<code>pad.down</code>, <code>pad.stick</code>). <b>Orange ring</b>: the pad holds it now. Orange with no green: the game does not hear it (a sheet is open, or the kit waits for you to let go).</p>
+    <ol class="log" id="log" aria-label="What happened, newest first"></ol>
+  </section>
+
+  <section class="card check" aria-label="What to try">
+    <h2>What to try</h2>
+    <p>Use a real controller. Tick what works: the ticks stay in this browser.</p>
+    <h3>The controller</h3>
+    <ol>
+      <li><label><input type="checkbox" data-id="connect"><span>Press any button. "Connected" says yes, and the press shows in "Last press".</span></label></li>
+      <li><label><input type="checkbox" data-id="lamps"><span>Press each button: its lamp turns green. Menu, Y and View open a sheet instead: B closes it. Move each stick: its dot follows. Press LT and RT slowly: the number goes from 0.00 to 1.00.</span></label></li>
+    </ol>
+    <h3>Play</h3>
+    <ol>
+      <li><label><input type="checkbox" data-id="walk"><span>The left stick walks the square, and the right stick moves its eye. A jumps. Hold RT to run.</span></label></li>
+      <li><label><input type="checkbox" data-id="tab"><span>Hold the left stick, go to another tab, and come back. The square stands still until you let go.</span></label></li>
+      <li><label><input type="checkbox" data-id="window"><span>Walk, and click another window: the square stops, and "Window focus" says no. Click this page: the square stands still until you let go, then walks again.</span></label></li>
+      <li><label><input type="checkbox" data-id="unplug"><span>Walk, and pull the cable (or turn the controller off). The square stops, and "Connected" says no.</span></label></li>
+      <li><label><input type="checkbox" data-id="switcher"><span>On a tablet or a phone: hold the left stick, open the app switcher, and come back. The square stands still until you let go.</span></label></li>
+    </ol>
+    <h3>Sheets</h3>
+    <ol>
+      <li><label><input type="checkbox" data-id="sheets"><span>Menu (Start) opens Options, Y the Paused card, View the emote wheel. Tap or click Sign in, Looks and Friends. In each one the D-pad moves the ring, A presses, and B closes. Nothing moves behind a sheet.</span></label></li>
+      <li><label><input type="checkbox" data-id="held-a"><span>On the Paused card, hold A on Resume. The card closes, and the square jumps only at your next A.</span></label></li>
+    </ol>
+    <p class="note">This page has no server and makes no passkey: Sign in says so. Looks runs in TEST MODE.</p>
+    <h3>Options</h3>
+    <ol>
+      <li><label><input type="checkbox" data-id="caps"><span>Open More options. The Jump and Emotes wheel rows show a controller cap (A, View).</span></label></li>
+      <li><label><input type="checkbox" data-id="bind"><span>Press A on Jump's controller cap (A), then X. The cap shows X, and X jumps.</span></label></li>
+      <li><label><input type="checkbox" data-id="bind-start"><span>Press A on the cap again, then Menu. X stays. Set it back to A.</span></label></li>
+    </ol>
+    <h3>The browser</h3>
+    <ol>
+      <li><label><input type="checkbox" data-id="click"><span>Does a pad press count as a click? On the Paused card, press A on Copy, then on New tab. The card says what the browser did.</span></label></li>
+      <li><label><input type="checkbox" data-id="sound"><span>Reload, and do not touch the page. Press A: "Sound" says running, and each jump beeps.</span></label></li>
+    </ol>
+    <h3>In your own game</h3>
+    <p>Follow <a href="https://github.com/nano133-com/kit/blob/main/packages/nanoterra/ai/SPEC.md#20-a-game-controller-any-game-that-a-player-can-play-with-a-pad-since-0290">SPEC step 20</a>, then do its Check with a controller in two browsers. Each screen of your own over the game (a Paused card, a menu) is a sheet, like the Paused card here.</p>
+    <button type="button" id="clear-ticks">Clear the ticks</button>
+  </section>
+</main>
+
+<div class="paused" id="paused" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="paused-title">
+    <h2 id="paused-title">Paused</h2>
+    <button type="button" class="main" id="resume">Resume</button>
+    <button type="button" id="paused-options">Options</button>
+    <div class="two">
+      <button type="button" id="copy">Copy</button>
+      <button type="button" id="newtab">New tab</button>
+    </div>
+    <p id="paused-note" role="status"></p>
+  </section>
+</div>
+<div id="sheets"></div>
+<script type="module" src="./pad-check.js"></script>
+</body>
+</html>

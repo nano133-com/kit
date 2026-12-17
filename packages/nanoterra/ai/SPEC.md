@@ -523,6 +523,8 @@ import { padBinding } from "@nano133/nanoterra/options";
   for `:focus-visible` alone misses the ring of a sheet's first focus after a mouse click or a tap: that ring has the kit's colour until the first move.
 - Every sheet closes with B. Never need Home.
 
+Before the Check, try a controller with the kit at the pad check: https://nano133-com.github.io/kit/pad-check/.
+
 **Check:** with a pad, in Chrome and one more browser: walk, look and jump. Hold the stick, go to another tab, come back: the character stands still
 until the stick is let go. Start opens Options; the D-pad moves the focus and the ring shows; left and right move a slider; on Jump's row press A on the
 controller cap, then another button: the row shows it. B closes Options, and that B does not jump. Open each screen of your own with the pad: the pad

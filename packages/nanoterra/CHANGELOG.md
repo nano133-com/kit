@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The pad check:** try a game controller with the kit at https://nano133-com.github.io/kit/pad-check/ (README "A game controller", SPEC step 20).
+  Each release of `@nano133/nanoterra` or `@nano133/signin` publishes it again with the newest packages on npm (`tools/pad-check` in the repository).
+
 ## 0.29.0 (2026-12-17)
 
 - **New: a game controller** (`listenPad`, on the path `@nano133/nanoterra/input`; README "A game controller"; SPEC step 20). The owner asked for a

@@ -353,6 +353,8 @@ Arcade's menus and Feeless Freeway) each found other faults: the first press was
 held kept its button down, two buttons for one action leaked a hold, and the pad could open Options but not close it. `listenPad` reads the pad once a
 frame for the whole page, only while a pad is there, the tab shows and the window has the focus. The kit's sheets move with it too.
 
+Try a controller with the kit at the pad check: https://nano133-com.github.io/kit/pad-check/ (the newest packages on npm).
+
 ```ts
 import { listenPad, sheetOpened } from "@nano133/nanoterra/input";
 
