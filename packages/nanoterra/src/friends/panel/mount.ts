@@ -272,6 +272,8 @@ function ownList(body: HTMLElement, options: FriendsMountOptions, whereNow: () =
   body.append(form, status, list, showRow);
 
   let view: FriendView | null = null;
+  /** What the list shows now. */
+  let drawn = "";
   let isOpen = false;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -284,6 +286,9 @@ function ownList(body: HTMLElement, options: FriendsMountOptions, whereNow: () =
     show.checked = view.showOnline;
     const requests = view.people.filter((p) => p.state === "incoming" || (p.state === "friend" && p.invite)).length;
     setBadge({ requests, online: view.people.filter((p) => p.state === "friend" && p.online).length });
+    const next = JSON.stringify([view.people, whereNow()]);
+    if (next === drawn) return;
+    drawn = next;
     const groups: [string, FriendRow[]][] = [
       ["Requests", view.people.filter((p) => p.state === "incoming")],
       ["Friends", view.people.filter((p) => p.state === "friend")],
@@ -296,7 +301,22 @@ function ownList(body: HTMLElement, options: FriendsMountOptions, whereNow: () =
       parts.push(h("h3", { class: "n133f-group" }, `${label} (${rows.length})`), h("ul", { class: "n133f-rows" }, ...rows.map(rowEl)));
     }
     if (!parts.length) parts.push(h("p", { class: "n133f-empty" }, "No friends yet. Add a player by their name."));
+    redraw(parts);
+  };
+  /** The focus in the list stays on the same key of the same person. When that key is gone, it goes to the first key of the person's row, else of the
+   * row now in its place, else to Add (the name field would open a phone's keyboard). A focus outside the list does not move. */
+  const redraw = (parts: HTMLElement[]) => {
+    const key = list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const rows = () => Array.from(list.querySelectorAll<HTMLElement>(".n133f-row"));
+    const was = key?.closest<HTMLElement>(".n133f-row");
+    const at = was ? rows().indexOf(was) : 0;
     list.replaceChildren(...parts);
+    if (!key) return;
+    const now = rows();
+    const own = now.find((r) => r.dataset.edge === was?.dataset.edge);
+    const same = own && Array.from(own.querySelectorAll("button")).find((b) => b.textContent === key.textContent);
+    if (same) same.focus({ preventScroll: true });
+    else ((own ?? now[Math.min(at, now.length - 1)])?.querySelector("button") ?? addKey).focus();
   };
   const act = async (body: Record<string, unknown>, done?: string) => {
     try {
@@ -324,7 +344,7 @@ function ownList(body: HTMLElement, options: FriendsMountOptions, whereNow: () =
     const invite = p.state === "friend" && p.invite ? h("p", { class: "n133f-invite" }, `Invites you: ${p.invite.where}`) : null;
     return h(
       "li",
-      { class: `n133f-row n133f-${p.state}${p.online ? " is-online" : ""}` },
+      { class: `n133f-row n133f-${p.state}${p.online ? " is-online" : ""}`, "data-edge": p.edge },
       h("span", { class: "n133f-dot", "aria-hidden": "true" }),
       h("div", { class: "n133f-who" }, h("strong", {}, p.name), h("span", { class: "n133f-line" }, p.online ? `Online · ${line}` : line), invite),
       h("div", { class: "n133f-keys" }, ...keys),

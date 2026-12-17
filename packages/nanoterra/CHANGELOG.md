@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.29.2 (2026-12-17)
+
+- **The game's own Friends list keeps the focus.** The open panel reads the list every 20 seconds and drew every row again, so a focused key in a row
+  (Accept, Invite, Remove and the others) was removed and the focus fell to the page: a game controller's ring went away and its next press started
+  from the top of the panel, and a keyboard or a screen reader lost its place. It was so since the list came (0.6.0). Now a view that shows the same
+  is not drawn again, and when it does change, the focus stays on the same key of the same person. When that key is gone (an accepted or declined
+  request), the focus goes to the first key of the person's row, else of the row now in its place, else to Add. A focus outside the list does not
+  move. Seen in Chrome and WebKit with a stand-in pad on the pad check, for 75 seconds and with a list that changes. The Nanoterra window
+  (`mode: "nanoterra"`) is not the kit's list and does not change.
+- **What a game must change:** nothing.
+
 ## 0.29.1 (2026-12-17)
 
 - **Up and down in a sheet go to the next row first.** In Options with More options open and Reset to defaults shown (any option changed), Down
