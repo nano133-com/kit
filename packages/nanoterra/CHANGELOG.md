@@ -1,9 +1,48 @@
 # Changelog
 
-## Unreleased
+## 0.29.1 (2026-12-17)
 
+- **Up and down in a sheet go to the next row first.** In Options with More options open and Reset to defaults shown (any option changed), Down
+  from Quality's chosen key skipped both rows of the Keys group (the Jump and Emotes wheel controller caps, at the right edge) and went to Reset to
+  defaults, at the left far below; Up from Reset went back to Quality. So the D-pad went down past the controller caps. It happened with Quality on
+  Medium (a phone's default) on a phone and on a tablet, upright or sideways, and with Low at every size. The old score (the distance along, plus
+  twice the distance across, 0 when the boxes overlap across the move) let a key far down the same column win over the next row's key at the side.
+  A review of the pad check page found it.
+  - Up and down from a key take the beam rule of Android's FocusFinder, as a TV or a console moves, in four steps: a key of the same row (out of the
+    beam, and not wholly ahead) counts only when no key in the beam lies ahead; a key drops out when another lies wholly between it and the focused
+    key; a key in the beam (its box overlaps the focused key across the move) wins over one outside it; else the lower 13 x gap² + offset² wins (the
+    gap between the edges along the move, the offset between the centres across it). Each step looks at all the keys, so their order in the page
+    changes the answer only in a tie. A key still counts only when its centre is 1 px or more ahead. Left and right keep the old score: no left or
+    right move of the probes below passes over a key of its row or leaves the row while one is ahead, and Android's weights there took a key three
+    rows up over the next row's key.
+  - **From a key, two boxes that overlap by 6 px or less are apart.** The square boxes of the emote wheel's round places overlap the next place's
+    across the move by up to 4.3 px. So in the wheel's Edit on a phone, upright or sideways, no move went to Done: once the ring left Done, the D-pad
+    never came back to it, and only B (which closes the whole wheel) got out. In the wheel at 360x780 and 844x390, Down from the top place and Up from
+    the bottom one went to a place beside them, not to Edit. Both were so in 0.29.0. Now Down from the top place, Up from the bottom one, and Left and
+    Right from the side places go to Edit, or to Done in the Edit; in the Edit, Down from a lower place (on a phone upright) and Right from a place at
+    the right (on a phone held sideways) go to the list of emotes, not to the next place on the ring. Along the move: in Looks on a phone held
+    sideways, the list can scroll the tabs 3 px under the header line, and the tabs are still between the first Buy and Close, so Up from that Buy
+    and Down from Close go to them there too.
+  - Where the ring lands with the focus on no key (a tap on a title, the focus on `<body>`, a sheet of the game's own that focuses no key) does not
+    change: it keeps the old score, with any overlap as the beam. From the middle of the sheet's top edge, the new rule would take a small Close in a
+    corner before the first key under the title, and the first A would close the sheet. The probes below found no change in 1,245 such landings (the
+    focus on `<body>`, on the sheet or on a title, then A or a direction) and in 1,625 more of the second, and a Paused card of the game's own with a
+    Close in its corner still gets the ring on Resume.
+  - Two probes walked every sheet of the pad check with a stand-in pad: Options (More options shut and open, Quality Low, Medium and High, Reset to
+    defaults shown and not), the sign-in's first screen and its wallet list, Looks, its offer and its pay sheet, the emote wheel and its Edit, Friends
+    and the Paused card. The first pressed each direction on each key with the lists at their top, in Chrome at 360x780, 390x844, 430x932, 844x390,
+    932x430, 1032x1376, 1376x1032, 1280x800 and 1024x600 and in WebKit at 390x844, 844x390 and 1032x1376 (180 sheets in all): every key is reached
+    from where the ring lands. Of 5,200 moves (each key, each direction), 233 changed: 206 up or down, and 27 left or right (all 27 in the emote wheel
+    and its Edit). 134 up or down moves passed over a key before, none now. The second pressed each direction on each key at every scroll state of the
+    list, in the same browsers and sizes and in Chrome at 744x1133 (with Looks on Spade and Friends with its Block confirm too): in 0.29.0, 363 of
+    9,528 moves went up or down over a key; now none of 9,556 does, and from every key at every scroll state every key is reached. Down from Quality
+    goes to Jump's cap, the Emotes wheel cap, then Reset to defaults, at every size. The other changes take the next row too (Close and the last
+    wallet go to Back in the wallet list; Close in Looks goes down to the tabs, and the first Buy up to them), or the key most in line in the next row
+    (the middle wallet under "Use a passkey", Decline over Remove in Friends, Cheer under Point in the wheel's Edit).
 - **The pad check:** try a game controller with the kit at https://nano133-com.github.io/kit/pad-check/ (README "A game controller", SPEC step 20).
   Each release of `@nano133/nanoterra` or `@nano133/signin` publishes it again with the newest packages on npm (`tools/pad-check` in the repository).
+- **What a game must change:** nothing. A sheet of the game's own moves by the same rule.
+- Size (gzip): `listenPad` +172 B (4,531 B alone); `sheetOpened` and the kit's sheets do not change.
 
 ## 0.29.0 (2026-12-17)
 

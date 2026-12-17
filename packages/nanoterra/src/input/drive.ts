@@ -142,38 +142,73 @@ type Box = { left: number; right: number; top: number; bottom: number };
 /** The focused element when it is one of the targets; else null (the focus is on no key: a title, the root, a frame, `<body>`). */
 const on = (list: HTMLElement[], at: Element | null): HTMLElement | null => (list.includes(at as HTMLElement) ? (at as HTMLElement) : null);
 
+/** A target as `nearest` weighs it: in the beam or not, how far its near and far edges are past `from`'s edge (below 0: behind), and its score. */
+type Way = { el: HTMLElement; beam: boolean; near: number; far: number; score: number };
+
 /**
- * The target nearest to `from` in a direction. Only a target whose centre is at least 1 px ahead counts; the score is the distance along, plus twice
- * the distance across (0 when the two boxes overlap across the move).
+ * From a key, two boxes that overlap by this much or less are apart: the square boxes of round keys side by side on a ring overlap across the move
+ * (the emote wheel's places by up to 4.3 px: the move must go to the key in line, Edit or Done in the middle), and a row that scrolls a few px
+ * under a sheet's header line overlaps the header's keys along it (Looks on a phone held sideways: Up from the first Buy and Down from Close go to
+ * the tabs).
  */
-function nearest(list: HTMLElement[], from: Box, dir: Dir, skip?: HTMLElement): HTMLElement | null {
+const SIDE = 6;
+
+/**
+ * The target nearest to `from` in a direction. Only a target whose centre is at least 1 px ahead counts.
+ *
+ * From `key` (`move`: the focused key, which never counts), a target is in the beam when its box overlaps the key's across the move by more than
+ * SIDE px. Up and down take the next row first, as a TV or a console moves (the beam rule of Android's FocusFinder), in four steps:
+ * 1. A target of the same row (out of the beam, and not wholly ahead) counts only when no target in the beam lies ahead.
+ * 2. A target drops out when another lies wholly between it and the key.
+ *    In both, two boxes may overlap along the move by SIDE px, at either edge.
+ * 3. A target in the beam beats one outside it.
+ * 4. The lower 13 x gap² + offset² wins: the gap from the key's edge to the target's near edge (at least 0), and the offset between the centres
+ *    across the move.
+ * Each step looks at the whole list, so the order of the targets in the page changes the answer only in a tie (the first wins). The old score let
+ * a key far down the same column win over the next row's key at the side: on a phone, Down from Quality in Options went to Reset to defaults, past
+ * the Keys rows at the right edge.
+ *
+ * Else the old score: the distance along, plus twice the distance across (0 in the beam). Left and right keep it: in the kit's sheets it takes a
+ * key of the row while one is ahead, and Android's weights there took a key three rows up over the next row's key. `land` keeps it in every
+ * direction, with any overlap as the beam: from the middle of the top edge, the gap² put a small Close in the corner before the first key under
+ * the title, and the first A closed the sheet.
+ */
+function nearest(list: HTMLElement[], from: Box, dir: Dir, key?: HTMLElement): HTMLElement | null {
   const across = dir >= 2;
   const ahead = dir === 1 || dir === 3 ? 1 : -1;
-  let best: HTMLElement | null = null;
-  let score = Infinity;
+  const row = !!key && !across;
+  const side = key ? SIDE : 0;
+  let ways: Way[] = [];
   for (const el of list) {
-    if (el === skip) continue;
+    if (el === key) continue;
     const r = el.getBoundingClientRect();
     const dx = (r.left + r.right - from.left - from.right) / 2;
     const dy = (r.top + r.bottom - from.top - from.bottom) / 2;
     const along = ahead * (across ? dx : dy);
     if (along < 1) continue;
-    const overlap = across ? r.top < from.bottom && r.bottom > from.top : r.left < from.right && r.right > from.left;
-    const s = along + 2 * (overlap ? 0 : Math.abs(across ? dy : dx));
-    if (s < score) {
-      best = el;
-      score = s;
-    }
+    const beam = across ? r.top < from.bottom - side && r.bottom > from.top + side : r.left < from.right - side && r.right > from.left + side;
+    const near = ahead > 0 ? r.top - from.bottom : from.top - r.bottom;
+    const far = ahead > 0 ? r.bottom - from.bottom : from.top - r.top;
+    const gap = Math.max(0, near);
+    ways.push({ el, beam, near, far, score: row ? 13 * gap * gap + dx * dx : along + 2 * (beam ? 0 : Math.abs(across ? dy : dx)) });
   }
-  return best;
+  if (row) {
+    if (ways.some((w) => w.beam)) ways = ways.filter((w) => w.beam || w.near >= -SIDE);
+    ways = ways.filter((y, _, all) => !all.some((x) => x.near >= -SIDE && x.near < y.near && x.far <= y.near + SIDE));
+    if (ways.some((w) => w.beam)) ways = ways.filter((w) => w.beam);
+  }
+  let best: Way | null = null;
+  for (const w of ways) if (!best || w.score < best.score) best = w;
+  return best?.el ?? null;
 }
 
 /**
- * The focus is on no key: the ring goes to the nearest target, in `dir` first, then down, up, right and left. It starts from the focused element's box
- * when that is inside the sheet (a title, a frame), else from the middle of the sheet's top edge: the root itself has the focus (a tap where the sheet
- * has no key; the middle of a root that covers the screen is no place to start: a Paused card's A landed on Quit), the focus fell to `<body>`, or the
- * sheet opened with the focus outside it. Never the first key only because it comes first (often Close). A sheet with a key always gets the ring on
- * one: when no key is 1 px or more away in any direction (the focus on a wrapper around its one key, centred on it), the nearest key by distance.
+ * The focus is on no key: the ring goes to the nearest target by the old score (see `nearest`), in `dir` first, then down, up, right and left. It
+ * starts from the focused element's box when that is inside the sheet (a title, a frame), else from the middle of the sheet's top edge: the root
+ * itself has the focus (a tap where the sheet has no key; the middle of a root that covers the screen is no place to start: a Paused card's A landed
+ * on Quit), the focus fell to `<body>`, or the sheet opened with the focus outside it. Never the first key only because it comes first (often Close).
+ * A sheet with a key always gets the ring on one: when no key is 1 px or more away in any direction (the focus on a wrapper around its one key,
+ * centred on it), the nearest key by distance.
  */
 function land(root: HTMLElement, at: Element | null, list: HTMLElement[], dir?: Dir): void {
   if (!list.length) return;
