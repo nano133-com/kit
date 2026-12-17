@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.29.0 (2026-12-17)
+
+- **New: a game controller** (`listenPad`, on the path `@nano133/nanoterra/input`; README "A game controller"; SPEC step 20). The owner asked for a
+  controller in every game of the kit (2026-12-16). Only three places in the games read a pad, each its own way, and the Arcade's two found different
+  faults: its menus lost the first press, and Feeless Freeway leaked a hold for two buttons of one action, kept a button down after the pad left, acted
+  again on a held button after a pause, and could open Options but not close it. `listenPad(onPress)` reads the pads that the browser maps, once a frame
+  for the whole page, only while a pad is there, the tab shows and the window has the focus. `down`, `stick` (a dead zone of 0.15) and `onPress` name the
+  buttons by place: `"South"` is A on an Xbox pad.
+  - **One press acts once.** A button or a stick that is held when the game starts listening, when the player leaves and comes back, when the game calls
+    `release()`, or when a sheet opens or closes does nothing until it is let go. A pad that leaves lets go of all it held.
+  - The browsers differ, and the pad takes the strictest rule in each: it copies the numbers each frame (Firefox changes one pad object in place, so a
+    kept object never shows a press), never reads a hidden tab (Chrome freezes the last sample there), and reads no pad in a window without the focus
+    (Safari's rule). A trigger is down from half way: Chrome says "pressed" at a light touch. A game in a frame reads the pad from its start; a page
+    reads nothing while the focus is in one of its frames that shows (a game that it frames, a video; also inside a web component's open shadow root):
+    the pad goes where the keys go, so a page and the game in its frame never both act on one press. With a pad there, a page takes the focus back
+    from a frame that it hides. A page's play view is not a sheet (README "A game controller").
+  - The press that shows the pad to the page counts; in a sheet it only shows the focus. `onConnect(true)` runs inside `gamepadconnected`, where Safari
+    lets a pad start a sound. `usedAt` says when a hand last used the pad, and `pad.gamepad` is the browser's own object (rumble, the pad's name). On a
+    server it returns a pad that reads nothing.
+- **New: the kit's sheets move with a pad** (`sheetOpened`, `sheetsOpen`, `onSheets`). The sign-in, the shop and its pay sheet, Options, the emote wheel
+  and the friends panel each say when they open and close. While one is open, the D-pad or the left stick move the focus, A presses the focused key, B and
+  Start do what Escape does there, and the game hears nothing. With the focus on no key (the shop's title, a tap where a sheet has no key), the first
+  A or direction shows the ring on the nearest key and clicks nothing (B and Start still go back). A screen of the game's own joins with
+  `sheetOpened({ root, back })`, and `sheetsOpen()` counts every sheet (README "The pointer and the sheets"). A kit sheet stays on top for the pad when
+  the game shows a screen of its own in the sheet's `onOpen` (a Paused card). A sheet that nothing closed drops off the list with one warning in the
+  console when its root leaves the page or is hidden (`hidden`, `display: none`, `visibility: hidden`, a closed `<dialog>`); a root that fades in with
+  a `visibility` transition has 1 s to show, counted only while the page shows (a Paused card that the game shows as the player leaves the tab shows
+  after the return). No fake key events.
+  - A ring shows the focus while the pad is the last input (`data-n133-input="pad"` on `<html>`): each sheet's own ring rule, with no new look. The
+    pad's part of each rule adds no weight (`:where()`). A game's own ring rule for a kit key wins when it has the pad's part too (SPEC step 20); a rule
+    for `:focus-visible` alone misses the ring of a sheet's first focus after a mouse click or a tap, which keeps the kit's colour until the first move.
+  - `examples/own-sheet.ts` is a sheet too: `ownSheet` takes one more parameter, the game's `back`.
+- **New: a controller button beside each key** (`padBinding("jump", "Jump", "South")` on `@nano133/nanoterra/options`; `PRESS_A_BUTTON` on
+  `/options/panel`). Options draws it on the key's row while a pad is there, on a phone and a tablet too. A press on it waits for the next button; Start
+  keeps the old one, and Start is never a binding. Two bindings never share a button. It is kept as `pad.<action>`: nothing that is stored today changes,
+  and an older kit keeps it. `OptionDef` has one more kind, `"pad"`. `padLabel` and `{key:pad.jump}` in a help line give a button's words, the Xbox
+  letters on every pad ("A", "LB"); the PlayStation and Nintendo words wait for a check of each brand in each browser. The key's row and the words
+  are for a `padBinding` in the game's own defs, not in an `optionSection`.
+- **Fixed:** a focused key cap in Options lost the focus when the panel drew again.
+- **What a game must change:** nothing. A game that wants a pad follows SPEC step 20 (the game starter's change is under 40 lines). A game that switches
+  on `def.kind` with an exhaustive check adds `"pad"`.
+- Not in it: rumble (one line with `pad.gamepad`), a pad that the browser does not map, the PlayStation and Nintendo words, a dead-zone setting, two
+  players on one page.
+- `test/gamepad.test.ts` holds the press rule across a leave, a sheet and a disconnect, and "one press of A clicks once"; nine broken copies each failed it
+  (the last frame read from a kept pad object; no block at a leave; no block at a change of the sheets; the state kept when the pad goes; a level, not a
+  press, clicks; a driver for each listener; `down()` with no check of the sheets; a new poll that blocks nothing; a new poll that does not block the
+  driver). Its two tests take about 20 ms.
+- Looked at by an agent in Chrome 159 with a stand-in pad (a script in place of `navigator.getGamepads`), on the built package, on a phone and a desktop:
+  each sheet, the ring, the controller caps, a capture and a swap, a sheet of the game's own that fades in, a page that frames a game with a pad
+  of its own, and a page whose focused frame hides or leaves the page. On a bundle of the source, on a desktop: a game's frame inside a web component,
+  a Paused card that fades in as the player leaves the tab (the page's own `document.hidden` stood in: the agent's headless Chrome has no hidden tab),
+  and a sheet whose focus is on a wrapper around its one key. A real pad was not used.
+- Played with a real pad (the owner, 2026-12-17): a USB-C controller grip with the Xbox layout on an iPad, in Safari, on a check page that runs the
+  built package through an https tunnel (the game, each kit sheet, Options with the controller caps, and a Paused card of the page's own): "works
+  well". Not played with a real pad: Chrome and Firefox (the owner's pad works only on the iPad), a PlayStation or a Nintendo pad, and a passkey or
+  "Open wallet" from a pad press (the check page makes no passkey and has no wallet).
+- Size (gzip): `/input` 4.3 kB more with the pad (`listenPad` alone 4.3 kB; `sheetOpened` alone 0.4 kB), nothing more for a game that does not call it.
+  Each kit sheet carries the list of sheets: +0.3 to +0.4 kB each for `mountShop`, `mountEmotes`, `mountFriends` and `mountPlayerSignin` alone, +1.1 kB
+  for `mountOptions` with the controller caps, +1.3 kB for all five together. As the size test bundles each whole path: `/shop/panel` +711 B
+  (15,139 B), `/emotes/wheel` +673 B (7,922 B), `/friends/panel` +691 B, `/player-signin/panel` +663 B; `createOptions` alone +213 B (the buttons'
+  names for the check, the shared-default warning). The ring: +19 to +40 B in each sheet's stylesheet (`/shop/style.css` +24 B, `/shop/tryon.css`
+  +30 B). Ceilings raised: `/shop/panel` 15,200 B, `/emotes/wheel` 8,000 B, `/shop/style.css` 4,800 B, `/shop/tryon.css` 1,650 B.
+
 ## 0.28.0 (2026-12-16)
 
 - **The Admin key on Nanoterra signs the creator in.** It opened the game's /admin, which then asked for a sign-in again (the owner, 2026-12-16: "aren't we

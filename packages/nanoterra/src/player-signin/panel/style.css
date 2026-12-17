@@ -527,7 +527,10 @@
   display: none;
 }
 
-.n133-signin :focus-visible {
+/* The focus ring. While the pad is the last input (data-n133-input="pad" on <html>), the focus shows it too: a browser may show no :focus-visible after a
+   pad's move, and the sheet's own first focus is a plain focus(). :where() keeps the rule's weight as it was; a game's own rule in the kit's form
+   (SPEC step 20) still wins. */
+.n133-signin :is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem);
   outline-offset: 2px;
 }

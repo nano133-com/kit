@@ -5,6 +5,7 @@
 // The page loads both stylesheets, and the stage's box sits in an element with the class "n133-shop":
 //   import "@nano133/nanoterra/shop/style.css";
 //   import "@nano133/nanoterra/shop/tryon.css";
+import { sheetOpened } from "@nano133/nanoterra/input";
 import type { Look } from "@nano133/nanoterra/looks";
 import { calmNow } from "@nano133/nanoterra/shop/panel";
 import type { MountedShop, TryOnStage } from "@nano133/nanoterra/shop/panel";
@@ -14,9 +15,10 @@ export type OwnSheet = { open(): Promise<void>; close(): void };
 
 /**
  * The game's sheet: `el` is its own panel, `shop` the kit's Buy (`mountShop(..., { key: false, offer: false })`), `body` the game's character for the
- * stage, `worn` and `wearOf` the game's own. Tried looks are this sheet's state only: never worn, saved or sent.
+ * stage, `worn` and `wearOf` the game's own, `back` the game's own Escape (it hides `el` and calls `close()`). The game shows `el`, then calls `open()`.
+ * Tried looks are this sheet's state only: never worn, saved or sent.
  */
-export function ownSheet(el: HTMLElement, shop: MountedShop, looks: Look[], worn: () => Look[], wearOf: (l: Look) => string, body: () => TryOnBody<Look>): OwnSheet {
+export function ownSheet(el: HTMLElement, shop: MountedShop, looks: Look[], worn: () => Look[], wearOf: (l: Look) => string, body: () => TryOnBody<Look>, back: () => void): OwnSheet {
   // 1. the stage's box, in an element with the class n133-shop (tryon.css gives the box its height)
   const scope = document.createElement("div");
   scope.className = "n133-shop";
@@ -69,8 +71,12 @@ export function ownSheet(el: HTMLElement, shop: MountedShop, looks: Look[], worn
     el.append(key);
   }
 
+  // 4. a sheet for the pad (`listenPad`): while it is open the pad moves through its keys, B and Start call `back`, and the game hears nothing
+  let unsheet = () => {};
+
   return {
     async open() {
+      unsheet = sheetOpened({ root: el, back });
       try {
         const { tryOnViewer } = await import("@nano133/nanoterra/shop/viewer");
         stage = await tryOnViewer({ body }).mount(box, {
@@ -86,7 +92,8 @@ export function ownSheet(el: HTMLElement, shop: MountedShop, looks: Look[], worn
       draw();
     },
     close() {
-      // 4. free the WebGL renderer, and forget what was tried on
+      unsheet();
+      // 5. free the WebGL renderer, and forget what was tried on
       stage?.dispose();
       stage = null;
       tried.clear();

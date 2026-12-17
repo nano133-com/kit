@@ -31,7 +31,11 @@ const PATHS: [string, string[], number, boolean][] = [
   // The wheel: 6.8 kB since layerIn (the wheel in document.body, with the theme copied), the options' "Less motion" and the places that fit the longest name.
   // 0.15.1: 7.1 kB here and 7.2 kB on CI (its gzip gives about 100 B more), the options' keyLabel for the key cap (the Keys settings' words), the tiles'
   // measured edges and layerClass.
-  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 7_400, false],
+  // 0.29.0 (2026-12-16): 7,922 B here (+673 B): the open wheel is a sheet for the pad (the list of open sheets, input/sheets.js, with its heal; a game
+  // with Options or the shop pays for it once). No poll: the wheel never reads the pad. The review's fixes gave the heal its wait for a root that has
+  // not shown yet and a warning for each cause (+109 B; 7,724 B before), then the root's check at the open and the 1 s warning's words (+14 B), then
+  // the wheel back on top of the list after the game's onOpen (+43 B), then the wait that counts only while the page shows (+32 B).
+  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 8_000, false],
   ["@nano133/nanoterra/emotes/player", ["emotes/player.js"], 3_500, true],
   // Since 0.15.0 the shop sells plays too (checkPlays, the credits, the plays' routes; the Worker's D1 store with the plays' statements), with the creator's
   // Legal card (the age step, a life or a continue, the refund words, the owner's confirmation).
@@ -47,7 +51,11 @@ const PATHS: [string, string[], number, boolean][] = [
   // 0.18.0: 14.3 kB (14,348 B here, +0.80 kB): the try-on's hook (the layout that keeps the stage while the list is drawn again, the Try on keys of the
   // rows, Escape and Up close's switch, three words, the sheet's check for /shop/tryon.css). The try-on's sheet part (./tryon.js) and the viewer are chunks
   // of their own (below, and the next row); the try-on's CSS is a file of its own (CSS, below).
-  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 14_500, false],
+  // 0.29.0 (2026-12-16): 15,139 B here (+711 B): the open sheet is a sheet for the pad (the list of open sheets, input/sheets.js, with its heal). No poll.
+  // The review's fixes gave the heal its wait for a root that has not shown yet and a warning for each cause (+104 B; 14,933 B before), then the root's
+  // check at the open and the 1 s warning's words (+21 B), then the sheet back on top of the list after the game's onOpen (+42 B), then the wait
+  // that counts only while the page shows (+39 B).
+  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 15_200, false],
   // 0.18.0: the try-on stage (Three.js, an optional peer): loaded by the game's `tryOn` when the sheet opens. The kit's character is a chunk of its own (below).
   // 7.0 kB here (6,977 B): the renderer, the pointer, the wheel, the keys and the framing (inspect.ts); since the fixes of 2026-11-16 (+0.57 kB) the keys'
   // fit in the stage, a look that does not dress, the game's faults said once in the console, and the stylesheet's check.
@@ -93,9 +101,10 @@ const LAZY: [string, string, number, boolean, string[]?][] = [
 /** The kit's stylesheets, minified as a game's build ships them: the path, the file and the ceiling in bytes (gzip). 0.18.0: the try-on stage's rules are a
  *  file of their own, so a game without `tryOn` loads the same /shop/style.css as on 0.17.1 (4,654 B here). */
 const CSS: [string, string, number][] = [
-  ["@nano133/nanoterra/shop/style.css", "src/shop/panel/style.css", 4_700],
-  // only a game with `tryOn` loads it (1,514 B here)
-  ["@nano133/nanoterra/shop/tryon.css", "src/shop/panel/tryon.css", 1_600],
+  // 0.29.0 (2026-12-16): 4,678 B here (+24 B): the focus ring while the pad is the last input (data-n133-input="pad").
+  ["@nano133/nanoterra/shop/style.css", "src/shop/panel/style.css", 4_800],
+  // only a game with `tryOn` loads it (1,514 B here; 0.29.0, 2026-12-16: 1,544 B, the focus ring while the pad is the last input)
+  ["@nano133/nanoterra/shop/tryon.css", "src/shop/panel/tryon.css", 1_650],
   // 0.21.0: the admin's new sheet (scripts/admin-css.mjs): Nanoterra's block key, the ten themes and the owner's, and every tab. The base was 10,367 B
   // here; the six tabs' own rules (the look sheet and the Draft bar, the theme editor and the main key row, the gate, the setup steps, the sort rows of
   // decision D5) and the root's safe-area padding brought it to 11,493 B (65,572 B minified); 0.21.1 took away the plain face of the direction key (11,474 B, 65,403 B). Only the admin's

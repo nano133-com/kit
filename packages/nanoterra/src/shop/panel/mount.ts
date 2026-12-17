@@ -22,10 +22,14 @@
 // The creator's part of the pay sheet (since 0.16.0; Wes, 2026-11-14), and nothing more: `preview(item, size)` (the item's picture), `next(item)` (the
 // success's key), `celebrate(item, calm)` (the game's own moment, a sound), `offer` (the offer step of the kit's own list) and the CSS tokens of
 // style.css. Everything about money is the kit's: the amount, the address, the QR code, the time, the price line, the test stamp and the trust line.
+//
+// The open sheet is a sheet for the pad (`sheetOpened`, ../../input/sheets.ts): a pad moves through it, and B and Start do what Escape does (Up close
+// first, then the sheet).
 
 import { ApiError, createApi } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { onTop, sheetOpened } from "../../input/sheets.js";
 import { checkLooks, usdText, wearOf, type Look } from "../../looks/look.js";
 import type { PayView } from "../handler.js";
 import type { PlayUse } from "../../looks/play.js";
@@ -216,6 +220,8 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   };
   /** The element that had the focus before the sheet opened: it gets it back when the sheet closes (when it is still there and can take it). */
   let opener: HTMLElement | null = null;
+  /** The open sheet's close for the pad. */
+  let unsheet = () => {};
   const show = (heading: string, content: Node) => {
     stopTimers();
     title.textContent = heading;
@@ -234,11 +240,16 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       else dialog.setAttribute("open", "");
       // The first focus is on the title (a screen reader reads it), not on the close key: a ring on Close at every open draws the eye from the looks.
       title.focus();
+      unsheet = sheetOpened({ root: dialog, back: () => void (tryOn?.leaveUpClose() || close()) });
       key?.setAttribute("aria-expanded", "true");
       options.onOpen?.();
+      // On top again after the game's onOpen: a Paused card that the game shows there is under the sheet.
+      onTop(dialog);
     }
   };
   const closed = () => {
+    // Only when the sheet is shut: a close() and then a show() in one task run show() before this queued "close" event, and the new entry stays.
+    if (!isOpen()) unsheet();
     stopTimers();
     tryOn?.stop();
     tryOnUnstyled = false;
@@ -258,8 +269,12 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   };
   const close = () => {
     if (!isOpen()) return;
-    if (typeof dialog.close === "function" && dialog.open) dialog.close();
-    else {
+    if (typeof dialog.close === "function" && dialog.open) {
+      dialog.close();
+      // At once, not at the "close" event, which comes later: a game's sheetsOpen() in the same task would meet a shut dialog on the list, and the
+      // list would drop it with the warning for a forgotten close.
+      unsheet();
+    } else {
       dialog.removeAttribute("open");
       closed();
     }
@@ -279,6 +294,9 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   );
   dialog.addEventListener("cancel", (e) => {
     if (tryOn?.leaveUpClose()) e.preventDefault();
+    // The browser's own cancel (Escape, Android's Back) shuts the dialog when nothing stops it, and the "close" event comes later: off the list at
+    // once, as in close().
+    if (e.isTrusted && !e.defaultPrevented) unsheet();
   });
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) close();
@@ -626,6 +644,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     destroy() {
       if (destroyed) return;
       close();
+      unsheet();
       destroyed = true;
       stopTimers();
       for (const fn of cleanup.splice(0)) fn();

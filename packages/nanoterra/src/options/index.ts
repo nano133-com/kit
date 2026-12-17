@@ -17,6 +17,7 @@
 //
 // reflectOptions(options, ["reducedMotion"]) keeps <html data-n133-opt-reduced-motion="true|false"> for the page's CSS.
 // A kit module adds its own section later: `options.add(optionSection("emotes", emoteDefs, "Emotes"))` gives the keys "emotes.<key>".
+// A controller button: `padBinding("jump", "Jump", "South")` beside `keyBinding("jump", "Jump", "Space")`; the panel draws it on the key's row while a pad is there.
 // The store has no DOM and touches nothing at import. The panel (also on "@nano133/nanoterra/options/panel") builds its elements only when it is mounted.
 
 export {
@@ -31,11 +32,13 @@ export {
   optionsKey,
   OPTIONS_PREFIX,
   optionSection,
+  padBinding,
   prefersReducedMotion,
   resolveDefault,
   snapToRange,
 } from "./core.js";
-export type { ChoiceDef, ChoiceValue, DeviceClass, DeviceDefault, KeyDef, OptionDef, OptionsInit, OptionsStore, OptionValue, RangeDef, Tab, ToggleDef } from "./core.js";
+export { padLabel } from "../input/buttons.js";
+export type { ChoiceDef, ChoiceValue, DeviceClass, DeviceDefault, KeyDef, OptionDef, OptionsInit, OptionsStore, OptionValue, PadDef, RangeDef, Tab, ToggleDef } from "./core.js";
 export { common, COMMON_KEYS, COMMON_OPTIONS } from "./common.js";
 export type { CommonKey } from "./common.js";
 export { optionAttribute, reflectOptions } from "./reflect.js";

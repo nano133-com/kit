@@ -106,7 +106,8 @@
   touch-action: manipulation;
 }
 
-.n133-shop :is(.n133s-key, .n133s-btn, .n133s-close, .n133s-tab, summary):focus-visible {
+/* The focus ring; while the pad is the last input (data-n133-input="pad" on <html>) the focus shows it too. :where() keeps the rule's weight as it was. */
+.n133-shop :is(.n133s-key, .n133s-btn, .n133s-close, .n133s-tab, summary):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem-dark);
   outline-offset: 2px;
 }

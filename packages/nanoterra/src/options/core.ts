@@ -1,18 +1,20 @@
 // The options store: a game's settings as data, their defaults for this device, and the player's choices, kept in this browser. No DOM: a game with its own
 // menu reads, writes and hears the store; the kit's panel (./panel) is one view of it.
 //
-//   - A setting is a def: a toggle (on or off), a choice (one of a list), a range (a number from min to max in steps) or a key (a key binding: a
-//     `KeyboardEvent.code`). Each has a key, a label the player reads, an optional help line, a tab ("basic" or "advanced"), an optional group heading and
-//     a default.
+//   - A setting is a def: a toggle (on or off), a choice (one of a list), a range (a number from min to max in steps), a key (a key binding: a
+//     `KeyboardEvent.code`) or a pad button (a pad binding: a button by its place). Each has a key, a label the player reads, an optional help line, a tab
+//     ("basic" or "advanced"), an optional group heading and a default.
 //   - A default is one value, or one for each device class: { phone?, tablet?, desktop?, reducedMotion?, default }. The class comes from the pointer and the
 //     screen (`detectDevice`); `reducedMotion` wins while the device asks for less motion. The device's reduced-motion setting is followed LIVE: a player
 //     who never set the option follows the device when it changes (Echo Island's draft, 2026-11-01).
 //   - Only the choices that DIFFER from this device's default are kept (localStorage, `n133-options:<game>`), so a better default later reaches every
 //     player who never touched that setting. A value that does not fit its def any more (the wrong type, out of range, an unknown choice) is dropped on
 //     read, and so is a key that no def has, unless it has a dot: a key like "emotes.show" belongs to a module's section that may be added later, so it waits.
-//   - Two key bindings never share a key: setting one to a key that another has gives the other this one's old key (a swap).
+//   - Two key bindings never share a key, and two pad bindings never share a button: setting one to a value that another has gives the other this one's
+//     old value (a swap).
 //   - A refused storage (some private windows, a full disk) works in memory for the life of the page.
 
+import { isBindable, padLabel, type PadButton } from "../input/buttons.js";
 import { keyLabel } from "./keyLabel.js";
 export { keyLabel };
 
@@ -31,7 +33,7 @@ type DefBase<V> = {
   /**
    * One short line under the label. "{key:<a key binding's key>}" in it names that binding's key as the player has it now ("{key:keys.emotes} still opens
    * the wheel" reads "G still opens the wheel"), and the panel draws it again when the binding changes; "{key:<key>|<code>}" names <code>'s key when the
-   * store has no such binding. See `helpText`.
+   * store has no such binding. A pad binding's key ("{key:pad.jump}") names its button ("A"). See `helpText`.
    */
   help?: string;
   tab: Tab;
@@ -61,7 +63,9 @@ export type RangeDef = DefBase<number> & {
 };
 /** A key binding: the value is a `KeyboardEvent.code` ("KeyE", "Space", "ArrowUp"): the key's place, the same on every keyboard layout. */
 export type KeyDef = DefBase<string> & { kind: "key" };
-export type OptionDef = ToggleDef | ChoiceDef | RangeDef | KeyDef;
+/** A pad button binding: the value is a pad button's place ("South", "DpadUp"; never "Start"), the same on every pad, as a key binding's code is the same on every keyboard. */
+export type PadDef = DefBase<string> & { kind: "pad" };
+export type OptionDef = ToggleDef | ChoiceDef | RangeDef | KeyDef | PadDef;
 export type OptionValue = boolean | ChoiceValue;
 
 type Kept = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -91,8 +95,8 @@ export type OptionsStore = {
   get<T extends OptionValue = OptionValue>(key: string): T;
   /**
    * Sets a value, keeps it (only if it differs from the default) and tells the listeners. A range's number is put on its nearest step inside min and max;
-   * a key binding that another binding has swaps with it. Throws a TypeError for an unknown key, a value of the wrong type, a number that is not finite,
-   * an unknown choice and a key binding that is not a `KeyboardEvent.code`.
+   * a key binding that another binding has swaps with it, and so does a pad binding. Throws a TypeError for an unknown key, a value of the wrong type, a
+   * number that is not finite, an unknown choice, a key binding that is not a `KeyboardEvent.code` and a pad binding that is not a `PadButton` (or is Start).
    */
   set(key: string, value: OptionValue): void;
   /** One setting back to its default; with no key, every setting. */
@@ -185,17 +189,20 @@ export const helpKeys = (help: string): string[] => [...new Set(Array.from(help.
 
 /**
  * A help line's words: each "{key:<binding>}" becomes that binding's key cap words now (`keyLabel` of the store's value). A binding the store does not
- * have gives the code after "|" ("{key:keys.emotes|KeyB}"), else "Its key". A line with no "{key:" comes back as it is.
+ * have gives the code after "|" ("{key:keys.emotes|KeyB}"), else "Its key". A pad binding, by its key's start "pad.", gives its button's words
+ * (`padLabel`: "{key:pad.jump|South}" reads "A"), else "Its button". A line with no "{key:" comes back as it is.
  */
 export function helpText(help: string, store: Pick<OptionsStore, "get">): string {
   return help.replace(HELP_KEY_RE, (_, k: string, code?: string) => {
+    const pad = k.startsWith("pad.");
+    const words = pad ? padLabel : keyLabel;
     let v: unknown;
     try {
       v = store.get(k);
     } catch {
       v = undefined;
     }
-    return typeof v === "string" && v ? keyLabel(v) : code ? keyLabel(code) : "Its key";
+    return typeof v === "string" && v ? words(v) : code ? words(code) : pad ? "Its button" : "Its key";
   });
 }
 
@@ -204,6 +211,7 @@ function fits(def: OptionDef, v: unknown): boolean {
   if (def.kind === "toggle") return typeof v === "boolean";
   if (def.kind === "choice") return (typeof v === "string" || typeof v === "number") && def.choices.some((c) => c.value === v);
   if (def.kind === "key") return typeof v === "string" && CODE_RE.test(v);
+  if (def.kind === "pad") return isBindable(v);
   return typeof v === "number" && Number.isFinite(v) && v >= def.min && v <= def.max;
 }
 
@@ -213,7 +221,7 @@ export function defProblem(def: OptionDef): string | null {
   if (!d || typeof d !== "object") return "a def must be an object";
   const name = typeof d.key === "string" ? `"${d.key}"` : "a def";
   if (typeof d.key !== "string" || !KEY_RE.test(d.key) || d.key.length > KEY_MAX) return `${name}: the key must be letters, digits, "_" and "-", in parts joined by dots, at most ${KEY_MAX} characters`;
-  if (d.kind !== "toggle" && d.kind !== "choice" && d.kind !== "range" && d.kind !== "key") return `${name}: kind must be "toggle", "choice", "range" or "key"`;
+  if (d.kind !== "toggle" && d.kind !== "choice" && d.kind !== "range" && d.kind !== "key" && d.kind !== "pad") return `${name}: kind must be "toggle", "choice", "range", "key" or "pad"`;
   if (typeof d.label !== "string" || !d.label.trim()) return `${name}: the label is empty`;
   if (d.help !== undefined && typeof d.help !== "string") return `${name}: help must be text`;
   if (d.tab !== "basic" && d.tab !== "advanced") return `${name}: tab must be "basic" or "advanced"`;
@@ -339,6 +347,15 @@ export function createOptions(init: OptionsInit): OptionsStore {
       byKey.set(def.key, def);
       dflt.set(def.key, defaultFor(def));
     }
+    // Two pad bindings with one default button: one button does two things until the player changes one. A warning, never a throw: a module's section
+    // may meet a game's own default. Each pair once.
+    for (const def of defs) {
+      if (def.kind !== "pad") continue;
+      for (const other of list) {
+        if (other === def) break;
+        if (other.kind === "pad" && dflt.get(other.key) === dflt.get(def.key)) console.warn(`options: the pad bindings "${other.key}" and "${def.key}" have the same default button, "${dflt.get(def.key)}"`);
+      }
+    }
   };
   /** Reads kept values for these keys: a value that fits and is not the default is a choice; the rest is dropped. */
   const adopt = (kept: Record<string, unknown>, keys: Iterable<string>) => {
@@ -401,10 +418,10 @@ export function createOptions(init: OptionsInit): OptionsStore {
         v = snapToRange(def, v);
       }
       if (!fits(def, v)) throw new TypeError(`options: ${JSON.stringify(value)} does not fit "${key}"`);
-      if (def.kind === "key") {
-        // The binding that had this key gets this one's old key, so two actions never share a key.
+      if (def.kind === "key" || def.kind === "pad") {
+        // The binding that had this value gets this one's old value, so two actions never share a key or a pad button. A key never swaps with a pad button.
         const old = now(key);
-        if (old !== v) for (const other of list) if (other.kind === "key" && other.key !== key && now(other.key) === v) put(other.key, old);
+        if (old !== v) for (const other of list) if (other.kind === def.kind && other.key !== key && now(other.key) === v) put(other.key, old);
       }
       put(key, v as OptionValue);
       write();
@@ -477,4 +494,16 @@ export function optionSection(name: string, defs: readonly OptionDef[], group?: 
 /** A key binding def: the key `keys.<action>`, in Advanced under "Keys", shown on a desktop only (a touch screen has no keys to bind). */
 export function keyBinding(action: string, label: string, code: string, over: Partial<Omit<KeyDef, "kind">> = {}): KeyDef {
   return { kind: "key", key: `keys.${action}`, label, tab: "advanced", group: "Keys", default: code, devices: ["desktop"], ...over };
+}
+
+/**
+ * A pad button binding def: the key `pad.<action>`, in Advanced under "Keys", on every device. The panel draws its cap on the same row as
+ * `keyBinding(action, ...)` (the key `keys.<action>`), and only while a pad is there. That row shows the key binding's label and help, never this def's,
+ * also on a phone or a tablet with a pad: keep the key binding's help free of keyboard words. Two pad bindings never share a button: the store swaps
+ * them, as it does for keys. Start is never a binding. Read it in `listenPad`'s `onPress` (`button === options.get("pad.jump")`) or in the frame
+ * (`pad.down(options.get<PadButton>("pad.jump"))`). The key's row and "{key:pad.jump}" (`helpText`) find it by the key's start "pad.": in an
+ * `optionSection` ("mod.pad.dig") its cap gets a row of its own, and "{key:mod.pad.dig}" gives the place ("West"), not the words.
+ */
+export function padBinding(action: string, label: string, button: Exclude<PadButton, "Start">, over: Partial<Omit<PadDef, "kind">> = {}): PadDef {
+  return { kind: "pad", key: `pad.${action}`, label, tab: "advanced", group: "Keys", default: button, ...over };
 }

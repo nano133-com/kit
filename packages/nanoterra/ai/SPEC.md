@@ -2,7 +2,7 @@
 
 Package: `@nano133/nanoterra` (0.1.0 or later). Follow these steps in order. Each step ends with a check. Ask the owner when a step says
 "ask". The package has five parts: the sign-in ticket (`/ticket`), the player's character (`/character`, Three.js), the
-looks ladder (`/looks`), held input that does not stick (`/input`), the friends list (`/friends`, with its panel), the options menu (`/options`), the emotes (`/emotes`, with the wheel), the player's sign-in (`/player-signin`: a passkey or a wallet app, with
+looks ladder (`/looks`), held input that does not stick, and a game controller (`/input`), the friends list (`/friends`, with its panel), the options menu (`/options`), the emotes (`/emotes`, with the wheel), the player's sign-in (`/player-signin`: a passkey or a wallet app, with
 `@nano133/signin`), the admin's sign-in (`/admin-signin`, with `@nano133/signin`), Nanoterra connect (`/connect`, for a game with a server: step 16) and the shop (`/shop`, with its panel; it sells looks, and plays: a round, a level, a life or a continue, used once). Use only the parts the game needs. Only the two sign-ins and the shop have Nano code; the shop holds no key and sends nothing: it reads the ledger. Read the package README first.
 
 ## 0. What the owner decides (ask)
@@ -164,8 +164,9 @@ import "@nano133/nanoterra/options/style.css";
 ```
 
 - Make ONE store when the game starts: `createOptions({ game, defs })`, with `game` the game's id. Take the common settings the game honours by key
-  (`common("masterVolume", "musicVolume", ...)`) and add the game's own defs (`kind` `"toggle"`, `"choice"`, `"range"` or `"key"`; a short `label`; `tab`
-  `"basic"` for what most players want, `"advanced"` for the rest; a `group`; a `default`, one value or `{ phone?, tablet?, desktop?, reducedMotion?, default }`).
+  (`common("masterVolume", "musicVolume", ...)`) and add the game's own defs (`kind` `"toggle"`, `"choice"`, `"range"`, `"key"` or `"pad"` (since
+  0.29.0); a short `label`; `tab` `"basic"` for what most players want, `"advanced"` for the rest; a `group`; a `default`, one value or
+  `{ phone?, tablet?, desktop?, reducedMotion?, default }`).
 - Read values with `get(key)` where the game uses them, and apply a change at once in `subscribe((key, value) => ...)`: a volume, the camera speed, the quality.
   Never keep a second copy of a setting in the game's own storage.
 - `mountOptions(el, store)` for the gear key, or `mountOptions(el, store, { key: false })` and `open()` from the game's pause menu. Pause a free round in
@@ -174,6 +175,8 @@ import "@nano133/nanoterra/options/style.css";
   CSS can calm its own animations (`html[data-n133-opt-reduced-motion="true"]`).
 - A kit module or a part of the game that comes later adds a section: `store.add(optionSection("name", defs, "Heading"))`. Its keys start with `name.`; never
   use a key twice (the store throws).
+- A controller button (since 0.29.0): `padBinding(action, label, button)` beside `keyBinding` (step 20). The panel draws it on the key's row while a pad is
+  there, on every device.
 - Do not use a setting for a game's rules, a score or a payment: a setting only changes how the game looks, sounds and is controlled.
 
 **Check:** change a setting, reload: it holds; set it back: the browser keeps nothing for it (`localStorage["n133-options:<game>"]` has no such key). On a
@@ -478,6 +481,8 @@ copy the plugin's folder into the project, and never copy kit code into the C++.
    sale, a prize or a score on a line alone, and never send a line to the server as proof. Show a word as text, never as HTML.
 5. **A sheet of the page:** `holdPointer(true)` and `sheet=1` in the line when it opens; `holdPointer(false)` and `sheet=0` when the last one closes.
    The actor that calls `NanoPage::Poll` must tick while the game is paused, or the game never hears that the sheet closed.
+   - With a pad (since 0.29.0): call `listenPad()` once on the page, so the kit's sheets move with the pad while the engine reads it in play, and tell
+     the game `stateLine(look, sheetsOpen() > 0)`; `onSheets` says when the count changes.
 6. **The body** (`startBody`) is a drawing only: keep the actor's collider, weight, speed and jump the same for every body. `startBody` and `set`
    check a record themselves (`recordProblem`) and answer null or false. A hat is the game's own mesh on the plugin's `Head()` frame.
 7. **Hold the two halves together with a test** that reads the game's C++ as text, as the starter's `web/test/page.test.ts` and `body.test.ts` do: the
@@ -487,7 +492,43 @@ copy the plugin's folder into the project, and never copy kit code into the C++.
 window event `nano-game` with a line as its `detail` reaches `onGame`. In the browser's console with the engine's build: `typeof window.nanoPage` is
 `"object"`, and `window.nanoPage.set("body=ff0000 hat=none sheet=0")` changes the character.
 
-## 20. Do not
+## 20. A game controller (any game that a player can play with a pad; since 0.29.0)
+
+```ts
+import { listenPad, sheetOpened } from "@nano133/nanoterra/input";
+import { padBinding } from "@nano133/nanoterra/options";
+```
+
+- Call `const pad = listenPad(onPress)` **once, when the page starts**, before the player's first press (a browser shows a pad only after a press on it,
+  and on Android a press before the call can act as the system's Back). Never read `navigator.getGamepads()` yourself: `pad.gamepad` is there for rumble
+  and the pad's name.
+- Name a button by its place: `"South"` is A on an Xbox pad and Cross on a PlayStation pad. Give one-time actions (jump, open Options) to `onPress`. In the
+  frame, read `pad.stick("left")` and `pad.stick("right")` (x and y from -1 to 1, **y is +1 down**) and `pad.down(button)` for a hold. A stick is a speed:
+  multiply the right stick by the frame's seconds.
+- **A screen over the game is a sheet.** The kit's sheets join by themselves. Each screen of the game's own (a Paused card, a menu, a title screen, a
+  result card) calls `const done = sheetOpened({ root, back })` after it shows and `done()` when it goes. `root` holds its keys; `back` does what Escape
+  does there. Focus the key that A should press first (Resume) when it shows. If not, the kit picks the key nearest the middle of its top edge: at
+  once when the pad opened it with the focus outside it, so the first A presses that key; with the focus on its root, the first A only shows the
+  ring. Then the pad moves through it, and the game hears nothing behind it. The press that shows the
+  pad to the page reaches `onPress`; in a sheet it only shows the focus. Always call `done()`: the list drops a forgotten sheet only when its root
+  leaves the page or is hidden (`hidden`, `display: none`, `visibility: hidden`), never when it only fades to `opacity: 0`.
+- A page that frames a game (a play view): give the frame the focus while the game plays (`frame.focus()`). The play view is not a sheet: never call
+  `sheetOpened` with a root that holds a game's own frame (the page's sheet would take the pad from the game, and one B would act in both).
+- Add `pad.release()` to the game's own `release` (the one that `releaseWhenLost` calls). The pad lets go by itself when the player leaves.
+- A button that the player can change: `padBinding("jump", "Jump", "South")` beside `keyBinding("jump", "Jump", "Space")`; read `options.get("pad.jump")`.
+  Start is never a binding: it opens your menu, and in a sheet it goes back. Put it in the game's own defs, not in an `optionSection`: there it gets no
+  place on the key's row, and `{key:...}` gives no button words.
+- Give your own screens the pad's ring: `:root[data-n133-input="pad"] .my-card :focus { outline: 3px solid <your colour>; outline-offset: 2px; }`.
+  A rule of yours for a kit key's ring (its colour) takes the kit's form, `.x:is(:focus-visible, :where(:root[data-n133-input="pad"]) :focus)`. A rule
+  for `:focus-visible` alone misses the ring of a sheet's first focus after a mouse click or a tap: that ring has the kit's colour until the first move.
+- Every sheet closes with B. Never need Home.
+
+**Check:** with a pad, in Chrome and one more browser: walk, look and jump. Hold the stick, go to another tab, come back: the character stands still
+until the stick is let go. Start opens Options; the D-pad moves the focus and the ring shows; left and right move a slider; on Jump's row press A on the
+controller cap, then another button: the row shows it. B closes Options, and that B does not jump. Open each screen of your own with the pad: the pad
+presses its keys, and the character does not move behind it. Pull the pad's cable while walking: the character stops.
+
+## 21. Do not
 
 - Do not edit the geometry, the skeleton or the toon and ink materials.
 - Do not add the katana, the headband or other brands' art. A game's own worn model goes on a socket (`c.socket("head" | "hand" | "back")` or
@@ -501,3 +542,6 @@ window event `nano-game` with a line as its `detail` reaches `onGame`. In the br
 - Do not sell a play that pays out money, a prize of value or tickets, that is random, or that changes the odds (step 15).
 - Do not give a sale, a prize or a score on a line that an Unreal game tells the page, and do not put a rule, a score or a speed in the line that
   the page tells the game (step 19): a player can make either in the browser's console.
+- Do not send fake keyboard events to move through a sheet: a browser runs no default for them, and a key binding that waits takes them as its key (step 20).
+- Do not show a screen of your own over the game without `sheetOpened` in a game with `listenPad`: the pad would play the game under it, and a held button
+  could act in a step that pays or confirms (step 20).

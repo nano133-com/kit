@@ -9,7 +9,7 @@ themselves. This package gives your game these things:
 - **The sign-in ticket** (`/ticket`): the player's name, Nano address and character, read in the browser. No server, no secret.
 - **The player's character** (`/character`): the same toon body that the player has on the island, drawn with Three.js. Six bases, faces, hair, clothes, sizes and colours.
 - **The looks ladder** (`/looks`): the rules of `looks.json`, the price steps, and what a change does to the players who own a look.
-- **Held input that does not stick** (`/input`, since 0.3.1): lets go of the keys and the stick when the player leaves the page, so the character never walks on by itself, and pauses a free round.
+- **Held input that does not stick** (`/input`, since 0.3.1): lets go of the keys and the stick when the player leaves the page, so the character never walks on by itself, and pauses a free round; and a game controller (since 0.29.0): both sticks, the buttons, and the kit's sheets by pad.
 - **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a Nanoterra window), or a full friends list of the game's own players on the game's own database, as the admin's Game switches choose.
 - **An options menu** (`/options`, since 0.8.0): the game's settings as data, with defaults for each device, kept in the player's browser, and a ready Options key and panel (one page: the Advanced rows behind one row that opens them); common settings to opt into, and a section another module adds.
 - **The player's sign-in** (`/player-signin`, since 0.9.0): a passkey (Face ID, Touch ID or the device PIN) or a wallet app (Berry Wallet, NanChat, Nautilus), the sessions and a ready sign-in sheet, for a game with a server. It needs `@nano133/signin` (an optional peer).
@@ -72,7 +72,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/looks` | the looks ladder, and the plays' check (`checkPlays`, `paidRoundsOn`; since 0.15.0) | no | 1.9 kB (all), 0.9 kB (`checkLooks` alone); 4.0 kB (all) with the plays |
 | `@nano133/nanoterra/character` | the builder and `createCharacter` (it includes the record), with the three sockets | yes | 21.8 kB (all, with the sockets and `createLookPreview` of 0.3.0; 20.4 kB on 0.2.0), 17.8 kB (`createCharacter` alone, measured on 0.2.0) |
 | `@nano133/nanoterra/model` | the 3D model check: a `.glb` against the island's limits or a cosmetic's (since 0.3.0) | no | 8.8 kB |
-| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); a hidden tab is silent: `quietWhenHidden` (since 0.23.0); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0) | no | 0.5 kB, 0.3 kB more with `quietWhenHidden`, 1.0 kB more with the zoom |
+| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); a hidden tab is silent: `quietWhenHidden` (since 0.23.0); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0); a game controller: `listenPad`, `sheetOpened`, `sheetsOpen`, `onSheets` (since 0.29.0; see "A game controller") | no | 0.5 kB, 0.3 kB more with `quietWhenHidden`, 1.0 kB more with the zoom, 4.3 kB more with the pad (`sheetOpened` alone: 0.4 kB) |
 | `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 12.2 kB (9.9 kB on 0.20.1, 3.7 kB on 0.2.0) |
 | `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 3.4 kB, 2.9 kB (1.5 kB each on 0.2.0) |
 | `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.4 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
@@ -111,7 +111,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/engine` | the page's half of the bridge to an Unreal Engine web game: `tellGame`, `stateLine`, `onGame`, `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer`, `readLine` and the three readers of a word (since 0.22.0; see "An Unreal Engine web game") | no | 0.9 kB (896 B; 1.7 kB minified); it imports no other code |
 | `@nano133/nanoterra/engine/body` | the kit's character built in the page and drawn by the engine: `startBody`, and its bytes and pose (`bodyBytes`, `writePose`, `writeMatrix`) (since 0.22.0) | yes | 22.0 kB with the character's builder (which `/character` shares); 2.5 kB of it is the body's own |
 
-Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock and the two Unreal paths 2026-12-13, by the size test): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
+Measured 2026-10-26 (the friends paths 2026-10-30, the options, the emotes, the player sign-in and the shop paths 2026-11-01; "with the plays" 2026-11-03, by the size test; the admin paths and `keys.css` 2026-12-12, for 0.21.0, with the 0.20.1 figures measured the same way; the clock and the two Unreal paths 2026-12-13, by the size test; the pad on `/input` 2026-12-16, for 0.29.0, with only the names used): `esbuild --bundle --minify --format=esm --external:three`, then `gzip -9`, without Three.js.
 All four paths together: 23.6 kB. A test of the package proves that the record, the ticket, the looks and the small part import no package at all.
 
 ## The character
@@ -345,6 +345,71 @@ const firstPerson = zoom.eyes();
   as they move, `pinchEnd()`. Twice the spread divides `distance + 2.5` by 2^1.3, wherever the camera is: the wheel's curve.
 - `set(d)` for a setting (a slider, a First person card), `subscribe(on)` for a menu that shows the distance. The pure parts (`wheelNotches`, `zoomedBy`,
   `pinchedTo`) are there for a test.
+
+## A game controller (`@nano133/nanoterra/input`; since 0.29.0)
+
+A browser gives a game the pad only through `navigator.getGamepads()`, read each frame, and every game had to write the same loop. The two that did (the
+Arcade's menus and Feeless Freeway) each found other faults: the first press was lost, a button held across a pause acted again, a pad that left while
+held kept its button down, two buttons for one action leaked a hold, and the pad could open Options but not close it. `listenPad` reads the pad once a
+frame for the whole page, only while a pad is there, the tab shows and the window has the focus. The kit's sheets move with it too.
+
+```ts
+import { listenPad, sheetOpened } from "@nano133/nanoterra/input";
+
+const pad = listenPad((button) => {                // once, when the page starts
+  if (button === options.get("pad.jump")) jump();  // a one-time action; padBinding("jump", "Jump", "South") in your options
+  if (button === "Start") optionsPanel.open();     // in a sheet, B and Start go back
+});
+// each frame:
+const walk = pad.stick("left");                    // x and y from -1 to 1, y +1 down; the dead zone is taken out
+const look = pad.stick("right");                   // a speed: multiply by the frame's seconds
+const sprint = pad.down("LeftShoulder");           // a hold
+// a screen of your own over the game, after it shows; done() when it goes:
+const done = sheetOpened({ root: pausedCard, back: resume });
+```
+
+- **Call it once, when the page starts**, before the player's first press: a browser shows a pad to the page only after a press on it, and on Android a
+  press before the call can act as the system's Back. A menu or a module that calls it too shares the same poll; the newest listener hears a press
+  first, and a listener that opens a sheet ends that press for the others. `off()` stops one listener. On a server, or in a browser with no Gamepad API,
+  it returns a pad that reads nothing.
+- **Buttons by place**, like `KeyboardEvent.code`: "South" (A, Cross), "East" (B, Circle), "West", "North", "LeftShoulder", "RightShoulder",
+  "LeftTrigger", "RightTrigger", "Select", "Start", "LeftStickPress", "RightStickPress", "DpadUp", "DpadDown", "DpadLeft", "DpadRight". The logo button is
+  not a name: the system takes it. `padLabel(button)` (`/options`) gives the words, the Xbox letters on every pad for now: "A", "LB", "D-pad ↑".
+- **One press acts once.** A button or a stick that is held when you start listening, when the player leaves and comes back, when you call `release()`,
+  or when a sheet opens or closes does nothing until it is let go. A pad that leaves lets go of all it held. Add `pad.release()` to your own `release`
+  (the one that `releaseWhenLost` calls). A trigger is down from half way. The sticks have a dead zone of 0.15, and read 1 from 0.95 out.
+- **The first press counts** outside a sheet: the press that shows the pad to the page reaches `onPress`. On a page that a pad press opened, it can be
+  that press, still held (the A on Play). A first screen that must not act on it is a sheet: in a sheet the first press only shows the focus.
+- **A screen over the game is a sheet.** While a sheet is open, the D-pad or the left stick move the focus, A presses the focused key, B and Start
+  call `back`, and your `listenPad` hears nothing. With the focus on no key (a title, a tap where the sheet has no key), the first A or direction
+  shows the ring on the nearest key and clicks nothing (B and Start still go back). The kit's sheets (the sign-in, the shop, Options, the emote wheel,
+  the friends panel) do this themselves. Call `sheetOpened` when your screen shows, and its close when it goes. Focus the key that A should press
+  first (Resume) when your screen shows. If you do not, the kit picks the key nearest the middle of its top edge: at once when the pad opened the
+  screen with the focus outside it, so the first A presses that key; with the focus on its root, the first A or direction only shows the ring. A
+  forgotten close is healed only when the root leaves the page or is hidden (the `hidden` attribute, `display: none`, `visibility: hidden`, a closed
+  `<dialog>`): the list drops it with one warning in the console. A screen that only fades to `opacity: 0` or moves off the screen stays open for the
+  pad: call the close. A root that has not shown yet (a fade-in with a `visibility` transition) stays for up to 1 s while the page shows: the time in
+  a hidden tab does not count, so a Paused card that you show as the player leaves the tab stays until it shows after the return. `sheetsOpen()` and
+  `onSheets(fn)` count every sheet, the kit's and yours.
+- **A game in a frame** reads the pad from its start, also before the player clicks into it. A page that calls `listenPad` reads nothing while the
+  focus is in one of its frames that shows (a game that it frames, a video, an ad; also a frame inside a web component's open shadow root; a closed
+  one hides its frame from the kit, so never put a game's frame in one): the pad goes where the keys go. A frame in its open sheet, like the friends
+  window, does not count. The pad comes back when the focus does, or when that frame leaves the page or hides (the page then takes the focus back from
+  it, so the keys come back too). A page that frames a game gives the frame the focus while the game plays (`frame.focus()`), or both pages act on one
+  press. The play view is not a sheet: never call `sheetOpened` with a root that holds a game's own frame (the page's sheet would take the pad from
+  the game, and one B would act in both). Give the frame the focus instead.
+- **The pads it reads:** pads that the browser maps ("standard"), all as one, so Steam's second copy of a pad adds nothing. `pad.connected` says that one
+  is there; say "Press any button" until then. `pad.gamepad` is the browser's own object: rumble is one line,
+  `pad.gamepad?.vibrationActuator?.playEffect("dual-rumble", { duration: 120, strongMagnitude: 0.6, weakMagnitude: 0.3 }).catch(() => {})` (keep it
+  under 500 ms, never start one each frame, and put it behind your own option). A pad that the browser does not map is yours to read there.
+- **The ring:** while the pad is the last input, `<html>` has `data-n133-input="pad"`, and the kit's sheets show their focus ring. Give your own screens
+  the same rule, and write a rule of yours for a kit key's ring in the kit's form (SPEC step 20).
+- **Sound in Safari:** a pad starts a sound only inside the browser's `gamepadconnected` event. Resume your audio in
+  `listenPad(onPress, { onConnect: (on) => on && void ctx.resume() })`.
+- **Out of reach:** the passkey prompt, a wallet app, Turnstile, the Nanoterra friends window, a text field with no on-screen keyboard, and the connect
+  and "Back soon" pages. In Safari a pad press may not copy or open a wallet link: a Copy that fails says "Copy failed", a wallet link that does not
+  open says nothing, and a tap works for both.
+- `usedAt` is when a hand last used the pad: for a "Still there?" check and the hints of the device used last.
 
 ## The sign-in ticket
 
@@ -1458,6 +1523,7 @@ your own.
 | `"choice"` | one of `choices[].value` (text or a number) | a row of keys (at most 4 labels of 10 characters), else a drop-down | `choices: [{ value, label }]` (two or more), `display?: "buttons" \| "list"` |
 | `"range"` | a number on a step from `min` to `max` | a slider, its value and unit beside the label | `min`, `max`, `step`, `unit?` (put after the number as written: `"%"`, `" s"`) |
 | `"key"` | a `KeyboardEvent.code` (`"KeyE"`, `"Space"`): the key's place, the same on every layout | a key cap; pressed, it waits for the next key (Escape keeps the old one) | |
+| `"pad"` (since 0.29.0) | a pad button by its place (`"South"`, `"DpadUp"`; never `"Start"`), the same on every pad | a controller cap on its key binding's row, while a pad is there; pressed, it waits for the next button (Start keeps the old one) | |
 
 A bad def (an empty label, a default that does not fit, a choice with one value) and a key that is there twice throw a `TypeError` or an `Error` when the store is
 made or `add` is called, with what is wrong; nothing of that list is added.
@@ -1477,7 +1543,8 @@ a renamed key, or a game's old save under another key (read it when `stored` is 
 **The store** (`createOptions` returns it; no DOM): `get(key)` (throws for an unknown key), `set(key, value)` (a range's number goes to its nearest step inside min
 and max; a wrong type or an unknown choice throws a `TypeError`), `reset(key?)`, `values()`, `defs()`, `def(key)`, `defaultOf(key)`, `isDefault(key?)`,
 `subscribe(fn(key, value))` (returns the call that stops it), `subscribeDefs(fn)`, `add(defs)`, `redetect()`, `game` and `device`. **Two key bindings never share
-a key:** setting one to a key that another has gives the other this one's old key, and both changes are heard.
+a key:** setting one to a key that another has gives the other this one's old key, and both changes are heard. Two pad bindings never share a button, in the
+same way; a key never swaps with a pad button.
 
 **The common settings** (`common(...keys)` gives copies; `COMMON_OPTIONS` holds them, to spread and change: `{ ...COMMON_OPTIONS.quality, default: "low" }`). They are
 plain defs: your game does what they say.
@@ -1496,6 +1563,16 @@ plain defs: your game does what they say.
 
 A volume's square is a fair loudness curve (`(v / 100) ** 2`: Echo Island's). `keyBinding(action, label, code)` makes a `"key"` def `keys.<action>` in Advanced,
 under "Keys", on a desktop only.
+
+**A controller button** (since 0.29.0): `padBinding("jump", "Jump", "South")` beside `keyBinding("jump", "Jump", "Space")`. The panel draws its cap on the
+key's row while a pad is there, on every device (a phone or a tablet with a pad gets the row with the controller cap only). The row shows the key
+binding's label and help, never the pad binding's: keep that help free of keyboard words. A pad binding with no key binding has a row of its own. A press
+on the cap waits for the next button ("Press a button", `PRESS_A_BUTTON`); Start keeps the old one. Two bindings never share a button. The value is the
+button's place, kept as `pad.jump`; Start is never one. `{key:pad.jump}` in a help line gives the button's words ("A"). The cap on the key's row and
+these words work only for a `padBinding` in the game's own defs: in an `optionSection` its key starts with the section's name, so its cap gets a row of
+its own and `{key:...}` gives the place ("West"), not the words. The panel never reads the pad itself: with no `listenPad` on the page there is no
+controller cap. Read the binding in `onPress` (`button === options.get("pad.jump")`) or in the frame (`pad.down(options.get<PadButton>("pad.jump"))`).
+Two pad bindings with the same default button print one warning in the console.
 
 **A section from another module.** A kit module (the emotes) or a part of your game adds its own settings later, beside the others:
 `options.add(optionSection("emotes", defs, "Emotes"))` puts `emotes.` before each key and the group "Emotes" on each def that has none. Its keys are namespaced
@@ -2208,6 +2285,8 @@ the viewer in it, and then it does all of this itself (`examples/own-sheet.ts` i
 5. Draw the rest: the tray (each tried look, its price, Take off and Buy; Buy is the game's `buy(lookId)`), the stage's name for a screen reader,
    Up close if the game wants it, Escape (Up close first, then the sheet), and the focus (never on the page while the sheet is open).
 6. Never wear, save or send a tried look.
+7. For a pad (since 0.29.0): `sheetOpened({ root: sheet, back })` from `/input` after the sheet shows, with the game's own Escape as `back`, and its
+   close when the sheet closes. The pad then moves through the sheet, and the game hears nothing behind it (see "A game controller").
 
 The controls (the stage is a focusable group named "Your character, wearing Classic, trying on Mint Cap"):
 
@@ -3566,6 +3645,10 @@ Tell the game too (`sheet=1` in the line), so that the game waits. The starter's
 
 Count every sheet. The starter's `sheetOpen` is true while the shop, the sign-in sheet or its account menu is open.
 
+`sheetsOpen()` from `/input` counts them for you (since 0.29.0): the kit's sheets and the page's own, each with `sheetOpened`.
+`onSheets((n) => { holdPointer(n > 0); tellGame(stateLine(look, n > 0)); })`. Call `listenPad()` once on the page, and the kit's sheets move with a pad
+while the engine reads the pad in play.
+
 ### The player's character (`/engine/body`)
 
 A player who arrives from Nanoterra brings a character (a `record`: see "The record"). This path builds that character in the page, with the
@@ -3856,6 +3939,8 @@ For example, a light sheet with a gold fill and navy text on it, and a darker go
 - Shared geometry for many characters at once, and a react-three-fiber wrapper.
 - `WebGPURenderer`: the ink is a GLSL `ShaderMaterial`, so use `WebGLRenderer`.
 - A creator option to accept Berry Wallet only.
+- A pad: rumble, a pad that the browser does not map, two players on two pads, a smooth stick on the try-on stage and the emote wheel, the Nanoterra
+  friends window, and the PlayStation and Nintendo words on a cap.
 - Move money. The shop (`/shop`) reads the Nano ledger to see a payment to the creator's address; no part of the package holds a key or sends.
 
 ## Build and test

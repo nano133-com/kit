@@ -53,7 +53,8 @@
   -webkit-user-select: none;
 }
 
-.n133-shop .n133s-tryon-stage:focus-visible {
+/* the focus ring, also while the pad is the last input (data-n133-input="pad" on <html>, as in style.css) */
+.n133-shop .n133s-tryon-stage:is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem-dark);
   outline-offset: -3px;
 }
@@ -125,7 +126,7 @@
   cursor: default;
 }
 
-.n133-shop :is(.n133s-stage-key, .n133s-try):focus-visible {
+.n133-shop :is(.n133s-stage-key, .n133s-try):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem-dark);
   outline-offset: 2px;
 }

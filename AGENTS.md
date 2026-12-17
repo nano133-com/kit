@@ -89,6 +89,10 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
 - **Leaving the page** (`/input`; SPEC step 8): `releaseWhenLost` lets go of held keys, `pauseWhenLeft` pauses a FREE round only, and
   `quietWhenHidden(() => [ctx, voiceElement])` (since 0.23.0) makes a hidden tab silent in every game with sound. Do not write a
   `visibilitychange` handler of your own for the sound. With a Paused card: `hold()` in `pause`, `letGo()` at the Resume key.
+- **A game controller** (`/input`; SPEC step 20; since 0.29.0): `listenPad(onPress)` ONCE when the page starts; read `stick` and `down` in the frame and
+  give one-time actions to `onPress`. Name buttons by place ("South"), never by letter. Never read `navigator.getGamepads()` yourself and never send fake
+  key events to a sheet. Each screen of the game's own over the game calls `sheetOpened({ root, back })` after it shows and the returned function when it
+  goes; the kit's sheets do it themselves. A button the player can change is `padBinding` beside `keyBinding` (`/options`); Start is never one.
 - **The friends list** (`/friends`, `/friends/panel`): the admin's `friends` setting chooses it, `"nanoterra"`
   (the default: the Nanoterra window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
   the panel when the game starts and never hide it with `display: none`: the Nanoterra window holds the player's live
@@ -99,7 +103,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   really honours (`common(...)` and its own defs). Read with `get` and apply in `subscribe`; never keep a second copy in the game's own
   storage. The panel asks in itself, never with a browser dialog. A module's section goes in with `add(optionSection(name, defs))`: its
   keys start with `name.`, and a key used twice throws. Honour "Less motion" in the game's code, and `reflectOptions` it for the CSS.
-  A setting never changes a rule, a score or a payment.
+  `padBinding` beside `keyBinding` in the game's own defs (not in a section) for a controller button. A setting never changes a rule, a score or a payment.
 - **The emotes** (`/emotes`, `/emotes/player`, `/emotes/wheel`): the admin's `emotes` setting (`"on"` by default) says whether
   Nanoterra's emotes show; pass it to `mountEmotes` as `nanoterraEmotes`, and with `"off"` neither send nor `playRemote` them.
   `createEmotes(hero)` once; the frame loop stays `hero.update(dt, motion)`. Load the clips only through `loadEmotes` (the

@@ -20,9 +20,16 @@
 // THE SOUND: a browser stops a hidden tab's frames, not its sound. `quietWhenHidden(sounds)` makes a hidden tab silent, in every game and every round.
 //
 // The camera's distance (the wheel, a pinch, the + and − keys, one curve) is `createZoom` and `listenZoom`, in ./zoom.ts.
+//
+// A game controller (a pad): `listenPad`, and the sheets that a pad moves through (`sheetOpened`, `sheetsOpen`, `onSheets`), in ./pad.ts and ./sheets.ts.
 
 export { createZoom, listenZoom, pinchedTo, wheelNotches, zoomedBy, PINCH, ZOOM_CURVE, ZOOM_EASE, ZOOM_STEP } from "./zoom.js";
 export type { Zoom, ZoomRange } from "./zoom.js";
+export { listenPad } from "./pad.js";
+export type { Pad, PadOptions } from "./pad.js";
+export { onSheets, sheetOpened, sheetsOpen } from "./sheets.js";
+export type { OpenSheet } from "./sheets.js";
+export type { PadButton } from "./buttons.js";
 
 type Listens = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 

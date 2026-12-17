@@ -317,7 +317,8 @@
   color: var(--on-gem);
 }
 
-.n133-emotes :is(.n133e-key, .n133e-slot, .n133e-edit, .n133e-tile):focus-visible {
+/* The focus ring; while the pad is the last input (data-n133-input="pad" on <html>) the focus shows it too. :where() keeps the rule's weight as it was. */
+.n133-emotes :is(.n133e-key, .n133e-slot, .n133e-edit, .n133e-tile):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem);
   outline-offset: 2px;
 }

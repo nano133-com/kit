@@ -9,9 +9,13 @@
 //
 // The list is Nanoterra's (each id names one of EMOTES: its name and picture come from the kit), the game's own ({ id, label, icon }), or both. The
 // wheel only calls `onPlay(id)`: the game plays it (Nanoterra's on the kit's character: createEmotes(...).play, from "@nano133/nanoterra/emotes/player").
+//
+// The open wheel is a sheet for the pad (`sheetOpened`, ../../input/sheets.ts): the D-pad moves around the ring by position, A plays, and B and Start
+// close it, as Escape does. A pad does not open it: the game does, from its own `listenPad` press.
 
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { onTop, sheetOpened } from "../../input/sheets.js";
 import { EMOTE_ICONS_URL } from "../icons.js";
 import { EMOTES, emoteOf, isEmote, type EmoteId } from "../list.js";
 import { emoteKeyLabel, readEmoteOptions, type EmoteOptionsStore } from "../options.js";
@@ -149,6 +153,9 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
   let mouse: number | null = null;
   let destroyed = false;
   const cleanup: (() => void)[] = [];
+  /** The open wheel's close for the pad. destroy() does not call close(), so it is in `cleanup` too. */
+  let unsheet = () => {};
+  cleanup.push(() => unsheet());
 
   /** An emote's picture: its cell of the strip, or the game's own picture; nothing when it has none. */
   const picture = (id: string, cls: string): HTMLElement | null => {
@@ -371,12 +378,17 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     // A place's name has 96% of the place inside its padding and edges (read from the place).
     fit(slotKeys[0], "n133e-name", "--n133e-fit", (w, sides) => w / 0.96 + sides);
     key.setAttribute("aria-expanded", "true");
+    // On the list before the game's onOpen, as in every kit sheet: sheetsOpen() there counts the wheel. On top again after it: a Paused card that
+    // the game shows in onOpen is under the wheel.
+    unsheet = sheetOpened({ root: layer, back: () => close(true) });
     options.onOpen?.();
+    onTop(layer);
     if (focusFirst) slotKeys[Math.max(0, wheel.slots.findIndex((x) => x !== null))].focus();
   }
   function close(focusKey: boolean) {
     if (destroyed || !isOpen) return;
     isOpen = false;
+    unsheet();
     hover = null;
     press = null;
     layer.hidden = true;

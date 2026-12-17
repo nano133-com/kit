@@ -10,11 +10,14 @@
 //   "off"        nothing is drawn.
 //
 // The panel is phone first: a sheet from the bottom on a phone held upright, from the side on a wide or sideways screen; every key is 44 px. A scrim
-// dims the game under it (a press on it closes the panel), as under the options panel.
+// dims the game under it (a press on it closes the panel), as under the options panel. The open panel is a sheet for the pad (`sheetOpened`,
+// ../../input/sheets.ts): a pad moves through its keys, and B and Start do what Escape does (answer the open question with no, then close). The pad
+// never goes into the Nanoterra window: it reaches the close key there.
 
 import { ApiError, createApi, type Api } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { sheetOpened } from "../../input/sheets.js";
 import { siteOf } from "../../sites.js";
 import type { FriendRow, FriendView } from "../types.js";
 import { readWindowMessage, toWindow, whereText, windowUrl, type ToWindow } from "./window.js";
@@ -110,6 +113,9 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
 
   let onOpen = () => {};
   let onClose = () => {};
+  /** The open panel's close for the pad. destroy() does not call close(), so it is in `cleanup` too. */
+  let unsheet = () => {};
+  cleanup.push(() => unsheet());
   const open = () => {
     if (destroyed || isOpen) return;
     isOpen = true;
@@ -117,11 +123,13 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
     key.setAttribute("aria-expanded", "true");
     onOpen();
     closeKey.focus();
+    unsheet = sheetOpened({ root: panel, back: () => (answer ? answer(false) : close()) });
   };
   const close = () => {
     if (destroyed || !isOpen) return;
     answer?.(false);
     isOpen = false;
+    unsheet();
     panel.dataset.open = scrim.dataset.open = "false";
     key.setAttribute("aria-expanded", "false");
     onClose();

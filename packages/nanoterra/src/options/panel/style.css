@@ -475,6 +475,16 @@
   color: var(--on-gem-dark);
 }
 
+/* A pad binding's cap: a face button, rounder than a key, in the key cap's colours. Beside a key cap, the row has a column for each cap. */
+.n133-options .n133o-caps {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.n133-options .n133o-padcap {
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .n133-options .n133o-empty {
   margin: 16px 0;
   color: var(--ink-soft);
@@ -540,7 +550,10 @@
   gap: 8px;
 }
 
-.n133-options :is(.n133o-key, .n133o-close, .n133o-more, .n133o-row, .n133o-seg-key, .n133o-keycap, .n133o-select, .n133o-range-input, .n133o-btn):focus-visible {
+/* The focus ring. While the pad is the last input (data-n133-input="pad" on <html>), the focus shows it too: a browser may show no :focus-visible after a
+   pad's move, and the panel's own first focus (the close key) is a plain focus(). :where() keeps the rule's weight as it was; a game's own rule in the
+   kit's form (SPEC step 20) still wins. */
+.n133-options :is(.n133o-key, .n133o-close, .n133o-more, .n133o-row, .n133o-seg-key, .n133o-keycap, .n133o-select, .n133o-range-input, .n133o-btn):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem);
   outline-offset: 2px;
 }

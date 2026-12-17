@@ -7,15 +7,21 @@
 //   choice   a row of keys (role="radiogroup", the arrow keys move) for at most 4 short choices, else a drop-down; a def's `display` chooses.
 //   range    a slider with its value and unit beside the label. A slider that a finger or the mouse holds is never drawn again under it.
 //   key      a key binding: the key's name; pressed, it waits for the next key (Escape or Tab stops waiting). A key another binding has is swapped (the store does it).
+//   pad      a pad binding: a second cap on the row of its key binding (`pad.jump` beside `keys.jump`), on every device but only while a pad is there (a live
+//            `listenPad`); pressed, it waits for the next pad button (Start keeps the old one). A pad binding with no key binding has a row of its own.
+//            The shared row shows the key binding's label and help, never the pad binding's.
 //
 // Rows are drawn once and changed in place; the panel never scrolls back to the top on a change (Echo Island's draft, 2026-11-01).
 // "Reset to defaults" is a small key at the end of the page; it asks in the panel (a question and a key for each answer), never in a browser dialog. Escape answers the question first, then closes.
 // The panel is phone first: a sheet from the bottom on a phone held upright, from the right on a wide or sideways screen; every key is 44 px or more.
 // `key: false` draws no key, for a game that opens the panel from its own pause menu (`open()`).
+// The open panel is a sheet (`sheetOpened`, ../../input/sheets.ts): a pad moves through it, and B and Start do what Escape does. It never reads the pad itself.
 
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
-import { helpKeys, helpText, keyLabel, type ChoiceDef, type KeyDef, type OptionDef, type OptionsStore, type OptionValue, type RangeDef, type Tab, type ToggleDef } from "../core.js";
+import { padLabel, type PadButton } from "../../input/buttons.js";
+import { onTop, padHub, sheetOpened } from "../../input/sheets.js";
+import { helpKeys, helpText, keyLabel, type ChoiceDef, type KeyDef, type OptionDef, type OptionsStore, type OptionValue, type PadDef, type RangeDef, type Tab, type ToggleDef } from "../core.js";
 
 export type OptionsMountOptions = {
   /** The panel's heading and the key's word. Default "Options". */
@@ -52,6 +58,8 @@ export const MORE_WORDS = "More options";
 export const RESET_QUESTION = "Put every option back to its default?";
 /** On a key binding while it waits for its key. */
 export const PRESS_A_KEY = "Press a key";
+/** The words on a controller cap that waits for its button. */
+export const PRESS_A_BUTTON = "Press a button";
 
 /** "80%", "3 s", "50". */
 export const rangeText = (def: Pick<RangeDef, "unit">, v: number): string => `${v}${def.unit ?? ""}`;
@@ -71,6 +79,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   let more = false;
   let returnTo: HTMLElement | null = null;
   const cleanup: (() => void)[] = [];
+  /** The page's list of sheets and its pad (the pad caps show only while a live `listenPad` reads a pad): made here if no `listenPad` made it yet. */
+  const hub = padHub();
 
   const key =
     options.key === false
@@ -191,13 +201,12 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     return h("div", { class: "n133o-row n133o-range", "data-key": def.key }, h("span", { class: "n133o-text n133o-range-text" }, t.label, value, t.help), input);
   }
 
-  /** The binding that waits for its key, and the call that stops it. */
-  let waiting: { key: string; stop: () => void } | null = null;
+  /** The cap that waits (a key binding's for a key, a pad binding's for a pad button), the call that stops it, and a pad binding's call that takes a button. */
+  let waiting: { key: string; stop: () => void; button?: (b: PadButton) => void } | null = null;
   const stopWaiting = () => waiting?.stop();
 
-  function keyRow(def: KeyDef): HTMLElement {
-    const t = textOf(def);
-    const cap = h("button", { class: "n133o-keycap", type: "button", "aria-describedby": t.describedBy });
+  function keyCap(def: KeyDef, describedBy: string | undefined): HTMLButtonElement {
+    const cap = h("button", { class: "n133o-keycap", type: "button", "data-cap": "key", "aria-describedby": describedBy });
     const show = (v: OptionValue) => {
       if (waiting?.key === def.key) return;
       cap.textContent = keyLabel(String(v));
@@ -228,10 +237,78 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
       cap.setAttribute("aria-pressed", "true");
     });
     shows.set(def.key, show);
-    return h("div", { class: "n133o-row n133o-key-row", "data-key": def.key }, h("span", { class: "n133o-text" }, t.label, t.help), cap);
+    return cap;
   }
 
-  const rowFor = (def: OptionDef) => (def.kind === "toggle" ? toggleRow(def) : def.kind === "choice" ? choiceRow(def) : def.kind === "key" ? keyRow(def) : rangeRow(def));
+  /**
+   * A pad binding's cap: the button's words ("A", "LB"). Pressed (A on the pad, the mouse, Enter or Space), it waits: the options sheet's `press` gives it
+   * the next NEW pad press (the A that started the wait is still down, so it binds nothing). Start keeps the old button. A keyboard key, the focus that
+   * leaves the cap (a stick move, a click on another row), a second press, another cap and a redraw stop the wait too.
+   */
+  function padCap(def: PadDef, describedBy: string | undefined): HTMLButtonElement {
+    const cap = h("button", { class: "n133o-keycap n133o-padcap", type: "button", "data-cap": "pad", "aria-describedby": describedBy });
+    const show = (v: OptionValue) => {
+      if (waiting?.key === def.key) return;
+      cap.textContent = padLabel(String(v));
+      cap.setAttribute("aria-label", `${def.label} on a controller: ${padLabel(String(v))}. Press to change`);
+      cap.setAttribute("aria-pressed", "false");
+    };
+    cap.addEventListener("click", () => {
+      if (waiting?.key === def.key) return stopWaiting();
+      stopWaiting();
+      const onKey = (e: KeyboardEvent) => {
+        // A keyboard key stops the wait, in the capture phase of the window: the game and the panel's Escape never hear it. Tab moves the focus as usual.
+        if (e.code !== "Tab") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        stop();
+      };
+      const stop = () => {
+        window.removeEventListener("keydown", onKey, true);
+        cap.removeEventListener("blur", stop);
+        waiting = null;
+        show(store.get(def.key));
+      };
+      const button = (b: PadButton) => {
+        stop();
+        if (b !== "Start") store.set(def.key, b);
+      };
+      waiting = { key: def.key, stop, button };
+      window.addEventListener("keydown", onKey, true);
+      // The wait ends when the cap loses the focus, so the cap must have it. A click gives a button no focus in Safari and Firefox on a Mac, and a tap
+      // gives none on iOS and iPadOS: there a stick move would not stop the wait, and the next press meant for another row would bind this action.
+      if (document.activeElement !== cap) cap.focus({ preventScroll: true });
+      cap.addEventListener("blur", stop);
+      cap.textContent = PRESS_A_BUTTON;
+      cap.setAttribute("aria-label", `${def.label}: ${PRESS_A_BUTTON.toLowerCase()}. Start keeps the old button`);
+      cap.setAttribute("aria-pressed", "true");
+    });
+    shows.set(def.key, show);
+    return cap;
+  }
+
+  /** A pad is there, as at the last draw. */
+  let padsDrawn = false;
+  /** Each pad binding `pad.X` that goes on the row of the key binding `keys.X`, by the key binding's key. */
+  let twins = new Map<string, PadDef>();
+  /** A def shows on this device; a pad binding only while a pad is there. */
+  const showsHere = (d: OptionDef) => (!d.devices || d.devices.includes(store.device)) && (d.kind !== "pad" || padsDrawn);
+
+  /**
+   * A binding's row: a key binding's cap where its def shows, and beside it the cap of its pad twin while a pad is there. So a phone or a tablet with a
+   * pad gets the row with the controller cap only. A pad binding with no key twin has a row of its own. The label and the help line are the row's def's.
+   */
+  function capsRow(def: KeyDef | PadDef): HTMLElement {
+    const t = textOf(def);
+    const pad = def.kind === "pad" ? def : twins.get(def.key);
+    const kc = def.kind === "key" && showsHere(def) ? keyCap(def, t.describedBy) : null;
+    const pc = pad && showsHere(pad) ? padCap(pad, t.describedBy) : null;
+    const cls = kc && pc ? "n133o-row n133o-key-row n133o-caps" : "n133o-row n133o-key-row";
+    return h("div", { class: cls, "data-key": def.key }, h("span", { class: "n133o-text" }, t.label, t.help), kc, pc);
+  }
+
+  const rowFor = (def: OptionDef) => (def.kind === "toggle" ? toggleRow(def) : def.kind === "choice" ? choiceRow(def) : def.kind === "key" || def.kind === "pad" ? capsRow(def) : rangeRow(def));
 
   /** A finger or the mouse holds a slider: a new draw waits until it lets go. */
   let held = false;
@@ -246,10 +323,22 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     drawLater = false;
     stopWaiting();
     const scroll = body.scrollTop;
-    const focusKey = (document.activeElement as HTMLElement | null)?.closest?.("[data-key]")?.getAttribute("data-key") ?? null;
+    const active = document.activeElement as HTMLElement | null;
+    const focusKey = active?.closest?.("[data-key]")?.getAttribute("data-key") ?? null;
+    const focusCap = active?.getAttribute?.("data-cap") ?? null;
     shows = new Map();
     helps = new Map();
-    const shown = store.defs().filter((d) => !d.devices || d.devices.includes(store.device));
+    padsDrawn = hub.pads;
+    const defs = store.defs();
+    twins = new Map();
+    for (const d of defs) {
+      if (d.kind !== "pad" || !d.key.startsWith("pad.")) continue;
+      const k = `keys.${d.key.slice(4)}`;
+      if (store.def(k)?.kind === "key") twins.set(k, d);
+    }
+    const paired = new Set<OptionDef>(twins.values());
+    // A key binding's row shows when its own cap or its pad twin's shows.
+    const shown = defs.filter((d) => !paired.has(d) && (showsHere(d) || (twins.has(d.key) && showsHere(twins.get(d.key)!))));
     const of = (t: Tab) => shown.filter((d) => d.tab === t);
     const has: Record<Tab, boolean> = { basic: of("basic").length > 0, advanced: of("advanced").length > 0 };
     // The fold only when there are Basic rows to put first; Advanced rows alone are the page.
@@ -281,9 +370,11 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     body.scrollTop = scroll;
     for (const [k, show] of shows) show(store.get(k));
     resetKey.disabled = store.isDefault();
-    // A key is letters, digits, "_", "-" and dots (core.ts checks it), so it goes into the selector as it is.
+    // A key is letters, digits, "_", "-" and dots (core.ts checks it), so it goes into the selector as it is. A cap gets the focus back on the same cap
+    // (the key's or the pad's), else the row's first one.
     const row = focusKey ? panel.querySelector<HTMLElement>(`[data-key="${focusKey}"]`) : null;
-    if (row) (row.tagName === "BUTTON" ? row : row.querySelector<HTMLElement>('button[tabindex="0"], select, input'))?.focus();
+    const cap = row && focusCap ? row.querySelector<HTMLElement>(`[data-cap="${focusCap}"]`) : null;
+    if (row) (row.tagName === "BUTTON" ? row : (cap ?? row.querySelector<HTMLElement>('[data-cap], button[tabindex="0"], select, input')))?.focus();
   }
 
   /** Shows or hides the Advanced rows under their fold row. */
@@ -305,17 +396,36 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     }),
   );
   cleanup.push(store.subscribeDefs(draw));
+  // A pad came or went: the pad caps show only while one is there. (The hub also hears each sheet that opens or closes: those draw nothing.)
+  const padsHeard = () => {
+    if (hub.pads !== padsDrawn && store.defs().some((d) => d.kind === "pad")) draw();
+  };
+  hub.heard.add(padsHeard);
+  cleanup.push(() => void hub.heard.delete(padsHeard));
   draw();
 
   // ---- open, close, ask ----
 
+  /** The open panel as a sheet for the pad; its close. */
+  let unsheet = () => {};
+  /** A pad binding's cap that waits takes the next new pad press; else the pad moves, presses and goes back as in any sheet. */
+  const padPress = (b: PadButton) => {
+    const take = waiting?.button;
+    if (!take) return false;
+    take(b);
+    return true;
+  };
   const open = () => {
     if (destroyed || isOpen) return;
     isOpen = true;
     returnTo = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     panel.dataset.open = scrim.dataset.open = "true";
     key?.setAttribute("aria-expanded", "true");
+    // On the list before the game's onOpen, as in every kit sheet: sheetsOpen() there counts the panel. On top again after it: a Paused card that
+    // the game shows in onOpen is under the panel.
+    unsheet = sheetOpened({ root: panel, back, press: padPress });
     options.onOpen?.();
+    onTop(panel);
     closeKey.focus();
   };
   const close = () => {
@@ -323,6 +433,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     answer?.(false);
     stopWaiting();
     isOpen = false;
+    unsheet();
     panel.dataset.open = scrim.dataset.open = "false";
     key?.setAttribute("aria-expanded", "false");
     options.onClose?.();
@@ -355,6 +466,12 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   yesKey.addEventListener("click", () => answer?.(true));
   noKey.addEventListener("click", () => answer?.(false));
   const ask = (q: string, yesWord: string): Promise<boolean> => (options.confirm ? Promise.resolve(options.confirm(q)) : askInPanel(q, yesWord));
+  /** Pad B and Start: what Escape does. An open question gets no; else a cap that waits stops; else the panel closes. */
+  function back() {
+    if (answer) answer(false);
+    else if (waiting) stopWaiting();
+    else close();
+  }
   cleanup.push(() => answer?.(false), stopWaiting);
 
   resetKey.addEventListener("click", () => {

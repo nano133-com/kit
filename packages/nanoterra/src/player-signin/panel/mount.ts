@@ -1,10 +1,12 @@
 // The sign-in sheet of a game: `mountPlayerSignin(element, options)`. It draws no key of its own: the game's account key, the shop's "sign in
 // first" and anything else call `open()`, which resolves with the player once they are signed in, or null when the sheet closes. Plain DOM; a
 // modal sheet with a scrim: from the bottom on a phone held upright, in the middle on a wide or sideways screen. Escape, the close key and a press
-// on the scrim close it. Phone first: text 16 px, every key 48 px or more each way.
+// on the scrim close it. Phone first: text 16 px, every key 48 px or more each way. The open sheet is a sheet for the pad (`sheetOpened`,
+// ../../input/sheets.ts): a pad moves through it, and B and Start close it, as Escape does.
 
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { sheetOpened } from "../../input/sheets.js";
 import { signInView, type PlayerSigninViewOptions, type SignedIn } from "./view.js";
 import { playerSigninWords } from "./words.js";
 
@@ -61,12 +63,15 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
   const wrap = h("div", { class: "n133-signin n133s-sheet", "data-open": "false" }, scrim, panel);
   wrap.hidden = true;
   root.append(wrap);
+  /** The open sheet's close for the pad. */
+  let unsheet = () => {};
 
   function close() {
     if (closing) clearTimeout(closing);
     closing = undefined;
     if (!isOpen) return;
     isOpen = false;
+    unsheet();
     view.stop();
     wrap.dataset.open = "false";
     wrap.hidden = true;
@@ -87,6 +92,8 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
     wrap.hidden = false;
     wrap.dataset.open = "true";
     (panel.querySelector<HTMLElement>(".n133s-area button") ?? closeKey).focus({ preventScroll: true });
+    // An open() while "Signed in as …" still shows is the same sheet: the list keeps one entry for it.
+    unsheet = sheetOpened({ root: panel, back: close });
     return promise;
   }
 
