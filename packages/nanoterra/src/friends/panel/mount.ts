@@ -17,6 +17,7 @@
 import { ApiError, createApi, type Api } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { PAD_BACK_WORD, padHint } from "../../input/glyph.js";
 import { sheetOpened } from "../../input/sheets.js";
 import { siteOf } from "../../sites.js";
 import type { FriendRow, FriendView } from "../types.js";
@@ -95,7 +96,10 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
   const noKey = h("button", { class: "n133f-btn", type: "button" }, "Cancel");
   const askBox = h("div", { class: "n133f-ask", role: "alertdialog", "aria-labelledby": `n133f-ask-${n}` }, question, h("div", { class: "n133f-ask-keys" }, yesKey, noKey));
   askBox.hidden = true;
-  const panel = h("section", { class: `n133f-panel n133f-${options.mode}`, id: `n133f-panel-${n}`, role: "dialog", "aria-labelledby": `n133f-title-${n}`, "data-open": "false" }, h("header", { class: "n133f-head" }, title, closeKey), askBox, body);
+  // What B does, for a pad: it shows only while the pad is the last input (style.css).
+  const padLine = padHint("East", PAD_BACK_WORD);
+  padLine.classList.add("n133f-padline");
+  const panel = h("section", { class: `n133f-panel n133f-${options.mode}`, id: `n133f-panel-${n}`, role: "dialog", "aria-labelledby": `n133f-title-${n}`, "data-open": "false" }, h("header", { class: "n133f-head" }, title, closeKey), askBox, body, padLine);
   // The scrim dims the game while the panel is open, as the options panel's does; a press on it closes the panel.
   const scrim = h("div", { class: "n133f-scrim", "data-open": "false", "aria-hidden": "true" });
   const wrap = h("div", { class: "n133-friends" }, key, scrim, panel);

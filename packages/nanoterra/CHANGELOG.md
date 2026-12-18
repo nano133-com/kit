@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.1 (2026-12-18)
+
+- **The sign-in and the friends panel say "Back" too.** 0.30.0 gave the line with B's picture to Options, the shop and the emote wheel; a player
+  with a pad met two sheets without it. Now every sheet of the kit has it, at its bottom right, only while the pad is the last input. In the friends
+  panel it is under the list, and under Nanoterra's window when the panel shows that.
+- The shop's and the sign-in's line say the game's own word (`words.back`), so a game in another language has no English word there. Options, the
+  emote wheel and the friends panel have no words of the game's: they say "Back".
+- Seen in Chrome and WebKit with a stand-in pad on the pad check, at 390 x 844, 844 x 390, 1180 x 820 and 1280 x 800, light and dark. No real pad
+  was used.
+- **What a game must change:** nothing.
+
 ## 0.30.0 (2026-12-18)
 
 - **A pad's hints** (`/input`). A player with a controller could not know that Start opens the menu, which button opens the emote wheel, or that B

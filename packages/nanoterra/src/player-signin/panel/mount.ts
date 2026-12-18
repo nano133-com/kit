@@ -6,6 +6,7 @@
 
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { padHint } from "../../input/glyph.js";
 import { sheetOpened } from "../../input/sheets.js";
 import { signInView, type PlayerSigninViewOptions, type SignedIn } from "./view.js";
 import { playerSigninWords } from "./words.js";
@@ -59,7 +60,10 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
   const titleEl = h("h2", { class: "n133s-title", id: `n133s-title-${n}` }, options.title ?? words.title);
   const closeKey = h("button", { class: "n133s-close", type: "button", "aria-label": words.close }, icon("close", 20));
   const scrim = h("div", { class: "n133s-scrim" });
-  const panel = h("section", { class: "n133s-panel", role: "dialog", "aria-modal": "true", "aria-labelledby": `n133s-title-${n}` }, h("header", { class: "n133s-head" }, titleEl, closeKey), h("div", { class: "n133s-body" }, view.node));
+  // What B does, for a pad: it shows only while the pad is the last input (style.css).
+  const padLine = padHint("East", words.back);
+  padLine.classList.add("n133s-padline");
+  const panel = h("section", { class: "n133s-panel", role: "dialog", "aria-modal": "true", "aria-labelledby": `n133s-title-${n}` }, h("header", { class: "n133s-head" }, titleEl, closeKey), h("div", { class: "n133s-body" }, view.node), padLine);
   const wrap = h("div", { class: "n133-signin n133s-sheet", "data-open": "false" }, scrim, panel);
   wrap.hidden = true;
   root.append(wrap);

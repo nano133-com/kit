@@ -29,7 +29,7 @@
 import { ApiError, createApi } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
-import { PAD_BACK_WORD, padHint } from "../../input/glyph.js";
+import { padHint } from "../../input/glyph.js";
 import { onTop, sheetOpened } from "../../input/sheets.js";
 import { checkLooks, usdText, wearOf, type Look } from "../../looks/look.js";
 import type { PayView } from "../handler.js";
@@ -193,7 +193,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   const closeKey = h("button", { class: "n133s-close", type: "button", "aria-label": words.close }, icon("close", 20));
   const body = h("div", { class: "n133s-body" });
   // What B does here, at the sheet's bottom edge, only while the pad is the last input.
-  const padLine = padHint("East", PAD_BACK_WORD);
+  const padLine = padHint("East", words.back);
   padLine.classList.add("n133s-padline");
   const dialog = h("dialog", { class: "n133s-sheet", "aria-label": sheetTitle }, h("header", { class: "n133s-head" }, title, closeKey), body, padLine);
   const key = options.key === false ? null : h("button", { class: "n133s-key", type: "button", "aria-haspopup": "dialog" }, icon("shirt", 20), h("span", { class: "n133s-key-word" }, sheetTitle));

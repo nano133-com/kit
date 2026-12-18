@@ -547,3 +547,28 @@
     opacity: 0;
   }
 }
+
+/* ---- a pad's hint (padHint, ../../input/glyph.ts) ----
+   What B does, at the panel's bottom edge. The hint is made hidden (an inline display: none) and shows only while the pad is the last input
+   (data-n133-input="pad" on <html>). !important beats the inline value, nothing else. */
+.n133-signin .n133-pad-hint > svg {
+  display: block;
+  flex: none;
+}
+
+:root[data-n133-input="pad"] .n133-signin .n133s-padline {
+  display: flex !important;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 9px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font: 650 13px/1 var(--font);
+  white-space: nowrap;
+}
+
+:root[data-n133-input="pad"] .n133-signin .n133s-body {
+  padding-bottom: 16px;
+}

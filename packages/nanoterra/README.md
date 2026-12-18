@@ -414,7 +414,7 @@ const done = sheetOpened({ root: pausedCard, back: resume });
   with one arm filled for the D-pad, a round button with three lines for Start and one with two squares for Select; a shoulder, a trigger and a stick
   press are a cap with their letters ("LB"). The kit's own keys take the button as an option, because your `listenPad` press is what opens them:
   `mountOptions(el, store, { padHint: "Start" })` and `mountEmotes(el, { padHint: () => options.get("pad.emotes") })` (a function follows the player's
-  own button). The kit's sheets (Options, the shop, the emote wheel) say "Back" with B's picture at their bottom right while the pad is the last input.
+  own button). The kit's sheets (Options, the shop, the emote wheel, and since 0.30.1 the sign-in and the friends panel) say "Back" with B's picture at their bottom right while the pad is the last input.
   For a key or a screen of your own: `key.append(padHint("Start"))`, or `card.append(padHint("East", "Back"))` for the picture with a word, and load
   `@nano133/nanoterra/input/style.css` once. A hint is made hidden, and that file's one rule shows it under `data-n133-input="pad"`: without the file
   a hint never shows, so a player with a finger, a mouse or a keyboard never sees a pad's button. `padGlyph(button, size)` is the picture alone (an
