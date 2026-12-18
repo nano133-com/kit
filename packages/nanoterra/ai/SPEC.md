@@ -521,6 +521,11 @@ import { padBinding } from "@nano133/nanoterra/options";
 - Give your own screens the pad's ring: `:root[data-n133-input="pad"] .my-card :focus { outline: 3px solid <your colour>; outline-offset: 2px; }`.
   A rule of yours for a kit key's ring (its colour) takes the kit's form, `.x:is(:focus-visible, :where(:root[data-n133-input="pad"]) :focus)`. A rule
   for `:focus-visible` alone misses the ring of a sheet's first focus after a mouse click or a tap: that ring has the kit's colour until the first move.
+- A hint (since 0.30.0) is a pad button's picture on a key that the button presses directly; it shows only while the pad is the last input. Name
+  the buttons that open the kit's keys: `mountOptions(el, store, { padHint: "Start" })`, `mountEmotes(el, { padHint: () => options.get("pad.emotes") })`.
+  On a key or a screen of your own: `key.append(padHint("Start"))` or `card.append(padHint("East", "Back"))` from `/input`, and load
+  `@nano133/nanoterra/input/style.css` once (without it a hint never shows). Never draw a button's letter yourself ("Press A"): the same button has
+  another letter on another make, and `padGlyph(button)` draws its place. Never put a hint on every key of a sheet: the ring shows what A presses.
 - Every sheet closes with B. Never need Home.
 
 Before the Check, try a controller with the kit at the pad check: https://nano133-com.github.io/kit/pad-check/.

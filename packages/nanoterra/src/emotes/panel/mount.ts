@@ -15,6 +15,8 @@
 
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import type { PadButton } from "../../input/buttons.js";
+import { PAD_BACK_WORD, padHint } from "../../input/glyph.js";
 import { onTop, sheetOpened } from "../../input/sheets.js";
 import { EMOTE_ICONS_URL } from "../icons.js";
 import { EMOTES, emoteOf, isEmote, type EmoteId } from "../list.js";
@@ -54,6 +56,12 @@ export type EmotesMountOptions = {
   /** The key cap's words for a key code. Default: the options' `keyLabel` (the words the Keys settings show: "↑", "Num 1"). A game with its own key
    *  names passes them here. */
   keyLabel?: (code: string) => string;
+  /**
+   * The pad button that opens the wheel in your game: its picture shows on the key while the pad is the last input (`padHint`, "@nano133/nanoterra/input"),
+   * in place of the key cap. The wheel does not read the pad: your `listenPad` press calls `open()`. A function is asked again at each change of the
+   * options (`() => options.get<PadButton>("pad.emotes")` follows the player's own button); null or no answer shows no picture. Left out: no picture.
+   */
+  padHint?: PadButton | (() => PadButton | null | undefined);
   /** Asked before B opens or closes the wheel: false when the game uses the key now (a dialog of its own, B bound to an action). */
   keyAllowed?: (e: KeyboardEvent) => boolean;
   /** The wheel opened. Load the clips here the first time: `loadEmotes` of "@nano133/nanoterra/emotes/player". */
@@ -187,7 +195,21 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     }
     return emoteKeyLabel(code);
   };
-  const key = h("button", { class: "n133e-key", type: "button", "aria-expanded": "false", "aria-haspopup": "dialog", "aria-controls": `n133e-wheel-${n}` }, icon("smile", 20), h("span", {}, "Emotes"), cap);
+  /** The pad button's picture on the key (mountEmotes' padHint), drawn again when the options change. */
+  const padSlot = options.padHint ? h("span", { class: "n133e-pad" }) : null;
+  const drawPad = () => {
+    if (!padSlot) return;
+    let b: PadButton | null | undefined;
+    try {
+      b = typeof options.padHint === "function" ? options.padHint() : options.padHint;
+    } catch {
+      b = null;
+    }
+    const now = padSlot.firstElementChild as HTMLElement | null;
+    if (typeof b !== "string" || !b) padSlot.replaceChildren();
+    else if (now?.dataset.pad !== b) padSlot.replaceChildren(padHint(b));
+  };
+  const key = h("button", { class: "n133e-key", type: "button", "aria-expanded": "false", "aria-haspopup": "dialog", "aria-controls": `n133e-wheel-${n}` }, icon("smile", 20), h("span", {}, "Emotes"), cap, padSlot);
   const hubName = h("span", { class: "n133e-hub-name", "aria-live": "polite" });
   const editKey = h("button", { class: "n133e-edit", type: "button", "aria-pressed": "false" }, "Edit");
   const slotKeys = AT.map((p, i) => {
@@ -209,7 +231,10 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
   const fullLine = h("p", { class: "n133e-list-line", "aria-live": "polite" });
   const grid = h("div", { class: "n133e-grid" });
   const editList = h("div", { class: "n133e-list", role: "group", "aria-label": "All emotes" }, fullLine, grid);
-  const layer = h("div", { class: "n133e-layer", "data-open": "false" }, ring, editList);
+  // What B does here, under the wheel, only while the pad is the last input.
+  const padLine = padHint("East", PAD_BACK_WORD);
+  padLine.classList.add("n133e-padline");
+  const layer = h("div", { class: "n133e-layer", "data-open": "false" }, ring, editList, padLine);
   layer.hidden = true;
   // With `layerIn` the wheel has its own .n133-emotes (display: contents) there, so the kit's rules and the theme still reach it.
   const portal = options.layerIn ? h("div", { class: "n133-emotes n133e-portal" }, layer) : null;
@@ -257,8 +282,10 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     for (const el of both) el.toggleAttribute("data-calm", o.calm);
   };
   drawShow();
+  drawPad();
   const unOptions = options.options?.subscribe?.((k) => {
     if (k === "emotes.show" || k === "keys.emotes" || k === "reducedMotion") drawShow();
+    drawPad();
   });
   if (unOptions) cleanup.push(unOptions);
 

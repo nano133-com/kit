@@ -35,7 +35,10 @@ const PATHS: [string, string[], number, boolean][] = [
   // with Options or the shop pays for it once). No poll: the wheel never reads the pad. The review's fixes gave the heal its wait for a root that has
   // not shown yet and a warning for each cause (+109 B; 7,724 B before), then the root's check at the open and the 1 s warning's words (+14 B), then
   // the wheel back on top of the list after the game's onOpen (+43 B), then the wait that counts only while the page shows (+32 B).
-  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 8_000, false],
+  // 0.30.0 (2026-12-18): 8,901 B here (+979 B): a pad's hints (input/glyph.js: the pictures of the 16 buttons by their place, `padHint`, and the
+  // buttons' names and letters of input/buttons.js). The wheel shows "Back" in the corner and, with `padHint`, the button on its key. A game with
+  // Options or the shop pays for it once.
+  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 9_050, false],
   ["@nano133/nanoterra/emotes/player", ["emotes/player.js"], 3_500, true],
   // Since 0.15.0 the shop sells plays too (checkPlays, the credits, the plays' routes; the Worker's D1 store with the plays' statements), with the creator's
   // Legal card (the age step, a life or a continue, the refund words, the owner's confirmation).
@@ -55,7 +58,8 @@ const PATHS: [string, string[], number, boolean][] = [
   // The review's fixes gave the heal its wait for a root that has not shown yet and a warning for each cause (+104 B; 14,933 B before), then the root's
   // check at the open and the 1 s warning's words (+21 B), then the sheet back on top of the list after the game's onOpen (+42 B), then the wait
   // that counts only while the page shows (+39 B).
-  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 15_200, false],
+  // 0.30.0 (2026-12-18): 16,056 B here (+917 B): a pad's hints (input/glyph.js and the buttons' names of input/buttons.js), for the sheet's "Back" line.
+  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 16_200, false],
   // 0.18.0: the try-on stage (Three.js, an optional peer): loaded by the game's `tryOn` when the sheet opens. The kit's character is a chunk of its own (below).
   // 7.0 kB here (6,977 B): the renderer, the pointer, the wheel, the keys and the framing (inspect.ts); since the fixes of 2026-11-16 (+0.57 kB) the keys'
   // fit in the stage, a look that does not dress, the game's faults said once in the console, and the stylesheet's check.
@@ -102,7 +106,8 @@ const LAZY: [string, string, number, boolean, string[]?][] = [
  *  file of their own, so a game without `tryOn` loads the same /shop/style.css as on 0.17.1 (4,654 B here). */
 const CSS: [string, string, number][] = [
   // 0.29.0 (2026-12-16): 4,678 B here (+24 B): the focus ring while the pad is the last input (data-n133-input="pad").
-  ["@nano133/nanoterra/shop/style.css", "src/shop/panel/style.css", 4_800],
+  // 0.30.0 (2026-12-18): 4,777 B here (+99 B): a pad's hint and the sheet's "Back" line, only while the pad is the last input.
+  ["@nano133/nanoterra/shop/style.css", "src/shop/panel/style.css", 4_900],
   // only a game with `tryOn` loads it (1,514 B here; 0.29.0, 2026-12-16: 1,544 B, the focus ring while the pad is the last input)
   ["@nano133/nanoterra/shop/tryon.css", "src/shop/panel/tryon.css", 1_650],
   // 0.21.0: the admin's new sheet (scripts/admin-css.mjs): Nanoterra's block key, the ten themes and the owner's, and every tab. The base was 10,367 B

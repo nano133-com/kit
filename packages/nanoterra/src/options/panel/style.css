@@ -557,3 +557,38 @@
   outline: 3px solid var(--gem);
   outline-offset: 2px;
 }
+
+/* ---- a pad's hints (padHint, ../../input/glyph.ts) ----
+   A hint is made hidden (an inline display: none) and shows only while the pad is the last input (data-n133-input="pad" on <html>): a player with a
+   finger, a mouse or a keyboard never sees a pad's button. !important beats the inline value, nothing else. */
+:root[data-n133-input="pad"] .n133-options .n133-pad-hint {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.n133-options .n133-pad-hint > svg {
+  display: block;
+  flex: none;
+}
+
+/* On the key: quieter than the word. */
+.n133-options .n133o-key > .n133-pad-hint {
+  color: var(--ink-soft);
+}
+
+/* What B does, at the panel's bottom edge. The rows end above it, so their own room for the home bar goes. */
+:root[data-n133-input="pad"] .n133-options .n133o-padline {
+  display: flex !important;
+  flex: none;
+  justify-content: flex-end;
+  padding: 9px 18px max(9px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font: 650 13px/1 var(--font);
+}
+
+:root[data-n133-input="pad"] .n133-options .n133o-body {
+  padding-bottom: 16px;
+}

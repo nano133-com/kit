@@ -40,6 +40,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   give one-time actions to `onPress`. Name buttons by place ("South"), never by letter. Never read `navigator.getGamepads()` yourself and never send fake
   key events to a sheet. Each screen of the game's own over the game calls `sheetOpened({ root, back })` after it shows and the returned function when it
   goes; the kit's sheets do it themselves. A button the player can change is `padBinding` beside `keyBinding` (`/options`); Start is never one.
+  A hint (since 0.30.0): `padHint(button, words?)` on a key that a button presses directly, with `/input/style.css` loaded once; never write a button's letter.
 - **The friends list** (`/friends`, `/friends/panel`): the admin's `friends` setting chooses it, `"nanoterra"`
   (the default: the Nanoterra window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
   the panel when the game starts and never hide it with `display: none`: the Nanoterra window holds the player's live

@@ -465,3 +465,46 @@
     grid-template-columns: repeat(2, var(--tile));
   }
 }
+
+/* ---- a pad's hints (padHint, ../../input/glyph.ts) ----
+   A hint is made hidden (an inline display: none) and shows only while the pad is the last input (data-n133-input="pad" on <html>): a player with a
+   finger, a mouse or a keyboard never sees a pad's button. !important beats the inline value, nothing else. */
+:root[data-n133-input="pad"] .n133-emotes .n133-pad-hint {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.n133-emotes .n133-pad-hint > svg {
+  display: block;
+  flex: none;
+}
+
+/* On the key, in the key cap's place: a keyboard's cap goes while the pad is the last input. */
+.n133-emotes .n133e-pad {
+  display: contents;
+  color: var(--ink-soft);
+}
+
+:root[data-n133-input="pad"] .n133-emotes .n133e-key:has(.n133-pad-hint) .n133e-cap {
+  display: none;
+}
+
+/* What B does: a pill in the dim page's bottom right corner, where the other sheets have their line. Out of the layer's flow, so the wheel never moves
+   when it comes or goes; the round wheel leaves the corner free on every screen. Not in Edit: the list of every emote can reach that corner. */
+:root[data-n133-input="pad"] .n133-emotes .n133e-padline {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: 650 13px/1 var(--font);
+}
+
+:root[data-n133-input="pad"] .n133-emotes .n133e-layer.is-edit .n133e-padline {
+  display: none !important;
+}

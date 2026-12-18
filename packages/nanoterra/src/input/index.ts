@@ -22,6 +22,7 @@
 // The camera's distance (the wheel, a pinch, the + and − keys, one curve) is `createZoom` and `listenZoom`, in ./zoom.ts.
 //
 // A game controller (a pad): `listenPad`, and the sheets that a pad moves through (`sheetOpened`, `sheetsOpen`, `onSheets`), in ./pad.ts and ./sheets.ts.
+// A pad button's picture and a hint for a key that a button presses directly (`padGlyph`, `padHint`), in ./glyph.ts.
 
 export { createZoom, listenZoom, pinchedTo, wheelNotches, zoomedBy, PINCH, ZOOM_CURVE, ZOOM_EASE, ZOOM_STEP } from "./zoom.js";
 export type { Zoom, ZoomRange } from "./zoom.js";
@@ -30,6 +31,7 @@ export type { Pad, PadOptions } from "./pad.js";
 export { onSheets, sheetOpened, sheetsOpen } from "./sheets.js";
 export type { OpenSheet } from "./sheets.js";
 export type { PadButton } from "./buttons.js";
+export { padGlyph, padHint } from "./glyph.js";
 
 type Listens = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 

@@ -346,7 +346,7 @@ const firstPerson = zoom.eyes();
 - `set(d)` for a setting (a slider, a First person card), `subscribe(on)` for a menu that shows the distance. The pure parts (`wheelNotches`, `zoomedBy`,
   `pinchedTo`) are there for a test.
 
-## A game controller (`@nano133/nanoterra/input`; since 0.29.0)
+## A game controller (`@nano133/nanoterra/input`; since 0.29.0; the hints since 0.30.0)
 
 A browser gives a game the pad only through `navigator.getGamepads()`, read each frame, and every game had to write the same loop. The two that did (the
 Arcade's menus and Feeless Freeway) each found other faults: the first press was lost, a button held across a pause acted again, a pad that left while
@@ -376,7 +376,8 @@ const done = sheetOpened({ root: pausedCard, back: resume });
   it returns a pad that reads nothing.
 - **Buttons by place**, like `KeyboardEvent.code`: "South" (A, Cross), "East" (B, Circle), "West", "North", "LeftShoulder", "RightShoulder",
   "LeftTrigger", "RightTrigger", "Select", "Start", "LeftStickPress", "RightStickPress", "DpadUp", "DpadDown", "DpadLeft", "DpadRight". The logo button is
-  not a name: the system takes it. `padLabel(button)` (`/options`) gives the words, the Xbox letters on every pad for now: "A", "LB", "D-pad ↑".
+  not a name: the system takes it. `padGlyph(button)` gives the button's picture (the hints, below). `padLabel(button)` (`/options`) gives the words
+  for a screen reader, the Xbox letters on every pad for now: "A", "LB", "D-pad ↑".
 - **One press acts once.** A button or a stick that is held when you start listening, when the player leaves and comes back, when you call `release()`,
   or when a sheet opens or closes does nothing until it is let go. A pad that leaves lets go of all it held. Add `pad.release()` to your own `release`
   (the one that `releaseWhenLost` calls). A trigger is down from half way. The sticks have a dead zone of 0.15, and read 1 from 0.95 out.
@@ -385,7 +386,8 @@ const done = sheetOpened({ root: pausedCard, back: resume });
 - **A screen over the game is a sheet.** While a sheet is open, the D-pad or the left stick move the focus, A presses the focused key, B and Start
   call `back`, and your `listenPad` hears nothing. With the focus on no key (a title, a tap where the sheet has no key), the first A or direction
   shows the ring on the nearest key and clicks nothing (B and Start still go back). The kit's sheets (the sign-in, the shop, Options, the emote wheel,
-  the friends panel) do this themselves. Call `sheetOpened` when your screen shows, and its close when it goes. Focus the key that A should press
+  the friends panel) do this themselves. Call `sheetOpened` when your screen shows, and its close when it goes (a `<dialog>`: with
+  `dialog.close()` and at its `cancel` event, not at its `close` event, which comes later and leaves a shut dialog on the list). Focus the key that A should press
   first (Resume) when your screen shows. If you do not, the kit picks the key nearest the middle of its top edge: at once when the pad opened the
   screen with the focus outside it, so the first A presses that key; with the focus on its root, the first A or direction only shows the ring. A
   forgotten close is healed only when the root leaves the page or is hidden (the `hidden` attribute, `display: none`, `visibility: hidden`, a closed
@@ -406,6 +408,18 @@ const done = sheetOpened({ root: pausedCard, back: resume });
   under 500 ms, never start one each frame, and put it behind your own option). A pad that the browser does not map is yours to read there.
 - **The ring:** while the pad is the last input, `<html>` has `data-n133-input="pad"`, and the kit's sheets show their focus ring. Give your own screens
   the same rule, and write a rule of yours for a kit key's ring in the kit's form (SPEC step 20).
+- **The hints** (since 0.30.0): a small picture of a pad button on a key that the button presses DIRECTLY, shown only while the pad is the last input.
+  The ring already shows the key that A presses, so a hint is for the buttons a player cannot guess: Start on the menu's key, the button that opens the
+  emote wheel, B for Back. The picture shows the button's PLACE, right on every make: four dots in a diamond with one filled for a face button, a cross
+  with one arm filled for the D-pad, a round button with three lines for Start and one with two squares for Select; a shoulder, a trigger and a stick
+  press are a cap with their letters ("LB"). The kit's own keys take the button as an option, because your `listenPad` press is what opens them:
+  `mountOptions(el, store, { padHint: "Start" })` and `mountEmotes(el, { padHint: () => options.get("pad.emotes") })` (a function follows the player's
+  own button). The kit's sheets (Options, the shop, the emote wheel) say "Back" with B's picture at their bottom right while the pad is the last input.
+  For a key or a screen of your own: `key.append(padHint("Start"))`, or `card.append(padHint("East", "Back"))` for the picture with a word, and load
+  `@nano133/nanoterra/input/style.css` once. A hint is made hidden, and that file's one rule shows it under `data-n133-input="pad"`: without the file
+  a hint never shows, so a player with a finger, a mouse or a keyboard never sees a pad's button. `padGlyph(button, size)` is the picture alone (an
+  inline SVG in the text colour), for a line of your own ("[picture] Dig"). A screen reader reads neither: the key's own words say what it does. Put a
+  hint only on a key that a button presses directly, never on every key of a sheet.
 - **Sound in Safari:** a pad starts a sound only inside the browser's `gamepadconnected` event. Resume your audio in
   `listenPad(onPress, { onConnect: (on) => on && void ctx.resume() })`.
 - **Out of reach:** the passkey prompt, a wallet app, Turnstile, the Nanoterra friends window, a text field with no on-screen keyboard, and the connect
@@ -1570,7 +1584,8 @@ under "Keys", on a desktop only.
 key's row while a pad is there, on every device (a phone or a tablet with a pad gets the row with the controller cap only). The row shows the key
 binding's label and help, never the pad binding's: keep that help free of keyboard words. A pad binding with no key binding has a row of its own. A press
 on the cap waits for the next button ("Press a button", `PRESS_A_BUTTON`); Start keeps the old one. Two bindings never share a button. The value is the
-button's place, kept as `pad.jump`; Start is never one. `{key:pad.jump}` in a help line gives the button's words ("A"). The cap on the key's row and
+button's place, kept as `pad.jump`; Start is never one. Since 0.30.0 the cap shows the button's picture by its place (`padGlyph`; a shoulder, a trigger
+and a stick press keep their letters), and a screen reader hears the words. `{key:pad.jump}` in a help line gives the button's words ("A"). The cap on the key's row and
 these words work only for a `padBinding` in the game's own defs: in an `optionSection` its key starts with the section's name, so its cap gets a row of
 its own and `{key:...}` gives the place ("West"), not the words. The panel never reads the pad itself: with no `listenPad` on the page there is no
 controller cap. Read the binding in `onPress` (`button === options.get("pad.jump")`) or in the frame (`pad.down(options.get<PadButton>("pad.jump"))`).
@@ -1588,6 +1603,8 @@ group under its heading. **Reset to defaults** is a small key at the end of the 
 at once** (there is no Save key), and a change from elsewhere shows in place: the rows are drawn once, a slider under a finger is never drawn again, and the panel
 never scrolls back to the top. **Reset to defaults** asks in the panel ("Put every option back to its default?", Reset and Cancel), never in a browser dialog;
 Escape answers the question first, then closes the panel. `key: false` draws no key, for a game that puts "Options" in its own pause menu and calls `open()`.
+`padHint: "Start"` (since 0.30.0) shows that pad button's picture on the key while the pad is the last input: name the button that opens the panel in your
+`listenPad` press (the panel does not read the pad).
 **When it closes, the focus leaves the key and the panel** (to the page), so Space and the game's other keys reach the game again: a focused key would take
 Space and open the panel again. The friends panel and the emote wheel do the same. `focusAfterClose: "key"` gives the focus back to the key (or, with no
 key, to what had it before), for a page with no keys of its own. `onOpen` and `onClose` let a game pause under the panel; `onRangeDone(key, value)` hears a slider let go (play a sound at the new
@@ -1688,6 +1705,9 @@ screen's short side) and 92 px a tile.
 - `keyCap: true` shows the wheel's key as a key cap beside the word ("Emotes [G]"): the player's own `keys.emotes`, and it follows a change. Only with `keys` on;
   a touch screen with no keyboard shows no cap. The cap says the key as the options' Keys settings do (`keyLabel`: "↑", "Num 1", since 0.15.1).
   `keyLabel: (code) => words` gives your own words; an empty answer or a fault gives the kit's.
+- `padHint` (since 0.30.0) shows the pad button that opens the wheel in your game on the key, in the key cap's place, while the pad is the last input:
+  a button (`"Select"`), or a function that is asked again at each change of the options (`() => options.get("pad.emotes")` follows the player's own
+  button). The wheel does not read the pad: your `listenPad` press calls `open()`.
 - The places and Edit's tiles grow to the longest name. The measure reads each box's own padding and edges, so a tile with a 3 px edge of yours stays
   whole (since 0.15.1).
 - Theme it with the `--n133-*` properties (and their `--n133-dark-*` twins; see "The colour tokens of the panels"), and `--n133-emotes-z` for its z-index (default 1000).

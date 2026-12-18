@@ -69,6 +69,8 @@ function onConnect(on) {
 }
 
 const optionsPanel = mountOptions($("key-options"), options, {
+  // Start opens it (onPress above): its picture is on the key while the pad is the last input.
+  padHint: "Start",
   onOpen: () => note("Options opened."),
   onClose: () => note("Options closed."),
 });
@@ -312,7 +314,7 @@ await load("Looks (the shop)", async () => {
 
 wheel = await load("Emote wheel", async () => {
   const { mountEmotes } = await import("./kit/dist/emotes/panel/index.js");
-  return mountEmotes($("key-emotes"), { game: "pad-check", options, onPlay: emote, onOpen: () => note("Emote wheel opened.") });
+  return mountEmotes($("key-emotes"), { game: "pad-check", options, padHint: () => options.get("pad.emotes"), onPlay: emote, onOpen: () => note("Emote wheel opened.") });
 });
 
 await load("Friends", async () => {

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.30.0 (2026-12-18)
+
+- **A pad's hints** (`/input`). A player with a controller could not know that Start opens the menu, which button opens the emote wheel, or that B
+  goes back: nothing on the screen said so. Now a small picture of the button shows on the key that it presses, only while the pad is the last
+  input (`<html data-n133-input="pad">`). A finger, a mouse click or a key takes every hint away again.
+  - `padGlyph(button, size?)`: the button's picture, an inline SVG in the text colour. It shows the button's PLACE, as `PadButton` names it, so it is
+    right on every make: four dots in a diamond with one filled (a face button), a cross with one arm filled (the D-pad), a round button with three
+    lines (Start) or two squares (Select). A shoulder, a trigger and a stick press are a cap with their letters ("LB", "RT", "LS").
+  - `padHint(button, words?)`: the picture, with a word beside it when given (`padHint("East", "Back")`), for a key or a screen of the game's own.
+    It is made hidden; the one rule of the new `@nano133/nanoterra/input/style.css` shows it while the pad is the last input. Without that file a
+    hint never shows.
+  - `mountOptions(el, store, { padHint: "Start" })` puts the picture on the Options key. `mountEmotes(el, { padHint })` puts it on the Emotes key, in
+    the key cap's place; a function there is asked again at each change of the options, so `() => options.get("pad.emotes")` follows the player's own
+    button. Both name the button that the game's own `listenPad` press uses: the panels still do not read the pad.
+  - Options, the shop and the emote wheel say "Back" with B's picture at their bottom right. In Options and the shop it is a line under the rows (the
+    rows end above it); on the wheel it is a pill in the corner of the dim page, out of the wheel's way, and not in Edit.
+  - The controller caps of the Options panel show the picture of the button's place where they showed a letter ("A"). A screen reader hears the same
+    words as before (`padLabel`). `{key:pad.jump}` in a help line still gives the letter.
+- **Sizes:** the emote wheel 8,901 B gzipped (+979 B) and the shop's panel 16,056 B (+917 B): both now hold the pictures of the 16 buttons. A page
+  with more than one of the kit's sheets pays for them once.
+- Seen in Chrome and WebKit with a stand-in pad on the pad check, at 390 x 844, 844 x 390, 667 x 375, 1180 x 820 and 1280 x 800, light and dark. No
+  real pad was used.
+- The README says how a `<dialog>` of the game's own closes as a sheet: the `sheetOpened` close with `dialog.close()` and at its `cancel` event. At
+  its `close` event, which comes later, a pad's read in between meets a shut dialog and warns ("a sheet's root is hidden, and nothing closed it").
+- **What a game must change:** nothing. To show the hints on its keys, a game names the buttons (`padHint` above). The pad check does.
+
 ## 0.29.2 (2026-12-17)
 
 - **The game's own Friends list keeps the focus.** The open panel reads the list every 20 seconds and drew every row again, so a focused key in a row

@@ -1,0 +1,15 @@
+/* @nano133/nanoterra/input: a pad's hints (padHint). Load this file once in a page that puts a hint on a key or a screen of its own; the kit's sheets
+   carry the same rule in their own stylesheets. A hint is made hidden (an inline display: none) and shows only while the pad is the last input
+   (data-n133-input="pad" on <html>): a player with a finger, a mouse or a keyboard never sees a pad's button. !important beats the inline value,
+   nothing else. The picture takes the text colour of where the hint is put: give the hint a colour and a font size as you would give a word. */
+:root[data-n133-input="pad"] .n133-pad-hint {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.n133-pad-hint > svg {
+  display: block;
+  flex: none;
+}

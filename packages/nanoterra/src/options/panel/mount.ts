@@ -20,6 +20,7 @@
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { padLabel, type PadButton } from "../../input/buttons.js";
+import { PAD_BACK_WORD, drawsPlace, padGlyph, padHint } from "../../input/glyph.js";
 import { onTop, padHub, sheetOpened } from "../../input/sheets.js";
 import { helpKeys, helpText, keyLabel, type ChoiceDef, type KeyDef, type OptionDef, type OptionsStore, type OptionValue, type PadDef, type RangeDef, type Tab, type ToggleDef } from "../core.js";
 
@@ -40,6 +41,11 @@ export type OptionsMountOptions = {
    * other keys reach the game again (a focused key would take Space and open the panel again). "key": back to the key, for a page with no keys of its own.
    */
   focusAfterClose?: "game" | "key";
+  /**
+   * The pad button that opens the panel in your game: its picture shows on the key while the pad is the last input (`padHint`, "@nano133/nanoterra/input").
+   * The panel does not read the pad: your `listenPad` press calls `open()`, with "Start" in most games. Left out: no picture.
+   */
+  padHint?: PadButton;
 };
 
 export type MountedOptions = {
@@ -85,7 +91,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   const key =
     options.key === false
       ? null
-      : h("button", { class: "n133o-key", type: "button", "aria-expanded": "false", "aria-controls": id("panel"), "aria-haspopup": "dialog" }, icon("gear", 20), h("span", { class: "n133o-key-word" }, title));
+      : h("button", { class: "n133o-key", type: "button", "aria-expanded": "false", "aria-controls": id("panel"), "aria-haspopup": "dialog" }, icon("gear", 20), h("span", { class: "n133o-key-word" }, title), options.padHint ? padHint(options.padHint) : null);
   const closeKey = h("button", { class: "n133o-close", type: "button", "aria-label": `Close ${title.toLowerCase()}` }, icon("close", 20));
   const panes = Object.fromEntries(TABS.map((t) => [t, h("div", { class: "n133o-pane", id: id(`pane-${t}`), "data-tab": t })])) as Record<Tab, HTMLDivElement>;
   const moreWord = h("span", { class: "n133o-more-word" });
@@ -100,11 +106,15 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   const foot = h("footer", { class: "n133o-foot" }, askBox, resetKey);
   const body = h("div", { class: "n133o-body" }, panes.basic, moreKey, panes.advanced, foot);
 
+  // What B does here, at the panel's bottom edge, only while the pad is the last input.
+  const padLine = padHint("East", PAD_BACK_WORD);
+  padLine.classList.add("n133o-padline");
   const panel = h(
     "section",
     { class: "n133o-panel", id: id("panel"), role: "dialog", "aria-modal": "true", "aria-labelledby": id("title"), "data-open": "false" },
     h("header", { class: "n133o-head" }, h("h2", { class: "n133o-title", id: id("title") }, title), closeKey),
     body,
+    padLine,
   );
   const scrim = h("div", { class: "n133o-scrim", "data-open": "false", "aria-hidden": "true" });
   const wrap = h("div", { class: "n133-options" }, key, scrim, panel);
@@ -241,7 +251,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   }
 
   /**
-   * A pad binding's cap: the button's words ("A", "LB"). Pressed (A on the pad, the mouse, Enter or Space), it waits: the options sheet's `press` gives it
+   * A pad binding's cap: the button's picture by its place (`padGlyph`: four dots with one filled), or its letters where a place says nothing ("LB").
+   * A screen reader hears the words (`padLabel`). Pressed (A on the pad, the mouse, Enter or Space), it waits: the options sheet's `press` gives it
    * the next NEW pad press (the A that started the wait is still down, so it binds nothing). Start keeps the old button. A keyboard key, the focus that
    * leaves the cap (a stick move, a click on another row), a second press, another cap and a redraw stop the wait too.
    */
@@ -249,7 +260,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     const cap = h("button", { class: "n133o-keycap n133o-padcap", type: "button", "data-cap": "pad", "aria-describedby": describedBy });
     const show = (v: OptionValue) => {
       if (waiting?.key === def.key) return;
-      cap.textContent = padLabel(String(v));
+      if (drawsPlace(v)) cap.replaceChildren(padGlyph(v, 22));
+      else cap.textContent = padLabel(String(v));
       cap.setAttribute("aria-label", `${def.label} on a controller: ${padLabel(String(v))}. Press to change`);
       cap.setAttribute("aria-pressed", "false");
     };
