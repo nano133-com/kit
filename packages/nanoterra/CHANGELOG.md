@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.31.0 (2026-12-18)
+
+- **One order for several looks** (`/shop`). A player who tried on three items met three orders and three payments, and a player who paid one of
+  them thought the other two were paid too. Now one order can hold several looks: one amount (the sum of their prices), one payment, and every
+  look is the player's in the same step.
+  - The route: `POST {base}` `{ lookIds: ["red-coat", "blue-cap"] }` (1 to `MAX_LOOKS_PER_ORDER`, 8; each a look for sale, named once, that the
+    player does not own). The server adds the prices, as it decides each one. The pay view's `lookId` is the ids sorted and joined with "+"
+    (`"blue-cap+red-coat"`), and `lookIds` lists them. The same looks in any order give the same open order again.
+  - The panel: `shop.buyMany(lookIds)`, beside `buy(lookId)`. The sheet names the order "3 items" (`words.items`), its success says "3 items are
+    yours" (`words.paidMany`, and `words.wearingMany`), and `onOwned` is called for each look.
+  - The stores: an order of several looks keeps the joined text in its `lookId` (D1: the `look_id` column). **No migration**: no new column, no
+    new table. `joinLooks(ids)` writes the text and `looksOf(order)` reads it. A look's id never has a "+" (lowercase letters, digits and dashes).
+    `settle` gives every look of the order in its one step (D1: one batch; Firestore: one transaction), each once, and a late payment gives none.
+  - The conformance suite has the case ("an order of several looks: ..."): a game with its own store runs it, and must give each look of
+    `looksOf(order)`. A store that is not changed would keep ONE owned row with the joined id, which is no look: run the suite before 0.31.0 is used.
+  - The admin: such an order's name is its looks' names joined with " + ". On the shelf it counts as one sale of each look; its money is one sum,
+    so it is in the totals and in the best sellers (as its own row), not in one look's own money.
+- **What a game must change:** nothing. A game that wants it calls `shop.buyMany(ids)` from its own Buy key. A game with its own `ShopStore`
+  changes its `settle` first.
+
 ## 0.30.1 (2026-12-18)
 
 - **The sign-in and the friends panel say "Back" too.** 0.30.0 gave the line with B's picture to Options, the shop and the emote wheel; a player

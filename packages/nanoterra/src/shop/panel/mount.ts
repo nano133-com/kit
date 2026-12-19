@@ -145,6 +145,12 @@ export type MountedShop = {
    */
   buy(lookId: string): void;
   /**
+   * As `buy`, for SEVERAL looks in ONE order (the game's own "Buy 3 items"): one amount (the sum of their prices, the server's), one payment, and
+   * `onOwned` for each look. Each id must be a look for sale that the player does not own (the server refuses the order otherwise), 8 at most. One id
+   * is `buy`. An id that is no look: nothing opens. `onSignInCancel` gets the first look.
+   */
+  buyMany(lookIds: readonly string[]): void;
+  /**
    * Opens the sheet on Buy for one play (the game's own Play key), on the next frame, as `buy` does. The "18 or older" step comes first when the
    * creator's Legal card asks for it and the player has not said yes. A sign-in closed without a sign-in closes the sheet.
    */
@@ -443,11 +449,14 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
    * `game`: the game's own Buy started it (`buy(lookId)`), not the kit's list: a closed sign-in goes back to the game, not to the list.
    * `ended`: the server said the session ended (401): sign in again whatever `signedIn()` says.
    */
-  async function buy(look: Look, game: boolean, ended = false) {
+  async function buy(look: Look, game: boolean, ended = false, more: readonly Look[] = []) {
     if (destroyed) return;
+    // One order for several looks (`buyMany`): one amount, one payment, every look. The sheet names them by their number.
+    const all = [look, ...more];
+    const name = all.length > 1 ? words.items(all.length) : look.name;
     tab = slotsOf(looks).length > 1 ? wearOf(look) : undefined;
     if (ended || !options.signedIn()) {
-      if (!options.signIn) return show(words.buyTitle(look.name), back(words.signInFirst));
+      if (!options.signIn) return show(words.buyTitle(name), back(words.signInFirst));
       let ok = false;
       try {
         ok = await options.signIn();
@@ -461,14 +470,15 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       }
     }
     const box = h("div", { class: "n133s-turnstile", hidden: true });
-    show(words.buyTitle(look.name), h("div", {}, h("p", { class: "n133s-status" }, words.making), box));
+    show(words.buyTitle(name), h("div", {}, h("p", { class: "n133s-status" }, words.making), box));
     try {
       const turnstile = options.personCheck ? await options.personCheck(box) : null;
-      const order = await api.post<PayView>("", { lookId: look.id, turnstile });
+      const order = await api.post<PayView>("", all.length > 1 ? { lookIds: all.map((l) => l.id), turnstile } : { lookId: look.id, turnstile });
       if (destroyed) return;
       const item: ShopItem = { kind: "look", look };
       const pay = payPanel(order, {
-        lookName: look.name,
+        lookName: name,
+        ...(all.length > 1 ? { paidText: words.paidMany(all.length), wearingText: words.wearingMany } : {}),
         check: (id) => api.post<PayView>(`/${id}/check`),
         errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
         words,
@@ -477,20 +487,20 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
         celebrate: (calm) => {
           if (isOpen()) options.celebrate?.(item, calm);
         },
-        wearing: () => options.worn(look),
+        wearing: () => all.every((l) => options.worn(l)),
         onPaid: () => {
-          bought.add(look.id);
-          options.onOwned?.(look.id, look);
+          for (const l of all) bought.add(l.id);
+          for (const l of all) options.onOwned?.(l.id, l);
         },
       });
-      show(words.buyTitle(look.name), pay.node);
+      show(words.buyTitle(name), pay.node);
       stopPay = pay.stop;
     } catch (e) {
       const message = e instanceof ApiError ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(e.message, 0) : words.orderFailed;
       const gone = e instanceof ApiError && e.status === 401;
       if (gone) options.onSessionEnd?.();
-      const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buy(look, game, true) }, words.signIn) : null;
-      show(words.buyTitle(look.name), back(message, again));
+      const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buy(look, game, true, more) }, words.signIn) : null;
+      show(words.buyTitle(name), back(message, again));
     }
   }
 
@@ -637,6 +647,12 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     buy(lookId) {
       const look = looks.find((l) => l.id === lookId);
       if (look) nextFrame(() => void buy(look, true));
+    },
+    buyMany(lookIds) {
+      const many = [...new Set(lookIds)].map((id) => looks.find((l) => l.id === id));
+      if (!many.length || many.some((l) => !l)) return;
+      const [first, ...more] = many as Look[];
+      nextFrame(() => void buy(first, true, false, more));
     },
     refresh() {
       if (isOpen() && body.querySelector(".n133s-looks-view")) showLooks();

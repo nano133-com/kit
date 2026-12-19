@@ -12,7 +12,10 @@ export type ShopOrder = {
   id: string;
   /** The signed-in player who made it (the game's player id: the starter's is the Nano address). Only this player sees the order. */
   player: string;
-  /** The id of what the order sells: a look's id, or a play's id for a play (looks and plays share one id space). */
+  /**
+   * The id of what the order sells: a look's id, or a play's id for a play (looks and plays share one id space). An order of SEVERAL looks (one payment
+   * for all of them) holds their ids sorted and joined with "+": "mint-cap+royal" (`joinLooks`, read with `looksOf`). A look's id never has a "+".
+   */
   lookId: string;
   /** What the order sells. Missing reads as "look" (an order of a store or a version that knows no plays); a store always gives it back. */
   kind?: OrderKind;
@@ -52,6 +55,15 @@ export type ShopOrder = {
    */
   forgotUnused?: number | null;
 };
+
+/** One order sells at most this many looks. */
+export const MAX_LOOKS_PER_ORDER = 8;
+/** What joins the look ids of one order. A look's id is lowercase letters, digits and dashes, so it never holds one. */
+export const LOOKS_JOIN = "+";
+/** The `lookId` of an order of these looks: the ids without repeats, sorted, joined. The same looks always give the same text (so the same open order). */
+export const joinLooks = (ids: readonly string[]): string => [...new Set(ids)].sort().join(LOOKS_JOIN);
+/** The looks an order sells: one id, or the several of an order of many. A play's order: its play's id. */
+export const looksOf = (o: Pick<ShopOrder, "lookId">): string[] => o.lookId.split(LOOKS_JOIN).filter(Boolean);
 
 /** The kind of an order: "look" unless it says "play". */
 export const kindOf = (o: Pick<ShopOrder, "kind">): OrderKind => (o.kind === "play" ? "play" : "look");
@@ -134,7 +146,7 @@ export interface ShopStore {
   usedHashes(hashes: readonly string[]): Promise<Set<string>>;
   /**
    * Records a payment for a held order, exactly once, in ONE step: the order becomes "paid" (sent while it was open: `pay.seenMs` at most
-   * CLOCK_SLACK_MS after `expiresAt`) and the look is given to the ORDER's player (once: one owned row per player and look), or for a play ONE credit
+   * CLOCK_SLACK_MS after `expiresAt`) and the look is given to the ORDER's player (once: one owned row per player and look; an order of several looks gives EVERY one of them, in the same step), or for a play ONE credit
    * (once: one credit per order), or "paid_late" (no look, no credit); either way the hash is recorded and the amount freed. "taken" when the order is not open or expired with its amount held (it was settled meanwhile,
    * or its hold ended), else "used" when the hash paid another order. Either way nothing changes.
    */

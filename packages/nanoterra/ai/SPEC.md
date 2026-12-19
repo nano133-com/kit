@@ -258,7 +258,8 @@ import "@nano133/nanoterra/shop/style.css";
   5 games has no trigger left for it: step 18, the clock.)
 - Mount the panel with `onOwned(lookId)` (the game adds the look and wears it); `key: false` and `open()` when the game has its own Looks key.
   A game with its own looks sheet calls `buy(lookId)` after it closes that sheet, and gives `onSignInCancel` to show the sheet again when the player
-  closes the sign-in without signing in.
+  closes the sign-in without signing in. Several looks in one order, with one payment (since 0.31.0): `buyMany(lookIds)`, at most 8 looks that
+  are for sale and not owned; `onOwned` is called for each.
 - The pay sheet's creator part (since 0.16.0), and nothing more: `preview(item, size)` (the item's picture), `next(item)` (the success's key: the
   sheet closes, then its `run`), `celebrate(item, calm)` (a sound; nothing when `calm`), `offer` (false for a game with its own shelf) and the
   `--n133-*` tokens (README "The pay sheet"). Never style the kit's inner class names, and never hide a part of the pay sheet. `onOwned` wears the

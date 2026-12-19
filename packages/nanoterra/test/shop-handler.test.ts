@@ -175,6 +175,40 @@ describe("the routes", () => {
     assert.deepEqual(await h.owned("p2"), []);
   });
 
+  test("one order for several looks: the sum of their prices, one payment, every look owned", async () => {
+    const { h } = shop();
+    const ask = (body: unknown, player = "p1") => call(h, "/api/orders", { body, player });
+    // Refusals write nothing.
+    assert.deepEqual((await ask({ lookIds: ["red-coat"], lookId: "red-coat" }))!.body, { error: "Send lookIds alone, with no lookId and no playId." });
+    assert.deepEqual([(await ask({ lookIds: [] }))!.status, (await ask({ lookIds: "red-coat" }))!.body], [400, { error: "Send 1 to 8 looks." }]);
+    assert.equal((await ask({ lookIds: Array.from({ length: 9 }, () => "red-coat") }))!.status, 400, "more looks than one order sells");
+    assert.deepEqual((await ask({ lookIds: ["red-coat", "no-such"] }))!.body, { error: "One of those looks does not exist, or is there twice." });
+    assert.deepEqual((await ask({ lookIds: ["red-coat", "red-coat"] }))!.body, { error: "One of those looks does not exist, or is there twice." });
+    assert.deepEqual((await ask({ lookIds: ["red-coat", "red-coat+blue-cap"] }))!.status, 400, "a joined id is not a look");
+    assert.deepEqual((await ask({ lookIds: ["red-coat", "plain"] }))!.body, { error: "One of those looks is free: it is already yours." });
+    assert.equal((await h.handle(new Request(`${ORIGIN}/api/orders/${"f".repeat(24)}`)))!.status, 401);
+    // 0.25 + 0.1 + 0.02 = 0.37, the server's own sum (the browser's price is not read).
+    const made = await ask({ lookIds: ["wood-spade", "red-coat", "star-charm"], priceUsd: 0.01 });
+    assert.equal(made!.status, 201);
+    assert.deepEqual(
+      { lookId: made!.body.lookId, lookIds: made!.body.lookIds, usd: made!.body.usd, amount: made!.body.amount },
+      { lookId: "red-coat+star-charm+wood-spade", lookIds: ["red-coat", "star-charm", "wood-spade"], usd: "0.37", amount: "370000000000000000000000000000" },
+    );
+    // The same looks in another order: the same open order again. One look less: another order.
+    const again = await ask({ lookIds: ["star-charm", "wood-spade", "red-coat"] });
+    assert.deepEqual([again!.status, again!.body.id], [200, made!.body.id]);
+    assert.equal((await ask({ lookIds: ["red-coat", "star-charm"] }))!.body.usd, "0.27");
+    // One payment of the exact amount gives all three.
+    node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: made!.body.amount, seenMs: clock + 1000, confirmed: true });
+    clock += SCAN_GAP_MS + 1;
+    const r = await call(h, `/api/orders/${made!.body.id}/check`, { player: "p1", body: {} });
+    assert.deepEqual([r!.body.status, r!.body.lookIds], ["paid", ["red-coat", "star-charm", "wood-spade"]]);
+    assert.deepEqual((await h.owned("p1")).sort(), ["red-coat", "star-charm", "wood-spade"]);
+    // A new order that holds a look the player owns is refused, alone or with others.
+    assert.deepEqual([(await ask({ lookIds: ["blue-cap", "star-charm"] }))!.status, (await ask({ lookIds: ["blue-cap", "star-charm"] }))!.body], [409, { error: "You already own one of these looks." }]);
+    assert.equal((await ask({ lookIds: ["blue-cap", "gold-crown"] }))!.body.usd, "1.25");
+  });
+
   test("a store fault is a plain 500 that shows nothing of it; the game hears it", async () => {
     const broken = { ...createMemoryShop(), owns: async () => Promise.reject(new Error("SECRET-DB-DETAIL")) } as ShopStore;
     const { h, errors } = shop({}, broken);

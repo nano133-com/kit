@@ -125,6 +125,10 @@ export type ShopWords = {
   paid: string;
   /** The success's title: the look is the player's. */
   paidLine: (look: string) => string;
+  /** An order of several looks: its name on the sheet ("3 items"), its success line, and the line when the player wears them all. */
+  items: (count: number) => string;
+  paidMany: (count: number) => string;
+  wearingMany: string;
   /** Under the success's title, only when the game's `worn(look)` says yes after `onOwned` (since 0.16.0). */
   wearingNow: string;
   /** The success's key when the game gives no `next` (since 0.16.0): it closes the sheet. */
@@ -230,6 +234,9 @@ export const SHOP_WORDS: ShopWords = {
   checkAgain: "Check again",
   paid: "Paid.",
   paidLine: (look) => `${look} is yours`,
+  items: (count) => `${count} items`,
+  paidMany: (count) => `${count} items are yours`,
+  wearingMany: "You are wearing them now.",
   wearingNow: "You are wearing it now.",
   keepPlaying: "Keep playing",
   paidLate: "Paid after the order ended, so no look. The creator sends it back.",

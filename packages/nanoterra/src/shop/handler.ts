@@ -2,6 +2,9 @@
 // starter's Worker, so its page keeps working:
 //
 //   POST {base}               { lookId, turnstile? }  a new order for a look: 201 and the pay view (or 200 and the same open order again)
+//                             { lookIds, turnstile? } one order for SEVERAL looks (2 to MAX_LOOKS_PER_ORDER, each for sale and not owned yet): one amount,
+//                                                     the sum of their prices, and one payment gives every one of them. Its pay view's `lookId` is the
+//                                                     ids sorted and joined with "+", and `lookIds` lists them
 //                             { playId, turnstile? }  the same for a play (a round, a level, a life or a continue, used once): exactly one of the two ids
 //   GET  {base}/{id}          the pay view of the player's own order
 //   POST {base}/{id}/check    scans for payments first (at most one scan for the whole game every 4 s), then the pay view
@@ -44,12 +47,14 @@ import { MAX_OPEN_PER_PLAYER, ORDER_ID_PATTERN, ShopBusy, orderView, reserveOrde
 import { PRICE_FEEDS, usdPerXno, type PriceFeed } from "./price.js";
 import { MAX_READY_PER_PLAY, USE_REF_PATTERN } from "./plays.js";
 import { scanPayments, type ScanResult } from "./scan.js";
-import { kindOf, type OrderStatus, type ReadyCredits, type ShopOrder, type ShopStore } from "./store.js";
+import { joinLooks, kindOf, looksOf, MAX_LOOKS_PER_ORDER, type OrderStatus, type ReadyCredits, type ShopOrder, type ShopStore } from "./store.js";
 
 /** What the pay screen gets. `address` and `uri` are there only outside test mode. */
 export type PayView = {
   id: string;
   lookId: string;
+  /** Only on an order of several looks: their ids (`lookId` is these, sorted and joined with "+"). */
+  lookIds?: string[];
   /** Only on a play's order: "play", and the play's id (the same as `lookId`). */
   kind?: "play";
   playId?: string;
@@ -189,7 +194,7 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
 
   const payView = (o: ShopOrder, at = now()): PayView => ({
     ...orderView(o, at),
-    ...(kindOf(o) === "play" ? { kind: "play" as const, playId: o.lookId } : {}),
+    ...(kindOf(o) === "play" ? { kind: "play" as const, playId: o.lookId } : looksOf(o).length > 1 ? { lookIds: looksOf(o) } : {}),
     xno: xnoText(o.amount),
     test: testMode,
     ...(!testMode && payee ? { address: payee, uri: nanoUri(payee, o.amount) } : {}),
@@ -262,6 +267,7 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
     const body = await readBody(req);
     if (!body) return fail(400, "That request is not readable.");
     if (body.lookId !== undefined && body.playId !== undefined) return fail(400, "Send a lookId or a playId, not both.");
+    if (body.lookIds !== undefined && (body.lookId !== undefined || body.playId !== undefined)) return fail(400, "Send lookIds alone, with no lookId and no playId.");
     // What is sold, and at what price: the server's, from the id alone.
     let item: { id: string; priceUsd: number; play: Play | null };
     let legal: LegalState | null = null;
@@ -273,6 +279,15 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
       const no = await refusalOf(player, play, legal);
       if (no) return fail(no.status, no.error, no.reason ? { reason: no.reason } : { needs: no.needs });
       item = { id: play.id, priceUsd: play.priceUsd, play };
+    } else if (body.lookIds !== undefined) {
+      // Several looks in one order: each must be a look for sale, named once. The price is the sum of theirs, counted in steps of 0.0001 dollar (a price has at most 4 decimals).
+      const ids: unknown[] = Array.isArray(body.lookIds) ? body.lookIds : [];
+      const many = ids.map(lookById);
+      if (ids.length < 1 || ids.length > MAX_LOOKS_PER_ORDER) return fail(400, `Send 1 to ${MAX_LOOKS_PER_ORDER} looks.`);
+      if (many.some((l) => !l) || new Set(ids).size !== ids.length) return fail(400, "One of those looks does not exist, or is there twice.");
+      const sold = many as Look[];
+      if (sold.some((l) => l.priceUsd === 0)) return fail(400, "One of those looks is free: it is already yours.");
+      item = { id: joinLooks(sold.map((l) => l.id)), priceUsd: sold.reduce((sum, l) => sum + Math.round(l.priceUsd * 10_000), 0) / 10_000, play: null };
     } else {
       const look = lookById(body.lookId);
       if (!look) return fail(400, "That look does not exist.");
@@ -282,7 +297,10 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
     const visitor = options.visitor ? await options.visitor(req) : null;
     if (!(await limit(`order|${visitor ?? player}`, SHOP_LIMITS.order.limit, SHOP_LIMITS.order.windowMs, at))) return fail(429, "Too many orders. Wait a few minutes.");
     if (options.personCheck && !(await options.personCheck(body.turnstile, req))) return fail(403, "The person check failed. Try again.");
-    if (!item.play && (await store.owns(player, item.id))) return fail(409, "You already own this look.");
+    if (!item.play) {
+      const mine = await Promise.all(looksOf({ lookId: item.id }).map((id) => store.owns(player, id)));
+      if (mine.some(Boolean)) return fail(409, mine.length > 1 ? "You already own one of these looks." : "You already own this look.");
+    }
     // One waiting order per look or play: the same one comes back, with the same amount.
     const same = await store.openOrder(player, item.id, at + 60_000);
     const refund = legal ? { refund: refundOf(legal) } : {};

@@ -37,6 +37,9 @@ export type PayNext = { label: string; run?: () => void };
 export type PayOptions = {
   /** The look's name (or the play's), for the success and the picture. */
   lookName: string;
+  /** An order of several looks: the success line ("3 items are yours") and the line when the player wears them, in place of the one look's. */
+  paidText?: string;
+  wearingText?: string;
   /** The order sells a play: its use ("round", "level", "life", "continue"). The sheet then says one use, used once, and the paid words of a play. */
   play?: { use: string };
   /** The creator's refund words (a play's order answer: `refund.text`), shown before any step. Plain text, never HTML. */
@@ -319,7 +322,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
         return bit;
       }),
     );
-    const title = h("p", { class: "n133s-success-title", tabindex: "-1" }, options.play ? w.playPaid(options.play.use) : w.paidLine(options.lookName));
+    const title = h("p", { class: "n133s-success-title", tabindex: "-1" }, options.play ? w.playPaid(options.play.use) : (options.paidText ?? w.paidLine(options.lookName)));
     let wearing = false;
     try {
       wearing = !options.play && options.wearing?.() === true;
@@ -331,7 +334,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
       h("div", { class: "n133s-stage" }, burst, itemPicture(options.lookName, 128, options.preview, "n133s-success-pic"), h("span", { class: "n133s-tick", "aria-hidden": "true" }, icon("check", 22))),
       title,
     );
-    if (wearing) success.append(h("p", { class: "n133s-success-line" }, w.wearingNow));
+    if (wearing) success.append(h("p", { class: "n133s-success-line" }, options.wearingText ?? w.wearingNow));
     if (next) success.append(h("button", { class: "n133s-btn n133s-primary n133s-wide n133s-next", type: "button", onclick: () => next.run?.() }, next.label));
     success.hidden = false;
     said.textContent = w.paid;

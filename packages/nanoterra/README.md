@@ -1994,6 +1994,10 @@ The starter's paths and JSON, so the starter's page keeps working. `base` is `"/
 
 - `POST {base}` `{ lookId, turnstile? }`: a new order. 201 and the **pay view**; 200 and the same open order again (one waiting order per look).
   The browser sends a look's id and nothing else: **the server decides every price**.
+- `POST {base}` `{ lookIds, turnstile? }` (since 0.31.0): ONE order for several looks (1 to 8, each for sale, named once and not owned). One amount,
+  the sum of their prices, and one payment gives every one of them. Its pay view's `lookId` is the ids sorted and joined with "+"
+  (`"blue-cap+red-coat"`: a look's id never has a "+"), and `lookIds` lists them; the stores keep that text where a look's id is (no migration), and
+  `looksOf(order)` reads it. 409 "You already own one of these looks." when the player owns one.
 - `GET {base}/{id}`: the pay view of the player's own order. Another player's order looks like no order at all (404).
 - `POST {base}/{id}/check`: a payment scan first (at most one for the whole game every 4 s), then the pay view.
 - The pay view: `{ id, lookId, usd, amount, status, createdAt, expiresAt, xno, test, prices }`, and **only outside test mode** `address` and
@@ -2146,6 +2150,8 @@ const shop = mountShop(document.getElementById("shop")!, {
   `close` event) before the kit's sheet opens, or the game's close handler takes the focus and the Escape key from the kit's sheet. Since 0.9.2 the
   kit does this itself: `buy(lookId)` starts on the next frame (Chromium fires a dialog's `close` event at the frame, after a `setTimeout(0)`; a
   hidden page has no frames and starts at once), so `dialog.close(); shop.buy(id)` is safe. `shop.isOpen` is false until that frame. `open()` still opens at once.
+- **`buyMany(lookIds)`** (since 0.31.0): as `buy`, for several looks in one order ("Buy 3 items"): one amount, one payment, `onOwned` for each
+  look. The sheet names it "3 items" (`words.items`, `words.paidMany`, `words.wearingMany`).
 - **`onSessionEnd()`** (since 0.9.3): the server refused an order with 401 (the player's session ended, though `signedIn()` said yes). The
   game marks the player signed out. The sheet's "Sign in" key then calls `signIn()` without asking `signedIn()` first, so a stale "yes" cannot
   post the refused order again.

@@ -25,7 +25,7 @@
 
 import { paidStatus } from "../orders.js";
 import { checkRef, creditEnd } from "../plays.js";
-import { FORGOTTEN, kindOf, type Credit, type ForgetResult, type UseResult, type OrderStatus, type Settled, type ShopOrder, type ShopStore } from "../store.js";
+import { FORGOTTEN, kindOf, looksOf, type Credit, type ForgetResult, type UseResult, type OrderStatus, type Settled, type ShopOrder, type ShopStore } from "../store.js";
 
 export type ShopDocSnap = { exists: boolean; data(): Record<string, unknown> | undefined };
 export interface ShopDocRef {
@@ -263,8 +263,9 @@ export function createFirestoreShop(db: FirestoreShopLike, collections: ShopColl
         const lockRef = col("amounts").doc(text(d?.amountLock, order.amount));
         const lock = await tx.get(lockRef);
         const o = d ? orderOf(order.id, d) : null;
-        const ownedRef = col("owned").doc(ownedId(o?.player ?? order.player, o?.lookId ?? order.lookId));
-        const owned = await tx.get(ownedRef);
+        // Every look of the order (one, or the several of an order of many): each is read here, before the first write.
+        const ownedRefs = looksOf(o ?? order).map((lookId) => ({ lookId, ref: col("owned").doc(ownedId(o?.player ?? order.player, lookId)) }));
+        const owned = await Promise.all(ownedRefs.map((x) => tx.get(x.ref)));
         const creditRef = col("credits").doc(order.id);
         const credit = await tx.get(creditRef);
         if (!o || (o.status !== "open" && o.status !== "expired") || o.amountLock === null) return "taken";
@@ -273,7 +274,7 @@ export function createFirestoreShop(db: FirestoreShopLike, collections: ShopColl
         tx.set(orderRef, dataOf({ ...o, status, hash: pay.hash, payer: pay.payer, paidAt: pay.seenMs, amountLock: null }));
         if (lock.exists && lock.data()?.orderId === order.id) tx.delete(lockRef);
         tx.set(hashRef, { orderId: order.id });
-        if (status === "paid" && kindOf(o) === "look" && !owned.exists) tx.set(ownedRef, { player: o.player, lookId: o.lookId, orderId: o.id, grantedAt: now });
+        if (status === "paid" && kindOf(o) === "look") ownedRefs.forEach((x, i) => !owned[i].exists && tx.set(x.ref, { player: o.player, lookId: x.lookId, orderId: o.id, grantedAt: now }));
         if (status === "paid" && kindOf(o) === "play" && !credit.exists) tx.set(creditRef, { player: o.player, playId: o.lookId, orderId: o.id, grantedAt: now, expiresAt: creditEnd(o, now), usedAt: null, useRef: null });
         return status;
       });

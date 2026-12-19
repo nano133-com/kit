@@ -28,11 +28,16 @@ export function shelfStats(orders: readonly ShelfOrder[], players: readonly Shel
   const stats = new Map<string, LookStats>();
   const of = (id: string) => stats.get(id) ?? stats.set(id, none()).get(id)!;
   for (const o of orders) {
+    // An order of several looks (ids joined with "+") counts as one sale of each; its money is one sum, so no look's own money counts it
+    // (the totals and the best sellers do, as one row).
+    const ids = o.lookId.split("+");
     if (o.status === "paid") {
-      const s = of(o.lookId);
-      s.paid++;
-      s.paidCents = Math.round((s.paidCents + centsOf(o.usd)) * 100) / 100;
-    } else if (o.status === "paid_late") of(o.lookId).late++;
+      for (const id of ids) {
+        const s = of(id);
+        s.paid++;
+        if (ids.length === 1) s.paidCents = Math.round((s.paidCents + centsOf(o.usd)) * 100) / 100;
+      }
+    } else if (o.status === "paid_late") for (const id of ids) of(id).late++;
   }
   for (const p of players) for (const l of new Set(p.looks.map((x) => x.id))) of(l).owners++;
   return stats;

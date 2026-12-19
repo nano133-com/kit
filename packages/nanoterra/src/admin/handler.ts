@@ -210,7 +210,8 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
   async function summary(at: number): Promise<AdminSummary> {
     const s = await storeSummary(at);
     const status = options.status ? await options.status(at, s) : { address: options.owner, testMode: false, warnings: [] as string[] };
-    const name = (id: string) => options.lookName?.(id) ?? id;
+    // An order of several looks holds their ids joined with "+": its name is their names, joined the same way.
+    const name = (id: string) => id.split("+").map((one) => options.lookName?.(one) ?? one).join(" + ");
     const playName = (id: string) => playOf(id)?.name ?? id;
     const orders: AdminOrder[] = s.orders.map((o) => ({ ...o, look: o.kind === "play" ? playName(o.lookId) : name(o.lookId) }));
     const players: AdminPlayer[] = s.players.map((p) => ({

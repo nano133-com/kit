@@ -12,7 +12,7 @@ import { CLOCK_SLACK_MS } from "./match.js";
 import { amountsFor, LATE_HOLD_MS, ORDER_TTL_MS, PLAY_LATE_HOLD_MS, ShopBusy, newOrderId, reserveOrder } from "./orders.js";
 import { priceRaw, xnoText } from "./amount.js";
 import { DAY_MS } from "./plays.js";
-import { FORGOTTEN, type ShopOrder, type ShopStore } from "./store.js";
+import { FORGOTTEN, joinLooks, type ShopOrder, type ShopStore } from "./store.js";
 
 export type ShopHarness = {
   store: ShopStore;
@@ -110,6 +110,27 @@ export function shopStoreConformance(make: () => Promise<ShopHarness>, options: 
     check(c.amount === a.amount, "after the hold the amount is free again");
     const was = await store.order(a.id);
     check(was?.status === "expired" && was.amountLock === null, `the old order: ${JSON.stringify(was)}`);
+  });
+
+  add("an order of several looks: one payment gives EVERY look to its player once; a late payment gives none", async ({ store }) => {
+    const MANY = joinLooks(["look-c", "look-a", "look-b"]);
+    check(MANY === "look-a+look-b+look-c", `the ids are sorted and joined: ${MANY}`);
+    // Ann owns look-b already (an order of it alone): the order of many must not fail on it, and must not move its row.
+    const alone = await order(store, ANN, T0, PRICE, "look-b");
+    check((await pay(store, alone, T0 + 10)) === "paid", "the order of one look is paid");
+    const a = await order(store, ANN, T0 + 100, PRICE, MANY);
+    check((await store.order(a.id))?.lookId === MANY && (await store.openOrder(ANN, MANY, T0 + 200))?.id === a.id, "the order keeps its looks, and is the open order of exactly these looks");
+    check((await store.openOrder(ANN, "look-a", T0 + 200)) === null && (await store.countOpen(ANN, T0 + 200)) === 1, "it is not an open order of one of its looks alone");
+    check(JSON.stringify(await store.owned(ANN)) === '["look-b"]', "an open order gives nothing");
+    const h = hash();
+    check((await pay(store, a, T0 + 1000, T0 + 2000, h, BOB)) === "paid", "one exact payment in time pays it");
+    check(JSON.stringify((await store.owned(ANN)).sort()) === '["look-a","look-b","look-c"]', `the player owns every look, each once: ${JSON.stringify(await store.owned(ANN))}`);
+    check(!(await store.owns(ANN, MANY)) && (await store.owned(BOB)).length === 0, "no look has the joined id, and the payer owns nothing");
+    check((await pay(store, a, T0 + 3000)) === "taken" && (await store.owned(ANN)).length === 3, "a second payment of the order changes nothing");
+    // Late: the amount is still held, the payment is recorded, and no look is given.
+    const late = await order(store, CYD, T0, PRICE, joinLooks(["look-a", "look-b"]));
+    check((await pay(store, late, late.expiresAt + CLOCK_SLACK_MS + 1)) === "paid_late", "a payment after the order's time is paid late");
+    check((await store.owned(CYD)).length === 0, "a late payment of several looks gives none of them");
   });
 
   add("a paid order gives the look to ITS player once, frees its amount at once, and records the payment", async ({ store }) => {

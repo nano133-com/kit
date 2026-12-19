@@ -23,7 +23,7 @@ import { parseRate } from "../../admin/rate.js";
 import { paidStatus } from "../orders.js";
 import { PLAY_WAIT_DAYS } from "../../looks/play.js";
 import { checkRef, DAY_MS, useDaysOf } from "../plays.js";
-import { FORGOTTEN, kindOf, type Credit, type ForgetResult, type UseResult, type OrderStatus, type Settled, type ShopOrder, type ShopStore } from "../store.js";
+import { FORGOTTEN, kindOf, looksOf, type Credit, type ForgetResult, type UseResult, type OrderStatus, type Settled, type ShopOrder, type ShopStore } from "../store.js";
 
 export type { D1Like, D1StatementLike } from "../../admin/adapters/d1.js";
 export { d1Limit } from "./d1-limit.js";
@@ -259,9 +259,15 @@ export function createD1Shop(db: D1Like, options: D1ShopOptions = {}): ShopStore
           db
             .prepare(`UPDATE ${T.orders} SET status = ?, hash = ?, payer = ?, paid_at = ?, amount_lock = NULL WHERE id = ? AND status IN ('open', 'expired') AND amount_lock IS NOT NULL`)
             .bind(status, pay.hash, pay.payer, pay.seenMs, order.id),
-          db
-            .prepare(`INSERT OR IGNORE INTO ${T.owned} (player, look_id, order_id, granted_at) SELECT player, look_id, id, ? FROM ${T.orders} WHERE id = ? AND status = 'paid' AND hash = ?${plays ? " AND kind = 'look'" : ""}`)
-            .bind(now, order.id, pay.hash),
+          // One statement for each look of the order (one, or the several of an order of many). Each holds the order's own `look_id`, so the looks
+          // given are the row's, never another order's.
+          ...looksOf(order).map((lookId) =>
+            db
+              .prepare(
+                `INSERT OR IGNORE INTO ${T.owned} (player, look_id, order_id, granted_at) SELECT player, ?, id, ? FROM ${T.orders} WHERE id = ? AND status = 'paid' AND hash = ? AND look_id = ?${plays ? " AND kind = 'look'" : ""}`,
+              )
+              .bind(lookId, now, order.id, pay.hash, order.lookId),
+          ),
           ...(plays
             ? [
                 db

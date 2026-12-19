@@ -3,7 +3,7 @@
 
 import { paidStatus } from "./orders.js";
 import { checkRef, creditEnd } from "./plays.js";
-import { FORGOTTEN, kindOf, type Credit, type ForgetResult, type KeptRate, type Settled, type ShopOrder, type ShopStore } from "./store.js";
+import { FORGOTTEN, kindOf, looksOf, type Credit, type ForgetResult, type KeptRate, type Settled, type ShopOrder, type ShopStore } from "./store.js";
 
 export type MemoryShop = ShopStore & {
   /** The rows as an adapter would keep them. */
@@ -79,7 +79,7 @@ export function createMemoryShop(): MemoryShop {
       if ([...orders.values()].some((x) => x.hash === pay.hash)) return "used";
       const status = paidStatus(o, pay.seenMs);
       Object.assign(o, { status, hash: pay.hash, payer: pay.payer, paidAt: pay.seenMs, amountLock: null });
-      if (status === "paid" && kindOf(o) === "look" && !ownedRows.has(ownKey(o.player, o.lookId))) ownedRows.set(ownKey(o.player, o.lookId), { player: o.player, lookId: o.lookId, orderId: o.id, grantedAt: now });
+      if (status === "paid" && kindOf(o) === "look") for (const lookId of looksOf(o)) if (!ownedRows.has(ownKey(o.player, lookId))) ownedRows.set(ownKey(o.player, lookId), { player: o.player, lookId, orderId: o.id, grantedAt: now });
       if (status === "paid" && kindOf(o) === "play" && !creditRows.has(o.id)) creditRows.set(o.id, { orderId: o.id, player: o.player, playId: o.lookId, grantedAt: now, expiresAt: creditEnd(o, now), usedAt: null, useRef: null });
       return status;
     },
