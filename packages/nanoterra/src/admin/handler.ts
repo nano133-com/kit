@@ -12,6 +12,8 @@
 //   POST {base}/signout-all "sign out everywhere", when the store can do it
 //   POST {base}/sendback  "I sent it" and its Undo: { id, sent: true | false } for one payment to send back (a late payment's or a paid play's order id),
 //                         when the store keeps the marks (`sentMarks` and `markSentBack`; the kit's three stores do, in the meta table they have)
+//   GET  {base}/testers   the Testers list (./testers.ts), only with the `testers` option
+//   POST {base}/testers   { testers, was }: the owner's whole list as text, kept in place of the old one; `was` is the list that was read (409 when it changed)
 //
 // EVERY request under the base goes through `adminAccess` first, before the route is even looked up: a visitor who is not the owner gets 401 or 403
 // for any path, a real one or not, and learns nothing about the routes. The handler sets no CORS header. A POST must come from the game's own page.
@@ -22,6 +24,7 @@ import { ADMIN_LOGINS_SHOWN, SEND_BACK_ID, type AdminLogin, type AdminOrder, typ
 import { NOT_SENT, chainSends, chainSent, notesOf, sendBackTotals, sentStateOf, setupOf } from "./summary.js";
 import { checkPlays } from "../looks/play.js";
 import type { LegalState } from "./legal.js";
+import { parseTesters, testersValue } from "./testers.js";
 import { mergeLegal } from "./legalRules.js";
 import { mergeMaintenance, mergeSettings, parsePatch, type GameSettings, type GameState } from "./switches.js";
 import type { Tell } from "../maintenance/index.js";
@@ -62,6 +65,11 @@ export type AdminHandlerOptions = {
    * game's own site only, and the card says that Nanoterra is not told.
    */
   maintenance?: { tell: Tell | null };
+  /**
+   * The Testers list (./testers.ts): the addresses that see what the game keeps hidden from players. Give it only when the game asks `isTester`: a
+   * list that changes nothing would mislead the owner. It needs a store with `readTesters` and `saveTesters` (the kit's three have them).
+   */
+  testers?: boolean;
   /** Where the routes are. Default "/api/admin". */
   basePath?: string;
   /** How old an admin login may be, in ms: one day at most (a bigger number is cut to one day). */
@@ -100,10 +108,14 @@ export const ADMIN_LIMITS = {
    * read's (6), so the owner can mark a whole list of payments in one go.
    */
   sendBack: { limit: 30, windowMs: 60_000 },
+  /** A save of the Testers list. */
+  testers: { limit: 30, windowMs: 60_000 },
   /** The biggest body a press can have (the Legal card's refund words are the longest: 280 characters). */
   gameBodyMax: 2048,
   /** The biggest body of a send-back press ({ id, sent }: an id has at most 100 characters). */
   sendBackBodyMax: 512,
+  /** The biggest body of a save of the Testers list (TESTERS_MAX addresses of 65 characters, with their line ends). */
+  testersBodyMax: 8192,
 } as const;
 
 /** A send-back press: the id of one payment to send back and its new state, or the reason it is refused, in words. */
@@ -155,6 +167,8 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
   const limit = options.limit ?? sharedLimit;
   /** The key of a limit: the base path and the owner come first, so two games in one process never share a count. */
   const lkey = (name: string) => `${base}|${options.owner ?? ""}|${name}`;
+  /** Whether the Testers list is on: the game asked for it and the store keeps it. */
+  const testing = Boolean(options.testers && options.store.readTesters && options.store.saveTesters);
   const routes: AdminRoute[] = [
     { method: "GET", path: `${base}/summary` },
     { method: "GET", path: `${base}/game` },
@@ -163,6 +177,7 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     ...(options.unmatched ? [{ method: "POST" as const, path: `${base}/unmatched` }] : []),
     ...(options.store.signOutEverywhere ? [{ method: "POST" as const, path: `${base}/signout-all` }] : []),
     ...(options.store.sentMarks && options.store.markSentBack ? [{ method: "POST" as const, path: `${base}/sendback` }] : []),
+    ...(testing ? [{ method: "GET" as const, path: `${base}/testers` }, { method: "POST" as const, path: `${base}/testers` }] : []),
   ];
   /** Whether the store keeps the marks of the payments sent back (both calls, or neither is used). */
   const marking = Boolean(options.store.sentMarks && options.store.markSentBack);
@@ -239,7 +254,30 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
     if (options.store.signOutEverywhere) out.canSignOutEverywhere = true;
     if (options.unmatched) out.canListUnmatched = true;
     if (marking) out.canSendBack = true;
+    if (testing) out.canSetTesters = true;
     return out;
+  }
+
+  /** GET and POST testers: the only calls that read or write the list, both behind the guard. */
+  async function testers(req: Request, at: number): Promise<Response> {
+    if (req.method === "GET") return json({ testers: await options.store.readTesters!() });
+    if (!(await limit(lkey("admin-testers"), ADMIN_LIMITS.testers.limit, ADMIN_LIMITS.testers.windowMs, at))) return fail(429, "Too many presses. Wait a minute.");
+    const text = await readLimited(req, ADMIN_LIMITS.testersBodyMax);
+    if (text === null) return fail(413, "That is too much to send.");
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return fail(400, "Send JSON.");
+    }
+    const sent = body && typeof body === "object" ? (body as { testers?: unknown; was?: unknown }) : {};
+    if (typeof sent.testers !== "string" || typeof sent.was !== "string") return fail(400, 'Send { "testers": the addresses as one text, "was": the list you read }.');
+    const parsed = parseTesters(sent.testers);
+    if (!parsed.ok) return fail(400, parsed.error);
+    // A save writes the whole list: one from an old page would take away the testers that another tab or device added.
+    if (testersValue(await options.store.readTesters!()) !== sent.was) return fail(409, "The list changed after this page read it. Reload the page. Nothing was saved.");
+    await options.store.saveTesters!(parsed.testers, at);
+    return json({ testers: parsed.testers });
   }
 
   /**
@@ -293,6 +331,7 @@ export function createAdminHandler(options: AdminHandlerOptions): AdminHandler {
       if (route.method === "POST" ? !sameOrigin(req) : foreignOrigin(req)) return fail(403, "This call must come from the game's own page.");
 
       if (route.method === "GET" && route.path === `${base}/summary`) return json(await summary(at));
+      if (route.path === `${base}/testers`) return await testers(req, at);
       if (route.method === "GET") return json(await settings());
       if (route.path === `${base}/game`) {
         if (!(await limit(lkey("admin-game"), ADMIN_LIMITS.game.limit, ADMIN_LIMITS.game.windowMs, at))) return fail(429, "Too many presses. Wait a minute.");

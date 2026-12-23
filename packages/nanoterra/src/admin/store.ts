@@ -164,7 +164,7 @@ export function settingRows(patch: GamePatch, now: number): [SettingName, string
 
 /**
  * The game's database, as the handler needs it. An adapter writes ONLY what these calls say: the thirteen settings (SETTING_KEYS), the marks of the payments
- * sent back (`markSentBack`) and, when the game turns it on, the deletion of the admin sessions (`signOutEverywhere`). Nothing else.
+ * sent back (`markSentBack`), the Testers list (`saveTesters`) and, when the game turns it on, the deletion of the admin sessions (`signOutEverywhere`). Nothing else.
  * (There is no call that writes a look, a play, a price, an order or a credit: the Shelf gives text to copy, and a change of looks or plays is a change of
  * the repository. A mark is the owner's note beside an order, never a change of it.)
  */
@@ -192,6 +192,14 @@ export interface AdminStore {
   sentMarks?(): Promise<SentMark[]>;
   /** Optional, with `sentMarks`. Keeps one mark: one per id, a new one in place of the old. It writes the mark and nothing else. */
   markSentBack?(mark: SentMark): Promise<void>;
+  /**
+   * Optional, with `saveTesters` (both or neither). The Testers list (./testers.ts): the addresses that see what the game keeps hidden from players.
+   * It is apart from the settings, because a game serves its settings to its players. With both, and the handler's `testers` option, there is the route
+   * `{base}/testers`.
+   */
+  readTesters?(): Promise<string[]>;
+  /** Optional, with `readTesters`. Keeps the whole list in place of the old one. It writes the list and nothing else. */
+  saveTesters?(testers: string[], now: number): Promise<void>;
 }
 
 /** What the game says about itself on the Status card: only the game knows its address, its test mode and what is still off. */
@@ -258,6 +266,8 @@ export type AdminSummary = AdminStatus &
     logins?: AdminLogin[];
     /** Whether the route "sign out everywhere" exists (the store can do it). */
     canSignOutEverywhere?: boolean;
+    /** Whether the route `{base}/testers` exists. The panel shows the Testers fold only then. The list itself is never in the summary. */
+    canSetTesters?: boolean;
     /** Whether the game gave the read of the unmatched payments (POST unmatched). The panel shows "Unmatched payments" only then. */
     canListUnmatched?: boolean;
   };

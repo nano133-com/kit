@@ -1,12 +1,13 @@
 // The admin store for a game on Firestore (the Admin SDK). The package has no Firebase dependency: the adapter uses the small interface below, which the
-// Admin SDK's `Firestore` fits. It writes ONLY the thirteen settings (SETTING_KEYS) and the marks of the payments sent back (meta/sentback:<order id>);
-// everything else it does is a read.
+// Admin SDK's `Firestore` fits. It writes ONLY the thirteen settings (SETTING_KEYS), the marks of the payments sent back (meta/sentback:<order id>) and
+// the Testers list (meta/testers); everything else it does is a read.
 //
 // The data model (the names a game must have; only the four collection names can be changed):
 //   meta/{key}          { value: string, at: number }          keys "setting:character", "setting:signin", "setting:friends", "setting:emotes", "setting:freePlay", the Legal card's
 //                                                              "setting:adultsOnly", "setting:sellLives", "setting:refundDays", "setting:refundWords", "setting:lawsConfirmedAt", the Maintenance card's
 //                                                              "setting:maintenance", "setting:maintenanceAt", "setting:maintenanceToldAt", "rate" (value is JSON { usd, sources }),
-//                                                              and "sentback:<order id>" (value "owner", "chain" or "undone": a payment sent back, or the owner's Undo)
+//                                                              "sentback:<order id>" (value "owner", "chain" or "undone": a payment sent back, or the owner's Undo)
+//                                                              and "testers" (the Testers list, one address a line)
 //   orders/{id}         { player, lookId, usd, amount, status, createdAt, expiresAt, paidAt, payer, hash }   `amount` is the raw amount as text
 //   owned/{player__lookId}  { player, lookId, orderId, grantedAt }
 //   credits/{orderId}   { player, playId, grantedAt, expiresAt, usedAt }   the shop's credits of paid plays (read for the plays' numbers; none when the game sells no plays)
@@ -18,6 +19,7 @@
 import { parseRate, summarize, type CreditRow, type OrderRow } from "../summary.js";
 import { SENT_BACK_PREFIX, SETTING_KEYS, sentMarkOf, sentMarkValue, settingRows, type AdminStore, type SentMark, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
 import type { GamePatch } from "../switches.js";
+import { TESTERS_KEY, testersOf, testersValue } from "../testers.js";
 
 export interface FirestoreDocLike {
   get(): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }>;
@@ -102,6 +104,16 @@ export function createFirestoreStore(db: FirestoreLike, collections: { meta?: st
     async markSentBack(mark: SentMark) {
       const batch = db.batch();
       batch.set(db.collection(meta).doc(`${SENT_BACK_PREFIX}${mark.id}`), { value: sentMarkValue(mark), at: Math.floor(mark.at) });
+      await batch.commit();
+    },
+
+    async readTesters() {
+      return testersOf((await valueOf(TESTERS_KEY))?.value);
+    },
+
+    async saveTesters(testers: string[], now: number) {
+      const batch = db.batch();
+      batch.set(db.collection(meta).doc(TESTERS_KEY), { value: testersValue(testers), at: Math.floor(now) });
       await batch.commit();
     },
   };

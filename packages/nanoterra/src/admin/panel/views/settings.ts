@@ -3,7 +3,8 @@
 //   "Sometimes" (paper): Maintenance (./maintenanceCard.ts: On asks first), Sign-ins (./signins.ts: three, "Show 3 more", "Sign out everywhere"), and Theme
 //   (./settingsTheme.ts: the tiles, "Make my own" and the main key).
 //   "Set once" (the green board): folds that close to a state tag. Game switches (./gameCard.ts: "Set here" or "From defaults"), Paid rounds
-//   (./legalCard.ts: only for a game that sells plays, or whose store still has plays' orders), the game's own cards (`MountOptions.cards`, each a fold
+//   (./legalCard.ts: only for a game that sells plays, or whose store still has plays' orders), Testers (./testersCard.ts: only for a game whose
+//   handler has the `testers` option), the game's own cards (`MountOptions.cards`, each a fold
 //   named by its heading: the Owner passkeys card is "Passkeys", with the count of its passkeys), and Game details (the owner address, the nodes, the price).
 //
 // "Make my own" puts the theme editor (./settingsEditor.ts) in the tab's place; "Close" gives the Settings back. The parts that read the game's settings
@@ -22,6 +23,7 @@ import { legalCard, type LegalCard } from "../legalCard.js";
 import { maintenanceCard, type MaintenanceCard } from "../maintenanceCard.js";
 import { themeEditor } from "../settingsEditor.js";
 import { themeBlock } from "../settingsTheme.js";
+import { testersCard, type TestersCard } from "../testersCard.js";
 import { DETAILS_WORDS } from "../settingsWords.js";
 import { DEFAULT_LOGINS_NOTE, signinsBlock } from "../signins.js";
 import { copyIconKey, fold, panel, stateTag, type Fold } from "../ui.js";
@@ -72,6 +74,7 @@ export function settingsView(ctx: PanelCtx): TabView {
   let maint: MaintenanceCard | null = null;
   let switches: GameSwitches | null = null;
   let legal: LegalCard | null = null;
+  let testers: TestersCard | null = null;
   let last: AdminSummary | null = null;
   const heard = (state: GameState) => ctx.setGame(state);
 
@@ -134,7 +137,8 @@ export function settingsView(ctx: PanelCtx): TabView {
     for (const c of cards) c.sync();
     const blocks = [maint?.el, signins.el.hidden ? null : signins.el, theme.el].filter((p): p is HTMLElement => !!p);
     place(sometimes.body, 1, blocks);
-    const folds = [switches?.el, sellsPlays(s) ? legal?.el : null, ...cards.map((f) => f.el), passkeysFold?.el, details.el].filter((p): p is HTMLElement => !!p);
+    if (s.canSetTesters) testers ??= testersCard(ctx.api);
+    const folds = [switches?.el, sellsPlays(s) ? legal?.el : null, s.canSetTesters ? testers?.el : null, ...cards.map((f) => f.el), passkeysFold?.el, details.el].filter((p): p is HTMLElement => !!p);
     place(once.body, 1, folds);
   }
 
@@ -156,6 +160,7 @@ export function settingsView(ctx: PanelCtx): TabView {
     theme: theme.el,
     switches: switches?.el,
     rounds: legal?.el,
+    testers: testers?.el,
     passkeys: (cards.find((f) => f.el.querySelector(".owner-passkeys")) ?? passkeysFold)?.el,
     details: details.el,
   });
@@ -164,6 +169,7 @@ export function settingsView(ctx: PanelCtx): TabView {
     update(s) {
       last = s;
       draw(s);
+      if (s.canSetTesters) testers?.load();
     },
     focus(part) {
       const target = partsByName()[part];

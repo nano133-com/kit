@@ -2,7 +2,8 @@
 // It writes ONLY the thirteen settings (SETTING_KEYS in `meta`: the Game card's `setting:character`, `setting:signin`, `setting:friends`, `setting:emotes`, `setting:freePlay`, and the Legal card's
 // `setting:adultsOnly`, `setting:sellLives`, `setting:refundDays`, `setting:refundWords`, `setting:lawsConfirmedAt`, and the Maintenance card's
 // `setting:maintenance`, `setting:maintenanceAt`, `setting:maintenanceToldAt`) and the marks of the payments sent back (`sentback:<order id>` in `meta`:
-// "owner", "chain" or "undone", with the mark's time in `at`; the table every game has, so 0.21.0 needs no migration); everything else it does is a read,
+// "owner", "chain" or "undone", with the mark's time in `at`; the table every game has, so 0.21.0 needs no migration) and the Testers list (`testers` in
+// `meta`, one address a line); everything else it does is a read,
 // except when the game turns the sign-in list on (`logins: true`): then the one other write is `DELETE FROM sessions WHERE scope = 'admin'` ("sign out everywhere").
 //
 //   import { createD1Store } from "@nano133/nanoterra/admin/d1";
@@ -11,6 +12,7 @@
 import { ORDERS_SHOWN, addPlays, lateBack, moneyOf, parseRate, shapeOrders, shapePlayers, type OrderRow } from "../summary.js";
 import { SENT_BACK_PREFIX, SETTING_KEYS, sentMarkOf, sentMarkValue, settingRows, type AdminStore, type SentMark, type SettingName, type StoredSettings, type StoreSummary, type SummaryOptions } from "../store.js";
 import type { GamePatch } from "../switches.js";
+import { TESTERS_KEY, testersOf, testersValue } from "../testers.js";
 
 /** The part of D1 that the adapter uses. Cloudflare's `D1Database` fits it. */
 export interface D1StatementLike {
@@ -124,6 +126,18 @@ export function createD1Store(db: D1Like, options: { logins?: boolean; plays?: b
       await db
         .prepare("INSERT INTO meta (key, value, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at")
         .bind(`${SENT_BACK_PREFIX}${mark.id}`, sentMarkValue(mark), Math.floor(mark.at))
+        .run();
+    },
+
+    async readTesters() {
+      const row = await db.prepare("SELECT value FROM meta WHERE key = ?").bind(TESTERS_KEY).first<{ value: string }>();
+      return testersOf(row?.value);
+    },
+
+    async saveTesters(testers: string[], now: number) {
+      await db
+        .prepare("INSERT INTO meta (key, value, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at")
+        .bind(TESTERS_KEY, testersValue(testers), Math.floor(now))
         .run();
     },
   };

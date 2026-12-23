@@ -4,6 +4,7 @@
 //   createAdminHandler     the routes, on Request and Response
 //   loadGameSettings       the game switches for the game's own routes (and loadLegal: the Legal card's settings, for the shop; loadMaintenance: the
 //                          maintenance switch, for the game's router)
+//   isTester               whether a signed-in player is on the owner's Testers list (the handler's `testers` option; ./testers.ts)
 //   createMemoryStore      a store in memory, for tests (with the marks of the payments sent back, as the adapters keep them)
 //   (the conformance suite is its own path: "@nano133/nanoterra/admin/conformance"; the adapters are "/admin/d1" and "/admin/firestore")
 
@@ -11,6 +12,7 @@ export { ADMIN_SESSION_MS, CLOCK_SKEW_MS, OWNER_PATTERN, adminAccess } from "./g
 export type { AdminAccess, AdminAccessInput, AdminRefusal, AdminSession } from "./guard.js";
 export { ADMIN_LIMITS, createAdminHandler, loadGameSettings, loadLegal, loadMaintenance } from "./handler.js";
 export type { AdminHandler, AdminHandlerOptions, AdminRoute } from "./handler.js";
+export { TESTERS_MAX, isTester, parseTesters } from "./testers.js";
 export { createMemoryStore } from "./memory.js";
 export type { MemoryStore } from "./memory.js";
 export { ADMIN_LOGINS_SHOWN, SEND_BACK_ID, SENT_BACK_PREFIX, SETTING_KEYS, sentMarkOf, sentMarkValue, settingRows } from "./store.js";

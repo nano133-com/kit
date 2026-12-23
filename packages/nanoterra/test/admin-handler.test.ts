@@ -116,8 +116,8 @@ const run = async (cases: ConformanceCase[]) => {
 const STORE_OFF = { on: false, at: null, told: true };
 
 test("the conformance suite passes on a handler with the memory store", async () => {
-  const { handler } = make();
-  const { handler: noOwner } = make({ owner: null });
+  const { handler } = make({ testers: true });
+  const { handler: noOwner } = make({ owner: null, testers: true });
   const cases = adminConformance(hostFor(handler, noOwner, undefined, [{ method: "GET", path: "/api/admin/orders" }, { method: "POST", path: "/api/admin/debug" }]));
   assert.ok(cases.length >= 12);
   for (const c of cases) await c.run().catch((e: Error) => assert.fail(`${c.name}: ${e.message}`));

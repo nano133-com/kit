@@ -336,6 +336,10 @@ do not change what the wallet signs.
    left out, and the console names it. The `--n133-*` tokens no longer reach the admin: never set them for /admin.
 9. **The listing file (since 0.21.3)** names the admin page's path: `"admin": "/admin"` (the path your page is on, on the game's own site). Nanoterra's
    Launch my game then shows the owner an Admin key that opens it. Leave the word out of a game with no admin page.
+10. **Testers (only if the owner asks to hide a part of the game; since 0.32.0).** Give `createAdminHandler` `testers: true` (a store of your own adds
+    `readTesters` and `saveTesters`). Where the server tells the page who is signed in, add `tester: await isTester(store, session?.address, owner)`
+    with `isTester` from `@nano133/nanoterra/admin`, and the address from your own session, never from the request. The page shows the part only when
+    `tester` is true. Never give money, a prize or a look for it. The two new routes are `GET` and `POST /api/admin/testers` (README "Testers").
 
 **Check:** on the game's public https address, Berry Wallet shows "URI: https://<host>/admin" and Nautilus "ADMIN of <host>"; the owner's wallet opens /admin; another
 wallet gets "That wallet is not this game's address"; the player's login (the owner's own address too) does not open /admin; a NanChat start says "NanChat cannot open the

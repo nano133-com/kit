@@ -656,6 +656,7 @@ const admin = createAdminHandler({
   check: (now) => checkPayments(now),      // optional: the payment check
   plays,                                   // optional (since 0.15.0): plays.json, for the plays' numbers (see "Plays: charge for a round")
   unmatched: shop.unmatched,               // optional (since 0.15.0): Sales > "Payment with no sale" (the Worker shop's, or findUnmatched)
+  testers: true,                           // optional (since 0.32.0): Settings > Testers (see "Testers: keep a part of your game hidden")
 });
 
 const answer = await admin.handle(request);   // null when the request is not for /api/admin
@@ -695,7 +696,7 @@ neither header (curl) and the browser's own address bar (`Sec-Fetch-Site: none`)
 **The handler** sends every request under the base path (`/api/admin` by default) through the guard first, before the route is looked up: a visitor who is not the owner
 gets 401 or 403 for any path, so nothing about the routes leaks. A POST must come from the game's own page (`Origin`, else `Sec-Fetch-Site: same-origin`). It sets no CORS
 header, always sends `Cache-Control: no-store`, reads at most 2048 bytes of a press (512 before 0.15.0), and limits presses to 30 a minute. A fault in your store gives a plain 500 that shows
-nothing of the fault (`onError` hears it). The only writes are the settings, the Game switches' five and (since 0.15.0) the five rules of Paid rounds, (since 0.21.0) the marks of the payments sent back (the owner's note beside an order, never a change of it: see "I sent it") (and, when the game turns on the sign-in list, the deletion of the admin sessions), **never a look, a play, a price, an order or a credit**: a change of looks or plays stays a change of your repository.
+nothing of the fault (`onError` hears it). The only writes are the settings, the Game switches' five and (since 0.15.0) the five rules of Paid rounds, (since 0.21.0) the marks of the payments sent back (the owner's note beside an order, never a change of it: see "I sent it"), (since 0.32.0, with `testers`) the Testers list (and, when the game turns on the sign-in list, the deletion of the admin sessions), **never a look, a play, a price, an order or a credit**: a change of looks or plays stays a change of your repository.
 
 **Your own routes read the switches** with `loadGameSettings(store, defaults)` (for the listing file's `signin` and `freePlay` words, the character, the friends list and the emotes): the stored word, else your default,
 and your defaults when the store fails.
@@ -769,7 +770,7 @@ the package's own sign-in, `/admin-signin`, passes it): only a wallet signature 
 
 `createAdminHandler` needs a store: three calls, `readSettings()`, `saveSettings(patch, now)` and `summary(now, options?)`. Two adapters come with the package, and **both write only the settings** (the Game switches' five, and since 0.15.0 the five rules of Paid rounds: `SETTING_KEYS`) (the D1 store also deletes the admin sessions, but only when the game turns on the sign-in list: see below)
 (`setting:character`, `setting:signin`, `setting:friends`, `setting:emotes` and `setting:freePlay`) and (since 0.21.0) the marks of the payments sent back (one row `sentback:<order id>` each, in
-the same meta table or collection: see "I sent it"); every other call they make is a read. Both must pass the same **store contract**, `adminStoreConformance(make)` in
+the same meta table or collection: see "I sent it") and (since 0.32.0) the Testers list (`testers`, there too); every other call they make is a read. Both must pass the same **store contract**, `adminStoreConformance(make)` in
 `@nano133/nanoterra/admin/conformance`: the settings are kept and accumulate, saving changes no order, no owned look and no other row, an open order past its expiry counts as expired,
 the money is totalled right, the newest 500 orders come first (and, since 0.21.0, a late payment older than all of them is still in `late`), a bad rate row is ignored, and (since 0.21.0, for a
 store that keeps the marks) one mark per id is read back with its time and its maker, the owner's Undo is kept as not sent, 120 marks are all read, and a mark changes no order, no owned look,
@@ -848,9 +849,40 @@ document `meta/sentback:<order id>` `{ value, at }`, the memory store in a `Map`
 and `adminConformance` the route (a GET is 405 for the owner too, a bad body 400, an unknown id 404). A game test that pins the list of admin routes adds
 `POST /api/admin/sendback`.
 
+### Testers: keep a part of your game hidden (since 0.32.0)
+
+A creator can ship a part that is not finished (a mode, a new map) and let only some players see it. Give the handler `testers: true`. Settings >
+Set once then has **Testers**: one Nano address on each line, and Save. Your own owner address is always a tester.
+
+**The game asks one question, on its server**, for its own signed-in player:
+
+```ts
+import { isTester } from "@nano133/nanoterra/admin";
+
+// in the route that tells the page who is signed in
+const session = await signin.session(request);                            // never an address from a request body
+return Response.json({ address: session?.address, tester: await isTester(store, session?.address, owner) });
+```
+
+The page shows the part only when `tester` is true. A player who is signed out, or not on the list, is not a tester, and a fault in the store says no.
+The list is not a setting: `loadGameSettings` never holds it, and no route gives it to anyone but the owner. **This hides a part; it does not protect
+it.** The part's code still ships to every browser, so never put a secret in it, and never let a tester's flag give money, a prize or a look.
+
+| Route | What it does |
+|---|---|
+| `GET {base}/testers` | 200 `{ testers: ["nano_…"] }` |
+| `POST {base}/testers` `{ testers, was }` | `testers` is the whole list as one text (lines, spaces or commas part the addresses). `was` is the list as it was read, one address a line: 409 when the list changed since, so an old page removes nobody. Each address needs a right checksum; at most 100. 200 `{ testers }`, as kept. 400 names the first entry that is not an address, and keeps the old list; 413 over 8192 bytes; 429 after 30 a minute (`ADMIN_LIMITS.testers`) |
+
+Both are behind the same guard and origin rule as every route. The summary has `canSetTesters: true`, never the list. D1 keeps it as the `meta` row
+`testers`, Firestore as the document `meta/testers`: **no migration**. A store of your own adds `readTesters(): Promise<string[]>` and
+`saveTesters(list, now): Promise<void>`, and passes `adminStoreConformance`. A game test that pins the list of admin routes adds `GET` and
+`POST /api/admin/testers`.
+
+A sign-in from Nanoterra and a passkey purse have addresses of their own: a tester lists the address that the game shows for the account they use.
+
 ### Later ideas (not built)
 
-- **A second signature for a write.** The admin's server writes are only settings and the marks of payments sent back (and the Looks tab never writes), so asking the owner to sign again for
+- **A second signature for a write.** The admin's server writes are only settings, the marks of payments sent back and the Testers list (and the Looks tab never writes), so asking the owner to sign again for
   each press adds friction for little gain. A later version could ask for it if the admin ever writes more.
 - **An optional passkey for the admin, bound to the domain.** Built in 0.12.0: see "A passkey for the owner" under "The admin's sign-in". A passkey (WebAuthn) belongs to the domain it was
   made for, so a sign-in request that a stranger relays to the owner from another page cannot be answered with it. The owner's wallet stays the way to make the first admin login, to link a

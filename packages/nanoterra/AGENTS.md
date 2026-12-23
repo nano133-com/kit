@@ -95,7 +95,8 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
 - **The admin page** (`/admin/panel`, `/admin/style.css`; its look since 0.21.0): give `mountAdmin` `header: { name, back }` and let the panel draw the
   header (the game's name, "Back to the game", "Sign out"); the page draws no heading of its own. Load only `/admin/style.css` (it styles the sign-in too)
   and serve its font files from the game's own origin (`font-src 'self'`). Nanoterra's theme is the default; a game's own default or colours go in
-  `theme`, never in `--n133-*` tokens, which no longer reach the admin.
+  `theme`, never in `--n133-*` tokens, which no longer reach the admin. To hide a part of a game from players (since 0.32.0): the handler's
+  `testers: true` (Settings > Testers) and `isTester` for the server's own signed-in player, never an address from the request.
 
 - **Nanoterra connect** (`/connect`, `/connect/worker`, `/connect/node`, `/connect/d1`, `/connect/firestore`, `/connect/conformance`; since 0.17.0):
   Sign in from Nanoterra for a game with a server. Install it; never write or copy a state, a state cookie, a token call, a compare or a confirm

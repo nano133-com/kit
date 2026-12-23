@@ -107,7 +107,7 @@ async function read(res: Response): Promise<{ status: number; text: string; json
 const REFUSAL_KEYS = new Set(["error", "reason", "signedInAs"]);
 
 /** Words of the game's data that a refusal or an answer to a visitor must never hold. */
-const DATA_WORDS = /"orders"|"players"|"totals"|"counts"|"character"|"signin"|"friends"|"emotes"|"freePlay"|"warnings"/;
+const DATA_WORDS = /"orders"|"players"|"totals"|"counts"|"character"|"signin"|"friends"|"emotes"|"freePlay"|"testers"|"warnings"/;
 
 export function adminConformance(host: ConformanceHost): ConformanceCase[] {
   const cases: ConformanceCase[] = [];
@@ -325,7 +325,7 @@ export function adminConformance(host: ConformanceHost): ConformanceCase[] {
 
   add("a body that is far too big is refused and changes nothing", async () => {
     const big = JSON.stringify({ character: "own", pad: "x".repeat(100_000) });
-    for (const route of host.routes.filter((r) => r.method === "POST" && (r.path.endsWith("/game") || r.path.endsWith("/sendback")))) {
+    for (const route of host.routes.filter((r) => r.method === "POST" && (r.path.endsWith("/game") || r.path.endsWith("/sendback") || r.path.endsWith("/testers")))) {
       const got = await read(await send("owner", { method: "POST", path: route.path, headers: good(), body: big }));
       check(got.status === 413 || got.status === 400, `POST ${route.path} with 100 KB: expected 413 or 400, got ${got.status}`);
     }
@@ -635,6 +635,26 @@ export function adminStoreConformance(make: () => Promise<StoreHarness>): Confor
     const all = await marks();
     check(all.length === 122 && all.filter((m) => m.id.startsWith("m")).every((m) => m.at === NOW + 10 + Number(m.id.slice(1))), `expected 122 marks, got ${all.length}`);
     check(JSON.stringify(await store.summary(NOW)) === summary, "the marks changed the summary");
+  });
+
+  add("(when the store keeps the Testers list) the list is read back as saved, a new one replaces it, an empty one empties it, and it changes no setting, order or look", async (h) => {
+    const { store } = h;
+    if (!store.readTesters && !store.saveTesters) return;
+    check(Boolean(store.readTesters && store.saveTesters), "a store with one of readTesters and saveTesters needs both");
+    const list = async () => (await store.readTesters!()).join(" ");
+    check((await list()) === "", "a new store has no testers");
+    await h.seed({ orders: [order("1", {})], owned: [{ player: A, lookId: "mint-cap", at: NOW }] });
+    await store.saveSettings({ signin: "none" }, NOW);
+    const settings = JSON.stringify(await store.readSettings());
+    const summary = JSON.stringify(await store.summary(NOW));
+    await store.saveTesters!([A, B], NOW + 1);
+    check((await list()) === `${A} ${B}`, `the list read back: ${await list()}`);
+    await store.saveTesters!([B], NOW + 2);
+    check((await list()) === B, `the new list replaces the old: ${await list()}`);
+    await store.saveTesters!([], NOW + 3);
+    check((await list()) === "", `an empty list empties it: ${await list()}`);
+    check(JSON.stringify(await store.readSettings()) === settings, "the Testers list changed a setting");
+    check(JSON.stringify(await store.summary(NOW)) === summary, "the Testers list changed the summary");
   });
 
   // The sign-in list and "sign out everywhere" are optional: a store that has them must pass these cases (a store that has not skips them).

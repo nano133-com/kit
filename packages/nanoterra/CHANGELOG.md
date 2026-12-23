@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.32.0 (2026-12-23)
+
+- **Testers** (`/admin`). A creator had no way to ship a part of a game that is not finished and let only some players see it. With the handler's
+  `testers: true`, Settings has **Testers**: a list of Nano addresses. `isTester(store, player, owner)` answers the game's server with one yes or no
+  for its signed-in player; the owner is always a tester.
+  - The routes: `GET` and `POST {base}/testers`, behind the same guard and origin rule as every route. An address needs a right checksum; 100 at most.
+    A save carries the list that the page read (`was`), and is refused (409) when the list changed since.
+  - The stores: `readTesters()` and `saveTesters(list, now)`, both optional. D1 keeps the list as the `meta` row `testers`, Firestore as
+    `meta/testers`. **No migration.** The store contract has a case for them.
+  - The list is not a setting: `loadGameSettings` never holds it, the summary says only `canSetTesters`, and no route gives it to anyone but the owner.
+- **What a game must change:** nothing. Without the option there is no route and no card.
+
 ## 0.31.0 (2026-12-18)
 
 - **One order for several looks** (`/shop`). A player who tried on three items met three orders and three payments, and a player who paid one of
