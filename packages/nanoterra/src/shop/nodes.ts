@@ -60,13 +60,19 @@ export class NodeDown extends Error {
 const restUntil = new Map<string, number>();
 const REST_MS = 30_000;
 
-export type RpcOptions = { fetch?: Fetch; timeoutMs?: number; now?: () => number };
+export type RpcOptions = {
+  fetch?: Fetch;
+  timeoutMs?: number;
+  now?: () => number;
+  /** A node that fails this call is not put to rest: the scan's later pages, which a healthy node may refuse. */
+  noRest?: boolean;
+};
 
 /**
  * Sends one RPC call to the first node that answers. Returns its answer, or null when the node says the thing does not exist ("Account not found",
- * "Block not found"). Throws NodeDown when no node answers.
+ * "Block not found"), with the node's name and (since 0.33.0) its address: two nodes may have one name. Throws NodeDown when no node answers.
  */
-export async function rpc(nodes: readonly NanoNode[], body: Record<string, unknown>, o: RpcOptions = {}): Promise<{ node: string; answer: Record<string, any> | null }> {
+export async function rpc(nodes: readonly NanoNode[], body: Record<string, unknown>, o: RpcOptions = {}): Promise<{ node: string; url: string; answer: Record<string, any> | null }> {
   if (!nodes.length) throw new NodeDown("no Nano node is set");
   const fetchFn: Fetch = o.fetch ?? ((input, init) => fetch(input, init));
   const now = o.now ?? Date.now;
@@ -92,17 +98,18 @@ export async function rpc(nodes: readonly NanoNode[], body: Record<string, unkno
       if (!answer || typeof answer !== "object") throw new Error(`HTTP ${res.status}, not an object`);
       const error = (answer as { error?: unknown }).error;
       if (error !== undefined) {
-        if (/not found/i.test(String(error))) {
+        // The node's own words only: a server that moved answers { error: "Not Found" }, and that is a node that failed.
+        if (/\b(account|block) not found/i.test(String(error))) {
           restUntil.delete(node.url);
-          return { node: node.name, answer: null };
+          return { node: node.name, url: node.url, answer: null };
         }
         throw new Error(String(error).slice(0, 80));
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       restUntil.delete(node.url);
-      return { node: node.name, answer: answer as Record<string, any> };
+      return { node: node.name, url: node.url, answer: answer as Record<string, any> };
     } catch (e) {
-      restUntil.set(node.url, now() + REST_MS);
+      if (!o.noRest) restUntil.set(node.url, now() + REST_MS);
       why.push(`${node.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }

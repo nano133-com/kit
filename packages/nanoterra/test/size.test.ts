@@ -45,10 +45,13 @@ const PATHS: [string, string[], number, boolean][] = [
   // Since 0.15.0 both hold the plays' security fixes (the schema read, each credit's own end, forget's mark, the open orders in the cap, the hashed limit
   // keys) and findUnmatched (the admin's "Unmatched payments": one history read, about 0.85 kB).
   // 0.31.0: 13,065 B here (+ about 250 B): one order for several looks (the route's checks and sum, the grant of each look, the conformance case).
-  ["@nano133/nanoterra/shop", ["shop/index.js"], 13_200, false],
+  // 0.33.0: 14,783 B here (+1,718 B): the payment scan reads on in pages (the waiting payments and the history), asks a second node, and names a look
+  // paid twice; the handler's `touch`, the pay view of an order whose look the player owns, and the reports of what needs the creator.
+  ["@nano133/nanoterra/shop", ["shop/index.js"], 14_950, false],
   // 0.21.0: 14,497 B here (+28 B): findUnmatched gives the address's own sends too, for the admin's automatic mark of a payment sent back (decision D2).
   // 0.31.0: 14,732 B here: one order for several looks, as the shop's path above.
-  ["@nano133/nanoterra/shop/worker", ["shop/worker.js"], 14_900, false],
+  // 0.33.0: 16,365 B here (+1,633 B): the scan and the handler, as the shop's path above.
+  ["@nano133/nanoterra/shop/worker", ["shop/worker.js"], 16_550, false],
   // Since 0.15.0 the panel sells plays too (buyPlay, the "18 or older" step, the Play key, ready()).
   // 0.16.0: 13.1 kB, the pay sheet of design A (the item's picture, the main way by the device, the success that stays, the offer step, the trust line,
   // the ended order without its ways to pay); the design note estimated about +1.4 kB.
@@ -62,7 +65,8 @@ const PATHS: [string, string[], number, boolean][] = [
   // that counts only while the page shows (+39 B).
   // 0.30.0 (2026-12-18): 16,056 B here (+917 B): a pad's hints (input/glyph.js and the buttons' names of input/buttons.js), for the sheet's "Back" line.
   // 0.31.0: 16,217 B here: `buyMany` and its three words.
-  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 16_400, false],
+  // 0.33.0: 16,497 B here (+280 B): the pay sheet's state for a look that the player owns already, and its words.
+  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 16_650, false],
   // 0.18.0: the try-on stage (Three.js, an optional peer): loaded by the game's `tryOn` when the sheet opens. The kit's character is a chunk of its own (below).
   // 7.0 kB here (6,977 B): the renderer, the pointer, the wheel, the keys and the framing (inspect.ts); since the fixes of 2026-11-16 (+0.57 kB) the keys'
   // fit in the stage, a look that does not dress, the game's faults said once in the console, and the stylesheet's check.

@@ -3,7 +3,7 @@
 //
 // The reservation (the same rule as the Nano Unlock WordPress plugin):
 // - An order asks for its price, rounded up to 0.0001 XNO. While another held order has that exact amount, it asks for one step (0.0001 XNO) more, and so
-//   on: at most a tenth of the price more, and at most 99 steps. When every step is held, the player is asked to try again in a moment.
+//   on: at most a tenth of the price more, and at most 99 steps. When every step is held, the player is asked to try again later.
 // - No two held orders can ever ask for the same amount (the store's unique rule), so one payment can only match one order. Two orders made at the same
 //   instant cannot both take an amount: the store refuses the second, and it moves on to the next step.
 // - The amount stays held from the order's start to LATE_HOLD_MS after it expires (a play's order too: PLAY_LATE_HOLD_MS), so a late payment is still
@@ -28,7 +28,7 @@ export const MAX_OPEN_PER_PLAYER = 3;
 /** An order's id: 24 hex characters. */
 export const ORDER_ID_PATTERN = /^[0-9a-f]{24}$/;
 
-/** Every amount for this price is held by another order: ask the player to try again in a minute. */
+/** Every amount for this price is held by another order (each for up to 75 minutes): ask the player to try again later. */
 export class ShopBusy extends Error {
   constructor(message = "every amount for this price is held") {
     super(message);

@@ -315,9 +315,18 @@ export function ordersView(api: Api, onSummary: (s: AdminSummary) => void): Orde
     check.disabled = true;
     said.textContent = "Checking…";
     try {
-      const r = await api.post<{ scan?: { scanned?: boolean; settled?: unknown[] }; summary: AdminSummary }>("/check");
+      const r = await api.post<{ scan?: { scanned?: boolean; settled?: unknown[]; full?: string }; summary: AdminSummary }>("/check");
       const settled = Array.isArray(r.scan?.settled) ? r.scan.settled.length : 0;
-      said.textContent = !r.scan?.scanned ? "The check did not finish. Try again in a moment." : settled ? `Checked: ${plural(settled, "payment")} found.` : "Checked: no new payment.";
+      const checked = !r.scan?.scanned ? "The check did not finish. Try again in a moment." : settled ? `Checked: ${plural(settled, "payment")} found.` : "Checked: no new payment.";
+      // The scan did not read a list to its end (the shop's `full`). The waiting payments: only the owner's wallet can make that list short again.
+      // The history alone: the wallet received many payments in a short time, and that state ends by itself.
+      const full = r.scan?.full;
+      said.textContent =
+        full === "waiting" || full === "both"
+          ? `${checked} Many payments wait in your wallet: receive them there, or a new payment can be missed.`
+          : full
+            ? `${checked} Your wallet received many payments lately, and one can be missed. If this stays, compare your wallet with Sales.`
+            : checked;
       onSummary(r.summary);
     } catch (e) {
       said.textContent = e instanceof Error ? e.message : "The check failed.";

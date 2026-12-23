@@ -48,6 +48,8 @@ export type PayOptions = {
   check(id: string): Promise<PayView>;
   /** The order is paid: the look is the player's now (a play: its credit is ready). It runs before the success shows. */
   onPaid(order: PayView): void;
+  /** The server says the player owns these looks of the order already, by another order (since 0.33.0): the order is ended, and nothing is to pay. */
+  onOwnedAlready?(lookIds: string[]): void;
   /** Words of a failed check (an ApiError's message), or null for "No connection". */
   errorText?(e: unknown): string | null;
   /** The time now in ms (a test gives its own). */
@@ -121,6 +123,8 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
   let order = start;
   const now = options.now ?? (() => Date.now());
   let stopped = false;
+  /** The game heard once that the player owns a look of this order already. */
+  let toldOwned = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let clockTimer: ReturnType<typeof setInterval> | undefined;
   let checkingUntil = 0;
@@ -370,6 +374,13 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
     if (o.status === "expired") {
       stop();
       endedHere();
+      if (o.owned?.length) {
+        // Another order gave one of these looks meanwhile (since 0.33.0): the sheet says so. "Check again" stays, as for every ended order: the
+        // server still takes a payment of this order (one sent a moment before these words), and a later "paid" answer shows the success.
+        setStatus("warn", w.ownedAlready);
+        if (!toldOwned) options.onOwnedAlready?.(o.owned);
+        toldOwned = true;
+      }
       return false;
     }
     return false;

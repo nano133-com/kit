@@ -19,7 +19,9 @@ Follow step 13 of the package's `ai/SPEC.md` (https://nano133.com/build/nanoterr
 4. `player(req)` reads the game's PLAYER sign-in, never the admin's. The shop draws no sign-in:
    give the panel `signIn()`, which opens the game's own sign-in.
 5. Add the cron (`*/10 * * * *`: `shop.scan()`), the admin's `check: (at) => shop.scan(at)`,
-   `owned` in the game's `/api/me` (`shop.owned(player)`) and `testMode` in its config.
+   `owned` in the game's `/api/me` (`shop.owned(player)`) and `testMode` in its config. A game with
+   no cron trigger and no clock calls `shop.touch(ctx)` at the end of `/api/me` instead.
+   **One receive address for each game:** never the address of another game or shop.
 6. Mount `mountShop(el, { looks, owned, signedIn, signIn, worn, wear, onOwned })` with the
    stylesheet `@nano133/nanoterra/shop/style.css`; `key: false` and `open()` for the game's own key.
    The game's own words go in `words` (`ShopWords`), never in the kit's files; a shop in its own

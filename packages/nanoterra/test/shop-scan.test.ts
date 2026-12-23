@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test, { after, before, beforeEach, describe } from "node:test";
 import { createD1Shop } from "../src/shop/adapters/d1.js";
 import { createFirestoreShop } from "../src/shop/adapters/firestore.js";
-import { CLOCK_SLACK_MS, SCAN_GAP_MS, candidates, checkSend, forgetBlocks, forgetNodeHealth, priceRaw, reserveOrder, scanPayments, type ShopOrder, type ShopStore } from "../src/shop/index.js";
+import { CLOCK_SLACK_MS, SCAN_GAP_MS, SECOND_NODE_MS, candidates, checkSend, forgetBlocks, forgetNodeHealth, priceRaw, reserveOrder, scanPayments, type ShopOrder, type ShopStore } from "../src/shop/index.js";
 import { d1Over, fakeFirestore, hash64, MockNode, noSqlite, sqlite, testAddress, type Send } from "./shop-helpers.js";
 
 const node = new MockNode();
@@ -41,6 +41,9 @@ for (const [name, make] of stores) {
       ({ store, owned } = make());
       node.sends = [];
       node.mode = "ok";
+      node.noPages = false;
+      node.maxCount = Infinity;
+      node.failPages = false;
       forgetNodeHealth();
       forgetBlocks();
       clock += 3_600_000 * 10;
@@ -173,6 +176,221 @@ for (const [name, make] of stores) {
       pay(o);
       const r = await scanPayments(store, { address: null, at: clock + SCAN_GAP_MS + 1, nodes: [{ name: "mock", url: node.url }] });
       assert.deepEqual(r, { scanned: false, settled: [] });
+    });
+
+    /** `n` sends that wait on the creator's address, each of an amount at or above the order's, with hashes that sort before any payment's ("F..."). */
+    const waiting = (o: ShopOrder, n: number) => {
+      for (let i = 0; i < n; i++) node.sends.push({ hash: i.toString(16).toUpperCase().padStart(4, "0") + "A".repeat(60), from: testAddress(), to: creator, amount: (BigInt(o.amount) + 10n ** 26n * BigInt(i + 1)).toString(), seenMs: clock - 86_400_000, confirmed: true });
+    };
+
+    test("a payment behind 60 waiting payments is found: the node lists them by hash, not newest first", async () => {
+      const o = await newOrder();
+      waiting(o, 60);
+      pay(o, { hash: "F".repeat(64) });
+      node.calls = [];
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }] });
+      assert.equal((await store.order(o.id))!.status, "paid");
+      // The first read is the old one (50, no page); the pages start again at the top, by amount.
+      const reads = node.calls.filter((c) => c.action === "receivable").map((c) => [c.body.count, c.body.sorting, c.body.offset]);
+      assert.deepEqual(reads, [["50", undefined, undefined], ["250", "true", undefined], ["250", "true", "61"]]);
+    });
+
+    test("more waiting payments than one scan reads: the result says full", async () => {
+      const o = await newOrder();
+      waiting(o, 1010);
+      const r = await scan();
+      assert.equal(r.scanned, true);
+      assert.equal(r.full, "waiting");
+    });
+
+    test("a later page that no node answers takes nothing away: the first read's payment pays the order, and the result names the cut list", async () => {
+      const o = await newOrder();
+      await newOrder(testAddress()); // still unpaid after the first read, so the scan reads on
+      waiting(o, 60);
+      pay(o, { hash: "0".repeat(63) + "1" }); // among the first 50 by hash: the first read holds it, as before 0.33.0
+      node.failPages = true;
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }], full: "waiting" });
+      assert.equal((await store.order(o.id))!.status, "paid");
+    });
+
+    test("a node with no pages gives the same entries again: the scan says full, and credits only what it read", async () => {
+      const o = await newOrder();
+      waiting(o, 60);
+      pay(o, { hash: "F".repeat(64) });
+      node.noPages = true;
+      node.maxCount = 50; // a proxy that also cuts every answer to 50: the payment (the 61st by hash) is never listed
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [], full: "waiting" });
+      assert.equal((await store.order(o.id))!.status, "open");
+      // Without the cut, the larger read holds the payment; the node still cannot show the list's end, so it stays "full".
+      node.maxCount = Infinity;
+      const again = await scan();
+      assert.deepEqual(again, { scanned: true, settled: [{ id: o.id, status: "paid" }], full: "waiting" });
+    });
+
+    test("a proxy that gives 100 at most is read to its end, page by page", async () => {
+      const o = await newOrder();
+      waiting(o, 320);
+      pay(o, { hash: "F".repeat(64) });
+      node.maxCount = 100;
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }] });
+    });
+
+    test("a payment the wallet received with many others is found: the history is read on, page by page, back to the order's start", async () => {
+      const o = await newOrder();
+      const other = (i: number) => (BigInt(o.amount) + 10n ** 26n * BigInt(i + 1)).toString();
+      // 320 receives that are newer in the history than the payment's (the list is newest first), each of another amount. The payment and they are
+      // inside the clock allowance before the order's start: the read must not stop at them.
+      for (let i = 0; i < 320; i++) node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: other(i % 90), seenMs: o.createdAt - 50_000, confirmed: true, received: true });
+      pay(o, { received: true, seenMs: o.createdAt - 60_000 });
+      // Older receives, from before the order: the read stops at the first of them.
+      for (let i = 0; i < 300; i++) node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: other(95), seenMs: o.createdAt - 3_600_000, confirmed: true, received: true });
+      node.calls = [];
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }] });
+      // The payment is entry 321: the third read holds it, and only a read that starts where the one before ended (`head`) gets there.
+      assert.deepEqual(node.calls.filter((c) => c.action === "account_history").map((c) => c.body.count), ["50", "250", "250"]);
+    });
+
+    test("the history is read back to the OLDEST waiting order's start: a newer order does not end the read early", async () => {
+      const old = await newOrder();
+      clock += 10 * 60_000;
+      await newOrder(testAddress());
+      // 60 receives newer than the old order's payment, of other amounts. The older ones are from before the newer order's start.
+      for (let i = 0; i < 60; i++) node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: (BigInt(old.amount) + 10n ** 26n * BigInt(i + 5)).toString(), seenMs: old.createdAt + (60 - i) * 9000, confirmed: true, received: true });
+      pay(old, { received: true, seenMs: old.createdAt + 1000 });
+      const r = await scan();
+      assert.deepEqual(r, { scanned: true, settled: [{ id: old.id, status: "paid" }] });
+    });
+
+    test("a node that is behind hides a payment only until the minute's next start: a second node is asked there", async () => {
+      const fresh = await new MockNode().start();
+      try {
+        const o = await newOrder();
+        // The first node of the list answers, but knows nothing of the payment (it is behind). The second one has it. Both have one name (two
+        // addresses on one host): the second node is the other ADDRESS.
+        fresh.sends.push({ hash: hash64(), from: buyer, to: creator, amount: o.amount, seenMs: clock + 1000, confirmed: true });
+        const nodes = [{ name: "node", url: node.url }, { name: "node", url: fresh.url }];
+        const minute = Math.ceil((clock + 60_000) / 60_000) * 60_000;
+        // Outside the minute's first seconds: only the first node is asked, and it finds nothing.
+        const before = await scanPayments(store, { address: creator, at: minute - 20_000, nodes, rpc: { timeoutMs: 1000 } });
+        assert.deepEqual(before, { scanned: true, settled: [] });
+        assert.equal(fresh.calls.length, 0);
+        const r = await scanPayments(store, { address: creator, at: minute + SECOND_NODE_MS - 1, nodes, rpc: { timeoutMs: 1000 } });
+        assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }] });
+        assert.equal((await store.order(o.id))!.status, "paid");
+        assert.equal((await owned()).length, 1);
+      } finally {
+        await fresh.stop();
+      }
+    });
+
+    test("a first node that moved (HTTP 404, \"Not Found\") is a node that failed: the next node is asked in the same scan", async () => {
+      const next = await new MockNode().start();
+      try {
+        const o = await newOrder();
+        node.mode = "moved";
+        next.sends.push({ hash: hash64(), from: buyer, to: creator, amount: o.amount, seenMs: clock + 1000, confirmed: true });
+        const at = Math.ceil((clock + 60_000) / 60_000) * 60_000 + 30_000;
+        const r = await scanPayments(store, { address: creator, at, nodes: [{ name: "a", url: node.url }, { name: "b", url: next.url }], rpc: { timeoutMs: 1000 } });
+        assert.deepEqual(r, { scanned: true, settled: [{ id: o.id, status: "paid" }] });
+      } finally {
+        await next.stop();
+      }
+    });
+
+    test("a node that refuses a page does not hide a payment of its first read behind the next node, which does not know it", async () => {
+      const behind = await new MockNode().start();
+      try {
+        const o = await newOrder();
+        waiting(o, 60);
+        pay(o, { hash: "0".repeat(63) + "1" });
+        node.failPages = true;
+        const at = Math.ceil((clock + 60_000) / 60_000) * 60_000 + 30_000;
+        const r = await scanPayments(store, { address: creator, at, nodes: [{ name: "a", url: node.url }, { name: "b", url: behind.url }], rpc: { timeoutMs: 1000 } });
+        assert.deepEqual(r.settled, [{ id: o.id, status: "paid" }]);
+      } finally {
+        await behind.stop();
+      }
+    });
+
+    test("a second node that gives an old send a new time does not make it pay a new order: the first node's time counts too", async () => {
+      const late = await new MockNode().start();
+      try {
+        const o = await newOrder();
+        const old = { hash: hash64(), from: buyer, to: creator, amount: o.amount, confirmed: true, received: true };
+        // The first node read back to the order's start and stopped: it never lists the old send, but it knows its true time.
+        for (let i = 0; i < 55; i++) node.sends.push({ hash: hash64(), from: buyer, to: creator, amount: "7", seenMs: clock - 3 * 3_600_000, confirmed: true, received: true });
+        node.sends.push({ ...old, seenMs: clock - 3 * 3_600_000 });
+        late.sends.push({ ...old, seenMs: clock + 1000 });
+        const at = Math.ceil((clock + 60_000) / 60_000) * 60_000;
+        const r = await scanPayments(store, { address: creator, at, nodes: [{ name: "a", url: node.url }, { name: "b", url: late.url }], rpc: { timeoutMs: 1000 } });
+        assert.ok(late.calls.some((c) => c.action === "block_info"));
+        assert.deepEqual(r, { scanned: true, settled: [] });
+        assert.deepEqual(await owned(), []);
+      } finally {
+        await late.stop();
+      }
+    });
+
+    /** A second node beside the first one, which saw a send at another time. */
+    const withLate = async (run: (late: MockNode, at: (ms: number) => ReturnType<typeof scanPayments>) => Promise<void>) => {
+      const late = await new MockNode().start();
+      const nodes = [{ name: "a", url: node.url }, { name: "b", url: late.url }];
+      try {
+        await run(late, (at) => scanPayments(store, { address: creator, at, nodes, rpc: { timeoutMs: 1000, now: () => at } }));
+      } finally {
+        await late.stop();
+      }
+    };
+
+    test("a node that refuses a page still says when it saw a send: the next node's new time for an old send pays nothing", () =>
+      withLate(async (late, at) => {
+        clock = Math.ceil(clock / 60_000) * 60_000;
+        const o = await newOrder();
+        waiting(o, 60);
+        const old = { hash: "F".repeat(64), from: buyer, to: creator, amount: o.amount, confirmed: true };
+        late.sends = [...node.sends, { ...old, seenMs: clock + 1000 }];
+        node.sends.push({ ...old, seenMs: clock - 3 * 3_600_000 });
+        node.failPages = true;
+        assert.deepEqual((await at(clock + 20_000)).settled, []);
+        assert.deepEqual((await at(clock + 25_000)).settled, []); // the refused page did not put the first node to rest
+        assert.equal((await store.order(o.id))!.status, "open");
+      }));
+
+    test("a send that the first node called too old stays too old in the next scan (the second node's answer is not kept)", () =>
+      withLate(async (late, at) => {
+        clock = Math.ceil(clock / 60_000) * 60_000;
+        const o = await newOrder();
+        const s = pay(o, { seenMs: clock - 3 * 3_600_000, confirmed: false });
+        late.sends = [{ ...s, seenMs: clock + 1000, confirmed: true }];
+        assert.deepEqual((await at(clock + 60_000)).settled, []);
+        s.confirmed = true;
+        assert.deepEqual((await at(clock + 80_000)).settled, []);
+      }));
+
+    test("a payment that the first node saw in time is not late because the second node saw it late", () =>
+      withLate(async (late, at) => {
+        clock = Math.ceil(clock / 60_000) * 60_000;
+        const o = await newOrder();
+        const s = pay(o, { seenMs: o.expiresAt - 10_000, confirmed: false });
+        late.sends = [{ ...s, seenMs: o.expiresAt + 130_000, confirmed: true }];
+        assert.deepEqual((await at(o.expiresAt + 180_000)).settled, [{ id: o.id, status: "paid" }]);
+      }));
+
+    test("a second payment for a look the player owns already is recorded and named (twice)", async () => {
+      const first = await newOrder();
+      pay(first);
+      await scan();
+      // The store's own order (the routes refuse one for an owned look): the same player, the same look, a second payment.
+      const second = await newOrder();
+      const { hash } = pay(second);
+      const r = await scan();
+      assert.deepEqual(r.settled, [{ id: second.id, status: "paid", twice: ["red-coat"], hash }]);
+      assert.equal((await owned()).length, 1);
     });
 
     test("fails closed when the node is down: nothing is credited, and the next scan tries again", async () => {

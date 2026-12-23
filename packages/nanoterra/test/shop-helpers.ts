@@ -154,16 +154,25 @@ export function fakeFirestore() {
 
 // ---- a mock Nano node (the starter's test helper) ----
 
-export type Send = { hash: string; from: string; to: string; amount: string; seenMs: number; confirmed: boolean; received?: boolean };
-export type NodeMode = "ok" | "down" | "http500" | "error" | "slow" | "garbage";
+export type Send = { hash: string; from: string; to: string; amount: string; seenMs: number; confirmed: boolean; received?: boolean; /** The hash of the block that received it (the mock makes one). */ receiveHash?: string };
+export type NodeMode = "ok" | "down" | "http500" | "error" | "slow" | "garbage" | "moved";
 
-/** A Nano node on 127.0.0.1 that answers receivable, account_history and block_info from a list of sends. */
+/**
+ * A Nano node on 127.0.0.1 that answers receivable, account_history and block_info from a list of sends. As a real node: the waiting sends come in the
+ * order of their hashes (by amount with `sorting`), `count` and `offset` cut the list, and the history comes in pages (`count`, `head`, `previous`).
+ */
 export class MockNode {
   server: Server;
   url = "";
   mode: NodeMode = "ok";
   sends: Send[] = [];
-  calls: { action: string; headers: IncomingMessage["headers"] }[] = [];
+  /** A node (or a proxy before it) that knows no `offset`, no `sorting` and no `head`: it gives the first page again. */
+  noPages = false;
+  /** A proxy that gives at most this many entries, whatever `count` asks. */
+  maxCount = Infinity;
+  /** A node that answers the first reads and an error to every later page (a `receivable` with `sorting`, a history with `head`). */
+  failPages = false;
+  calls: { action: string; headers: IncomingMessage["headers"]; body: Record<string, string> }[] = [];
 
   constructor() {
     this.server = createServer((req, res) => {
@@ -171,10 +180,11 @@ export class MockNode {
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         const call = JSON.parse(body || "{}");
-        this.calls.push({ action: call.action, headers: req.headers });
+        this.calls.push({ action: call.action, headers: req.headers, body: call });
         if (this.mode === "down") return req.socket.destroy();
         if (this.mode === "slow") return setTimeout(() => res.end("{}"), 3000);
         if (this.mode === "http500") return res.writeHead(500).end("oops");
+        if (this.mode === "moved") return res.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not Found" }));
         if (this.mode === "garbage") return res.writeHead(200).end("<html>");
         res.setHeader("Content-Type", "application/json");
         if (this.mode === "error") return res.end(JSON.stringify({ error: "Internal server error" }));
@@ -196,15 +206,43 @@ export class MockNode {
   }
 
   answer(call: Record<string, string>): unknown {
+    const count = Math.min(Number(call.count ?? "1000") || 0, this.maxCount);
     if (call.action === "receivable") {
-      const list = this.sends.filter((s) => s.to === call.account && !s.received && BigInt(s.amount) >= BigInt(call.threshold ?? "1"));
+      const threshold = BigInt(call.threshold ?? "1");
+      // One public node refuses the text "0" as an offset (measured 2026-12-23): a first page names none.
+      if (call.offset === "0") return { error: "Invalid 'offset' value." };
+      if (this.failPages && call.sorting) return { error: "Unknown parameter" };
+      const offset = this.noPages ? 0 : Number(call.offset ?? "0") || 0;
+      const waiting = this.sends.filter((s) => s.to === call.account && !s.received).sort((a, b) => (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0));
+      // A real node: with `sorting` the offset counts the listed entries (by amount, largest first); without, it skips entries of ANY amount first.
+      const list =
+        call.sorting === "true" && !this.noPages
+          ? waiting
+              .filter((s) => BigInt(s.amount) >= threshold)
+              .sort((a, b) => (BigInt(a.amount) > BigInt(b.amount) ? -1 : BigInt(a.amount) < BigInt(b.amount) ? 1 : 0))
+              .slice(offset, offset + count)
+          : waiting
+              .slice(offset)
+              .filter((s) => BigInt(s.amount) >= threshold)
+              .slice(0, count);
       if (!list.length) return { blocks: "" };
       return { blocks: Object.fromEntries(list.map((s) => [s.hash, call.source === "true" ? { amount: s.amount, source: s.from } : s.amount])) };
     }
     if (call.action === "account_history") {
-      const list = this.sends.filter((s) => s.to === call.account && s.received);
-      if (!list.length) return { error: "Account not found" };
-      return { account: call.account, history: list.map((s) => ({ type: "state", subtype: "receive", account: s.from, amount: s.amount, link: s.hash, hash: hash64(), local_timestamp: String(Math.floor(s.seenMs / 1000) + 5), confirmed: "true" })) };
+      const all = this.sends.filter((s) => s.to === call.account && s.received);
+      if (!all.length) return { error: "Account not found" };
+      for (const s of all) s.receiveHash ??= hash64();
+      if (this.failPages && call.head) return { error: "Unknown parameter" };
+      const from = call.head && !this.noPages ? all.findIndex((s) => s.receiveHash === call.head) : 0;
+      // A node that does not have the block named as the page's start (the node's source: "Block not found").
+      if (from < 0) return { error: "Block not found" };
+      const list = all.slice(from, from + count);
+      const next = all[from + count];
+      return {
+        account: call.account,
+        history: list.map((s) => ({ type: "state", subtype: "receive", account: s.from, amount: s.amount, link: s.hash, hash: s.receiveHash, local_timestamp: String(Math.floor(s.seenMs / 1000) + 5), confirmed: "true" })),
+        ...(next ? { previous: next.receiveHash } : {}),
+      };
     }
     if (call.action === "block_info") {
       const s = this.sends.find((x) => x.hash === call.hash);

@@ -21,7 +21,7 @@ export { LATE_HOLD_MS, PLAY_LATE_HOLD_MS, MAX_EXTRA_PERCENT, MAX_OPEN_PER_PLAYER
 export type { ReserveInput } from "./orders.js";
 export { PRICE_FEEDS, RATE_FRESH_MS, RATE_LAST_GOOD_MS, readFeeds, usdPerXno } from "./price.js";
 export type { PriceFeed, Rate } from "./price.js";
-export { SCAN_GAP_MS, forgetBlocks, scanPayments } from "./scan.js";
+export { HISTORY_MAX, SCAN_GAP_MS, SECOND_NODE_MS, WAITING_MAX, forgetBlocks, scanPayments } from "./scan.js";
 export type { ScanOptions, ScanResult } from "./scan.js";
 export { UNMATCHED_ENTRIES, findUnmatched } from "./unmatched.js";
 export type { UnmatchedOptions, UnmatchedPayment, UnmatchedResult, UnmatchedSend } from "./unmatched.js";
@@ -32,6 +32,6 @@ export { PLAY_USES, checkPlays, paidRoundsOn } from "../looks/play.js";
 export type { Play, PlayUse } from "../looks/play.js";
 export { createMemoryShop } from "./memory.js";
 export type { MemoryShop } from "./memory.js";
-export { SHOP_LIMITS, createShopHandler } from "./handler.js";
+export { SHOP_LIMITS, TOUCH_GAP_MS, createShopHandler } from "./handler.js";
 export type { PayView, PlayRefusal, ShopHandler, ShopHandlerOptions, UseAnswer } from "./handler.js";
 export { SHOP_CSP, TURNSTILE_ORIGIN, mergeCsp } from "./security.js";

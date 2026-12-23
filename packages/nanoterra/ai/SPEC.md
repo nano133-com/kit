@@ -255,7 +255,13 @@ import "@nano133/nanoterra/shop/style.css";
 - **Test mode stays on until the owner's own address is set AND test mode is off.** In test mode the pay sheet says "TEST MODE: DO NOT PAY", with no QR
   code, no address and the wallet key off. Never show a pay screen to an address nobody holds the key for without that stamp.
 - Add the cron (`*/10 * * * *`) that calls `shop.scan()`, and give the admin `check: (at) => shop.scan(at)`. (A Cloudflare account with more than
-  5 games has no trigger left for it: step 18, the clock.)
+  5 games has no trigger left for it: step 18, the clock.) A game with no cron trigger and no clock calls `shop.touch(ctx)` at the end of a route
+  that every page load reaches (`GET /api/me`; since 0.33.0): without it a player who paid and closed the page waits for the next buyer.
+- **One receive address for each game** (since 0.33.0 the README says why): the shop cannot tell which game a payment on a shared address is for.
+  Ask the owner for an address that no other game, shop or person is paid on; never reuse the address of another game of the same owner. Tell the
+  owner to receive the payments in the wallet from time to time: a scan that cannot read every waiting payment says `full`.
+- Give `createShopHandler` (or `createShop`) an `onError` that writes to the server's log, or none (the default writes to `console.error` since
+  0.33.0). Never an `onError` that drops the message: it is how the owner hears of a payment to send back.
 - Mount the panel with `onOwned(lookId)` (the game adds the look and wears it); `key: false` and `open()` when the game has its own Looks key.
   A game with its own looks sheet calls `buy(lookId)` after it closes that sheet, and gives `onSignInCancel` to show the sheet again when the player
   closes the sign-in without signing in. Several looks in one order, with one payment (since 0.31.0): `buyMany(lookIds)`, at most 8 looks that

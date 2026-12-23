@@ -476,6 +476,8 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       const order = await api.post<PayView>("", all.length > 1 ? { lookIds: all.map((l) => l.id), turnstile } : { lookId: look.id, turnstile });
       if (destroyed) return;
       const item: ShopItem = { kind: "look", look };
+      /** The looks of this order that the game heard of through `onOwnedAlready`. */
+      const told = new Set<string>();
       const pay = payPanel(order, {
         lookName: name,
         ...(all.length > 1 ? { paidText: words.paidMany(all.length), wearingText: words.wearingMany } : {}),
@@ -490,7 +492,17 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
         wearing: () => all.every((l) => options.worn(l)),
         onPaid: () => {
           for (const l of all) bought.add(l.id);
-          for (const l of all) options.onOwned?.(l.id, l);
+          // (A look that the game heard of below is not told again.)
+          for (const l of all) if (!told.has(l.id)) options.onOwned?.(l.id, l);
+        },
+        // The page did not know yet that another order gave these looks (its sheet was closed before it said "paid"): the game hears it now.
+        onOwnedAlready: (ids) => {
+          for (const l of all) {
+            if (!ids.includes(l.id) || bought.has(l.id)) continue;
+            bought.add(l.id);
+            told.add(l.id);
+            options.onOwned?.(l.id, l);
+          }
         },
       });
       show(words.buyTitle(name), pay.node);

@@ -119,7 +119,9 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   `offer` and the `--n133-*` tokens (since 0.16.0); the try-on stage (since 0.18.0) only through `tryOn` (a dynamic import of `/shop/viewer`, the game's
   `body` for its own character, and `/shop/tryon.css` after `/shop/style.css`), and a tried look is never worn, saved or sent; the trust line "Paid straight to the creator. No network fee." is the kit's: never change, hide or
   copy it, and never write "no account". A store of the game's own passes `shopStoreConformance`. Merge
-  `SHOP_CSP` into the game's policy; never replace it. "Delete my data" calls `store.forget(player, now)`.
+  `SHOP_CSP` into the game's policy; never replace it. "Delete my data" calls `store.forget(player, now)`. One receive address for each game: never
+  give two games (or a game and another shop) the same `RECEIVE_ADDRESS`. A game with no cron trigger and no clock calls `shop.touch(ctx)` in its
+  `GET /api/me` (since 0.33.0). Never give the shop an `onError` that drops its message.
 - **Plays: charge for a round** (`/shop`, `plays.json`; since 0.15.0; SPEC step 15): a play is a round, a level, a life or a continue that a player
   buys and uses ONCE. Pay to play only: a round never pays out money or a prize of value, nothing bought is random or changes the odds, and no
   bought round is converted or moved. Ask the owner what a player pays for; stop if the answer is money, a prize of value, tickets or anything random. Check

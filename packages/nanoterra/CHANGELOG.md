@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.33.0 (2026-12-23)
+
+- **The payment scan reads every waiting payment** (`/shop`). The server never receives a payment (it holds no key), so each one waits on the
+  creator's address until their wallet receives it, and a node lists the waiting payments in the order of their hashes, not newest first. The scan
+  asked for 50 entries: with 50 or more waiting, a new payment could be absent from every answer, and its player never got the look. Now a first
+  read that comes back full is followed by pages (`sorting` and `offset`), up to `WAITING_MAX` (1,000) waiting payments, and the address's history
+  is read on with `head`, back to the oldest held order's start, up to `HISTORY_MAX` (1,050) entries. A game with fewer than 50 waiting payments
+  and fewer than 50 new entries on its address makes the same two reads as before (the second node, below, repeats them in the first 10 seconds
+  of a minute).
+  - A list that was not read to its end (the bounds, a node that gives the same page again, a page that no node answered) is named in the scan's
+    result: `full` is `"waiting"`, `"received"` or `"both"`. What was read is settled all the same. `onError` hears each list once in 10 minutes,
+    and the admin's "Check payments" says "Many payments wait in your wallet: receive them there, or a new payment can be missed." (the waiting
+    payments) or "Your wallet received many payments lately, and one can be missed. If this stays, compare your wallet with Sales." (the history alone).
+  - The payments of the first reads are settled before any page is asked, and a node that
+    refuses a page is not put to rest, so it never hides one of them.
+  - Measured on the three public nodes of `PUBLIC_NODES` on 2026-12-23: each gives sorted pages with an `offset`. One refuses the text `"0"` as an
+    offset, so the first page names none.
+- **A second node.** A node that answers but is behind the network gives an old list with no error, so the next node was never asked. In the first
+  10 seconds of each minute (`SECOND_NODE_MS`) a scan that read both lists to their end and left an order unpaid reads again with another node of
+  the game's list first. When no other node answers, the first read stands. When the first node knows the send too, its
+  time for it counts as well: a node that caught up a moment ago gives old sends a new time. `rpc()` gives the answering node's `url` beside its name.
+- **`shop.touch(ctx)`: a scan from the game's own route.** A game with no cron trigger and no clock found a payment only while a pay screen was
+  open. One line at the end of a route that every page load reaches (the starter's `GET /api/me`) runs the scan in the background. It never throws,
+  asks no node when no order is held or in test mode, and one copy of the server starts one such scan in 30 seconds at most (`TOUCH_GAP_MS`).
+- **A look is not sold twice to one player.** A player with two open orders that share a look (one for the look, one for it with others) could pay
+  both, and the second payment gave nothing for that look. Now an open order ends for its player when another order of theirs gives one of its
+  looks: the pay view has `status: "expired"` and `owned` (the looks), and the sheet takes every way to pay away and says "You own a look of this
+  order already. Do not pay it." (`words.ownedAlready`); `onOwned` hears those looks, and "Check again" stays. A payment of such an order all the
+  same is paid, gives the other looks, and names the owned ones in `settled[].twice` and to `onError` ("send that part back"),
+  with the payment's block (`settled[].hash`): the admin's "Find a sale" finds it by that.
+- **Faults are no longer silent.** `onError` hears a scan that failed, whoever asked for it (before: only a pay screen's check; the cron's
+  `shop.scan()` and the admin's check gave the error only in their result). With no `onError`, the shop's faults go to `console.error`. A game
+  that logs `scan.error` itself now has two lines for one fault: remove its own.
+- **A node that moved is a node that failed.** `rpc()` read every error with "not found" in it as "this account does not exist", so a first node that
+  answers HTTP 404 with `{ "error": "Not Found" }` gave an empty list with no error, and no other node was asked. Now only the node's own "Account not
+  found" and "Block not found" mean that.
+- **True words when a price is busy.** "Try again in a minute." was not true: an amount is held for up to 75 minutes. The 503 says "Many players
+  are paying this price right now. Try again later.", and `onError` hears each refusal ("order refused: every amount of 0.01 dollars is held").
+- **The docs: one receive address for each game.** The match is the address, the exact amount and the time: the shop cannot tell which game a
+  payment on a shared address is for. See the README's money rules.
+- **What a game must change:** nothing to keep working. Three things to check: a game with `"crons": []` and no clock adds `shop.touch(ctx)`; a
+  game whose test expects the words "Try again in a minute." changes it; and a mock node of the game's own that gives 50 or more waiting payments
+  must answer `count`, `offset` and `sorting` (the kit's `MockNode` in `test/shop-helpers.ts` does). No migration, and no change of a store: the
+  scan uses `owned(player)`, which every `ShopStore` has.
+
 ## 0.32.0 (2026-12-23)
 
 - **Testers** (`/admin`). A creator had no way to ship a part of a game that is not finished and let only some players see it. With the handler's

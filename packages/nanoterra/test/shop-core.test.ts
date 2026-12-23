@@ -177,7 +177,7 @@ describe("node failover (against mock nodes on 127.0.0.1)", () => {
   });
 
   test('takes "not found" as a real answer (no failover): an account with no history', async () => {
-    assert.deepEqual(await rpc(list(), { action: "account_history", account: "nano_x", count: "50", raw: "true" }), { node: "a", answer: null });
+    assert.deepEqual(await rpc(list(), { action: "account_history", account: "nano_x", count: "50", raw: "true" }), { node: "a", url: a.url, answer: null });
     assert.equal(b.calls.length, 0);
   });
 

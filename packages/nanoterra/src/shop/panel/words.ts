@@ -137,6 +137,8 @@ export type ShopWords = {
   paidLate: string;
   /** The order ended: a payment sent in time still counts. */
   expired: string;
+  /** The player owns a look of this order already (another order gave it meanwhile): nothing is to pay (since 0.33.0). */
+  ownedAlready: string;
   /** The price's sources ("CoinGecko", "Kraken", "KuCoin"). "Powered by CoinGecko" is added when CoinGecko is one and the words leave it out. */
   prices: (sources: readonly string[]) => string;
 
@@ -241,6 +243,7 @@ export const SHOP_WORDS: ShopWords = {
   keepPlaying: "Keep playing",
   paidLate: "Paid after the order ended, so no look. The creator sends it back.",
   expired: "This order ended. Paid in time? Wait here: it still counts.",
+  ownedAlready: "You own a look of this order already. Do not pay it.",
   prices: (sources) => {
     const others = sources.filter((s) => s !== "CoinGecko");
     const credit = sources.includes("CoinGecko") ? ` ${COINGECKO_CREDIT}.` : "";

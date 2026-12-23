@@ -63,6 +63,11 @@ export type PayView = {
   usd: string;
   amount: string;
   status: OrderStatus;
+  /**
+   * Only on an order's own view (GET and the check), and only when its player owns one of its looks already, by another order: those looks. The order
+   * is then "expired" for the player, whatever its clock says: a payment of it would give nothing for them (since 0.33.0).
+   */
+  owned?: string[];
   createdAt: number;
   expiresAt: number;
   xno: string;
@@ -115,7 +120,10 @@ export type ShopHandlerOptions = {
   personCheck?: (token: unknown, request: Request) => Promise<boolean>;
   /** The time now in ms. Default Date.now. */
   now?: () => number;
-  /** Told about a fault (a store, a node). The player gets a plain 500 and never sees it. */
+  /**
+   * Told about a fault (a store, a node). The player gets a plain 500 and never sees it. With no hook the fault's message goes to `console.error`
+   * (since 0.33.0), so a scan that fails, a full list or a look paid twice leaves a line in the server's log.
+   */
   onError?: (e: unknown) => void;
 };
 
@@ -143,6 +151,15 @@ export type ShopHandler = {
   handle(request: Request): Promise<Response | null>;
   /** One payment scan now (the cron's and the admin's "Check payments now"). */
   scan(at?: number): Promise<ScanResult>;
+  /**
+   * A payment scan from a route of the game's own (since 0.33.0), for a game with no cron trigger: a player who paid and closed the page is found
+   * when anyone next opens the game. Call it where a page load ends (the starter's GET /api/me): `shop.touch(ctx)` on a Cloudflare Worker (the scan
+   * runs after the answer, through `ctx.waitUntil`), or `void shop.touch()`. It never throws and never slows the answer. One copy of the server
+   * starts at most one such scan in TOUCH_GAP_MS (also when the game makes a new shop for each request), it asks no node when no order is held or
+   * in test mode, and the whole game still makes one scan in each SCAN_GAP_MS. It is no cron: a payment that nobody's page load finds inside the
+   * order's hold matches no order.
+   */
+  touch(ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<void>;
   /** The looks a paid order gave this player (the free looks are everyone's and are not listed). */
   owned(player: string): Promise<string[]>;
   /** The pay view of an order (for a game's own route). */
@@ -166,6 +183,20 @@ export type ShopHandler = {
 export type PlayRefusal = { status: 403; error: string; reason?: "owner" | "not_for_sale"; needs?: "age" };
 
 const sharedLimit = memoryLimiter();
+/** A list that a scan did not read to its end is reported at most once in this time, for each receive address and each list. */
+const FULL_SAID_MS = 10 * 60_000;
+/** One copy of the server starts at most one `touch` scan in this time, for each receive address. It stands in for a cron of 10 minutes. */
+export const TOUCH_GAP_MS = 30_000;
+/**
+ * When a cut list was last reported and when `touch` last ran, by receive address, in this copy of the server. They are here and not in the handler:
+ * a Worker makes a new handler for each request (`createShop(env, ...)`), and a time kept there would never be read again.
+ */
+const fullSaid = new Map<string, number>();
+const touched = new Map<string, number>();
+const FULL_WORDS = {
+  waiting: "payment scan: the waiting payments were not read to their end, and a new one can be missed. Open the wallet and receive them.",
+  received: "payment scan: the address's history was not read back to the oldest waiting order: a payment that the wallet received since then can be missed.",
+} as const;
 
 export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
   const base = options.base ?? "/api/orders";
@@ -186,7 +217,8 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
   const store = options.store;
   const report = (e: unknown) => {
     try {
-      options.onError?.(e);
+      if (options.onError) options.onError(e);
+      else console.error(`@nano133/nanoterra/shop: ${e instanceof Error ? e.message : String(e)}`);
     } catch {
       // nothing more can be done
     }
@@ -201,7 +233,54 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
     prices: feeds.map((f) => f.name),
   });
 
-  const scan = (at = now()) => scanPayments(store, { address: payee, nodes, at, rpc: options.rpc });
+  /** One payment scan, and its faults told where the server's faults go: every caller's (the check route, the cron, the admin's check, `touch`). */
+  async function scan(at = now()): Promise<ScanResult> {
+    const r = await scanPayments(store, { address: payee, nodes, at, rpc: options.rpc });
+    if (r.error) report(new Error(`payment scan: ${r.error}`));
+    // Money that needs the creator.
+    for (const s of r.settled) if (s.twice?.length) report(new Error(`payment scan: order ${s.id} (block ${s.hash}) is paid, and its player owned ${s.twice.join(", ")} already: send that part back`));
+    for (const list of ["waiting", "received"] as const) {
+      if (r.full !== list && r.full !== "both") continue;
+      const key = `${payee} ${list}`;
+      // One line in FULL_SAID_MS, not one for each scan.
+      if (at - (fullSaid.get(key) ?? -Infinity) < FULL_SAID_MS) continue;
+      fullSaid.set(key, at);
+      report(new Error(FULL_WORDS[list]));
+    }
+    return r;
+  }
+
+  function touch(ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
+    const at = now();
+    if (testMode || !payee || at - (touched.get(payee) ?? -Infinity) < TOUCH_GAP_MS) return Promise.resolve();
+    touched.set(payee, at);
+    const run = scan(at).then(
+      () => undefined,
+      (e) => report(e),
+    );
+    try {
+      ctx?.waitUntil(run);
+    } catch (e) {
+      report(e);
+    }
+    return run;
+  }
+
+  /**
+   * An order's view as its player reads it now. An open order of looks is ended for a player who owns one of them already (another order gave it
+   * meanwhile: a first pay sheet that was closed before it said "paid"): the sheet stops asking for a payment that would give nothing for that look.
+   */
+  async function viewNow(o: ShopOrder, at: number): Promise<PayView> {
+    const view = payView(o, at);
+    if (view.status !== "open" || kindOf(o) === "play") return view;
+    const has = new Set(await store.owned(o.player));
+    const owned = looksOf(o).filter((id) => has.has(id));
+    if (!owned.length) return view;
+    // Another request's scan can settle THIS order between the two reads, and then `owned` holds what it just gave. A store writes the status and the
+    // looks in one step, so an order that is still open after the read of the looks did not give them.
+    const again = payView((await store.order(o.id)) ?? o, at);
+    return again.status === "open" ? { ...again, status: "expired", owned } : again;
+  }
 
   /** The Legal card now: the game's own (the admin's settings), or the careful defaults. */
   async function legalNow(): Promise<LegalState> {
@@ -323,7 +402,11 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
       const order = await reserveOrder(store, { player, lookId: item.id, ...(item.play ? { kind: "play" as const, useDays: item.play.useWithinDays ?? PLAY_WAIT_DAYS } : {}), usd: usdDecimals(item.priceUsd), rate: rate.usd, price, visitor, now: at });
       return json({ ...payView(order, at), ...refund }, 201);
     } catch (e) {
-      if (e instanceof ShopBusy) return fail(503, "Many players are paying this price right now. Try again in a minute.");
+      if (e instanceof ShopBusy) {
+        // Every amount of this price is held, for up to an order's time and its hold after: "in a minute" was not true.
+        report(new Error(`order refused: every amount of ${usdDecimals(item.priceUsd)} dollars is held`));
+        return fail(503, "Many players are paying this price right now. Try again later.");
+      }
       throw e;
     }
   }
@@ -374,13 +457,12 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
       if (playsRoute === "adult") return req.method === "POST" ? await sayAdult(req, player, at) : fail(405, "Not allowed.");
       const [, id, check] = one!;
       if (check && req.method === "POST") {
-        const r = await scan(at);
-        if (r.error) report(new Error(`payment scan: ${r.error}`));
+        await scan(at);
       } else if (check || req.method !== "GET") return fail(405, "Not allowed.");
       const o = ORDER_ID_PATTERN.test(id) ? await store.order(id) : null;
       // Another player's order looks the same as no order at all.
       if (!o || o.player !== player) return fail(404, "No such order.");
-      return json(payView(o, at));
+      return json(await viewNow(o, at));
     } catch (e) {
       report(e);
       return fail(500, "Something went wrong. Try again.");
@@ -392,5 +474,5 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
     return play ? refusalOf(player, play, await legalNow()) : null;
   }
 
-  return { base, playsBase, handle, scan, owned: (player) => store.owned(player), payView, ready, use, refusal, payee, testMode };
+  return { base, playsBase, handle, scan, touch, owned: (player) => store.owned(player), payView, ready, use, refusal, payee, testMode };
 }

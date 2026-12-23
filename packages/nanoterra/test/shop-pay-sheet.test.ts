@@ -475,6 +475,32 @@ test("K1, the opposite skew: this device's clock runs behind the server's; the s
   p.stop();
 });
 
+test("the player owns a look of the order already (another order gave it meanwhile): no way to pay, and the words say so; a payment sent just before still shows as paid", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const now = 1_000_000;
+  const start: PayView = { ...liveOrder(now), lookId: "blue-cap+red-coat", lookIds: ["blue-cap", "red-coat"] };
+  const heard: string[][] = [];
+  let paid = 0;
+  let answer: PayView = { ...start, status: "expired", owned: ["red-coat"] };
+  const p = panel.payPanel(start, { lookName: "2 items", check: async () => answer, onPaid: () => void paid++, onOwnedAlready: (ids) => void heard.push(ids), now: () => now, main: "qr" });
+  stops.push(p.stop);
+  document.body.append(p.node);
+  await flush();
+  // A payment now would give nothing for red-coat: every way to pay is gone, with 15 minutes still on the order's clock.
+  assert.equal(p.node.querySelector("a[href^='nano:']"), null);
+  assert.equal(shown(wallet(p.node)), false);
+  assert.equal(shown(p.node.querySelector(".n133s-qr")), false);
+  assert.equal(shown(p.node.querySelector(".n133s-copy")), false);
+  assert.equal(p.node.querySelector(".n133s-status-text")!.textContent, "You own a look of this order already. Do not pay it.");
+  assert.deepEqual([heard, paid], [[["red-coat"]], 0]);
+  // The player sent the payment a moment before those words: the server takes it, and "Check again" shows it as paid.
+  answer = { ...start, status: "paid" };
+  press(p.node);
+  await flush();
+  assert.deepEqual([p.node.dataset.state, heard.length, paid], ["paid", 1, 1]);
+  p.stop();
+});
+
 test("K2: celebrate and next never run for an order that is not paid: ended (the server's or the clock's), paid too late, no connection", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   for (const kind of ["expired", "clock", "paid_late", "offline"] as const) {

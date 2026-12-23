@@ -1992,6 +1992,20 @@ async scheduled(_event, env, ctx) { ctx.waitUntil(createShop(env, opts).scan());
 The Workers Free plan gives one Cloudflare account 5 cron triggers: on an account with more than 5 games, one small Worker holds one trigger and
 starts this scan in every game (see "The clock").
 
+**A game with no cron trigger at all** (`"crons": []` and no clock; since 0.33.0) finds a payment only while a pay screen is open: a player who
+paid and closed the page waits for the next buyer. Give such a game one line in a route that every page load reaches (the starter's `GET /api/me`):
+
+```ts
+shop.touch(ctx);   // after the route's own work: a payment scan in the background (ctx.waitUntil); on another server: void shop.touch();
+```
+
+`touch` never throws and never slows the answer. One copy of the server starts at most one such scan in 30 seconds (`TOUCH_GAP_MS`; also when
+the game makes a new shop for each request, as a Worker does), it asks no node when no order is held or in test mode, and the whole game still
+starts one scan every 4 seconds at most. It is not a cron: a payment is found when anyone next opens the game. A payment that was sent in time and
+is found inside the order's hold (the hour after it ended) still gives the look. A payment that nobody's page load finds in that time, 75 minutes
+from the order's start, matches no order: the creator sends it back by hand (once the wallet received it, the admin's "Payment with no sale"
+lists it, when the game gives the admin `unmatched` and it is among the address's newest 200 entries). A game that sells keeps a trigger or the clock when it can.
+
 `shop.handle` answers `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/check`, and the three plays' routes (`GET /api/plays`,
 `POST /api/plays/use`, `POST /api/plays/adult`). **It answers the plays' routes in a game with no plays too:** 401 "Sign in first." for a visitor, and
 `{ plays: [] }` for a signed-in player's `GET /api/plays`. So a game's own route must not live under `/api/orders` or `/api/plays` (`base` and
@@ -2001,7 +2015,8 @@ starts this scan in every game (see "The clock").
 `NANO_NODES` (optional), `TURNSTILE_SITE_KEY` and the secret `TURNSTILE_SECRET` (both, or no person check). `"none"`, `"skip"`, `"off"` and
 `"-"` mean "not set". It also gives `shop.owned(player)` (for the game's `/api/me`), `shop.config()` (`{ testMode, turnstileSiteKey }`, for
 the game's `/api/config`), `shop.status()` (the address, test mode, the bot check, the nodes and the warnings, for the admin's Home steps and Game
-details) and `shop.scan()` (the admin's "Check payments" in Sales: `createAdminHandler({ ..., check: (at) => shop.scan(at) })`).
+details), `shop.scan()` (the admin's "Check payments" in Sales: `createAdminHandler({ ..., check: (at) => shop.scan(at) })`) and
+`shop.touch(ctx)` (since 0.33.0: the scan from a route of the game's own, for a game with no cron trigger).
 
 On any other server, use the handler and a store:
 
@@ -2034,21 +2049,62 @@ The starter's paths and JSON, so the starter's page keeps working. `base` is `"/
 - `POST {base}/{id}/check`: a payment scan first (at most one for the whole game every 4 s), then the pay view.
 - The pay view: `{ id, lookId, usd, amount, status, createdAt, expiresAt, xno, test, prices }`, and **only outside test mode** `address` and
   `uri` (`nano:<address>?amount=<raw>`, every digit). `status` is `"open"`, `"paid"`, `"expired"` or `"paid_late"`.
+- `owned` (since 0.33.0), only on the order's own view (the `GET` and the check): the looks of an open order that its player owns already, because
+  another order of theirs gave them meanwhile. The view's `status` is then `"expired"` whatever the clock says, and the pay sheet takes every way to
+  pay away and says "You own a look of this order already. Do not pay it." (`words.ownedAlready`); the game's `onOwned` hears those looks.
 - Refusals are `{ error }` with the starter's words: 401 "Sign in first.", 403 (a POST from another page, or a failed person check), 400
   (no such look, a free look, a body that is not readable), 409 "You already own this look.", 429 (10 new orders in 10 minutes for one
   visitor; three waiting orders for one player), 503 (no believable price, or every amount of the price held), a plain 500 for a fault
   (`onError` hears it; the player sees nothing of it).
+- **`onError`** hears every fault of a store or a node in the routes, and (since 0.33.0) a scan that failed, whoever asked for it (a pay screen's
+  check, the cron's `shop.scan()`, the admin's "Check payments", `touch`), and three things that need the creator: an order refused because every
+  amount of its price is held, a scan that did not read a list to its end (`full`, below), and an order paid for a look its player owned already.
+  With no `onError` the message goes to `console.error` (since 0.33.0), so it is in the server's log. The kit's own messages hold no player's id,
+  no address and no secret; a fault that a store, a node or the game's own hook throws is passed on with its own text.
 
 ### The money rules (every store keeps them: `shopStoreConformance` proves it)
 
 - An order holds its amount from its start to **an hour after** it ends (15 minutes; a play's order too): **no two held orders ever hold the same amount**, even
   when they are made at the same instant. A late payment is then still recognised, and never counts for a newer order.
 - Amounts are text and BigInt, never floats. Prices round **up** (the creator never gets less than the price). At most a tenth of the price
-  more (and at most 100 amounts); then the player is asked to try again in a minute.
+  more (and at most 100 amounts); then the player is asked to try again later (503; `onError` hears each refusal).
 - A payment is ONE step: the order becomes `"paid"` and the look goes to **the order's player** (once), or `"paid_late"` (sent more than 2
   minutes after the order ended: no look; the creator sends it back by hand from their wallet: the server has no key). The hash is recorded:
   **one payment pays one order, once**, and a paid order is never paid twice. An order whose hold has ended can never be paid.
 - The scan **fails closed**: when no node answers, nothing is credited and the next scan tries again.
+- **What one scan reads** (since 0.33.0). The server never receives a payment (it has no key), so a payment waits on the address until the
+  creator's wallet receives it, and a node lists the waiting payments in the order of their hashes, not newest first. The scan asks for 50
+  entries, as before; when that read comes back full it reads on in pages, up to `WAITING_MAX` (1,000) waiting payments, and it reads the address's
+  history back to the oldest held order's start, up to `HISTORY_MAX` (1,050) entries. Before 0.33.0 a new payment behind 50 waiting ones could
+  stay unseen for good. The payments of the first reads are settled before any page is asked, and a page that no node
+  answers ends the read: a later page never takes away what an earlier read found.
+- **`full`: a list that one scan did not read to its end** (the scan's result; since 0.33.0), so a payment in it can be missed. `"waiting"`: 1,000
+  or more payments wait, or the node gave no further page. `onError` hears it and the admin's "Check payments" says "Many payments wait in your
+  wallet: receive them there, or a new payment can be missed." **The repair is the creator's: open the wallet and receive, before the list is
+  long.** `"received"`: the address got 1,050 or more new entries since the oldest held order's start (a wallet that received very many payments
+  at once; each receive is a new entry), or the node gave no further page. That state ends by itself when the held orders are newer than those
+  entries, 77 minutes at most. No later scan reads further back: a payment below those entries matches no order, and the creator sends it back by
+  hand. So the admin says "Your wallet received
+  many payments lately, and one can be missed. If this stays, compare your wallet with Sales." `"both"`: the two. `onError` hears each list once in 10 minutes (in
+  one copy of the server).
+- **A second node** (since 0.33.0). A node that answers but is behind the network gives an old list with no error, so the next node was never
+  asked. In the first 10 seconds of each minute (`SECOND_NODE_MS`), a scan that read both lists to their end and left an order unpaid reads them
+  again with another node of the game's list first (another address: two nodes may have one name). A cron's run falls there, and so does a check
+  of an open pay screen. With one node in the list there is no second read. So the list's other nodes are believed too, also when a
+  `NODE_API_KEY` puts the game's own node first: list only nodes you trust (`NANO_NODES`).
+- **One receive address for each game.** The match is the address, the exact amount and the time, and nothing else: the shop cannot tell which
+  game a payment on a shared address is for. Two games (or a game and a preview of it that sells) on one address both read every payment, so one
+  payment can count in both. An address that other people pay for other reasons fills the lists too. Make a new account in the creator's wallet
+  for each game (the same seed; it costs nothing). To move a live game to its own address, change `RECEIVE_ADDRESS` while no order is held (the
+  admin's Sales shows none "Waiting"; an hour after the last one ended): the scan reads only the address of now, so a payment sent to the old
+  address after the change is never found. The admin's owner is `RECEIVE_ADDRESS`: after the change the owner signs in to /admin with the new
+  address (and, for "Continue with Nanoterra", links the new address to their Nanoterra account first; a passkey linked for the old address
+  stops opening /admin, and is linked again after a wallet sign-in with the new one).
+- **A look is given once.** An order of looks that the player owns one of already is refused (409), and an open order ends for the player when
+  another order of theirs gives one of its looks first (`owned` in the pay view, above). A payment of such an order all the same is recorded as
+  paid, gives the looks the player did not own, and names the others in the scan's result (`settled[].twice`) and to `onError` ("send that part
+  back"), with the payment's block. The admin's "Send back" does not list it: find the sale in Sales by that block, and send the price of that look
+  back by hand.
 - The price is the median of CoinGecko, Kraken and KuCoin (no keys), kept 5 minutes; the last good one for up to 6 hours when every feed
   fails; then nothing is sold. The pay sheet says "Powered by CoinGecko" (CoinGecko's terms).
 
@@ -2532,7 +2588,8 @@ for each round, and start the round only after the answer says `used`.
   steps of 0.0001 XNO (at most 100 amounts). At $1 a XNO, a 1¢ play has 11 amounts and a 5¢ play 51. A paid order frees its amount at once, but
   an order nobody pays holds its amount **75 minutes** (15, then the late hour). So at 1¢, 11 players who open the pay sheet and leave it make the
   price busy for 75 minutes. When every amount of a price is held, the next player gets 503 "Many players are paying this price right now. Try
-  again in a minute." **A price under about 5¢ can be busy.** Test it with your expected number of players, and count the ones who leave the sheet.
+  again later." (before 0.33.0 it said "in a minute", which was not true), and `onError` hears "order refused: every amount of 0.01 dollars is
+  held". **A price under about 5¢ can be busy.** Test it with your expected number of players, and count the ones who leave the sheet.
 
 #### The stores
 
@@ -3073,7 +3130,6 @@ export type TimedJobResult = { scanError: string | null };
 /** The game's timed job. Safe to run again at any time: the pay screen's check runs the same scan. */
 export async function timedJob(env: Env, now: number): Promise<TimedJobResult> {
   const scan = await createShop(env, shopOptions).scan(now); // the shop: finds a payment of a player who closed the page
-  if (scan.error) console.warn("payment scan", scan.error);
   await playerSignin(env).clean(now);                        // the game's clean-ups: the two sign-ins' old rows,
   await adminSignin(env).clean(now);                         // and everything else that its cron did
   return { scanError: scan.error ?? null };

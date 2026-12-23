@@ -149,7 +149,8 @@ describe("the routes", () => {
     // $0.01 at $1 is 100 steps: 11 amounts.
     for (let i = 0; i < 11; i++) assert.equal((await call(h, "/api/orders", { body: { lookId: "tiny" }, player: `p${i}` }))!.status, 201);
     const r = await call(h, "/api/orders", { body: { lookId: "tiny" }, player: "p99" });
-    assert.deepEqual([r!.status, r!.body], [503, { error: "Many players are paying this price right now. Try again in a minute." }]);
+    // An amount is held for up to 75 minutes: the words promise no minute.
+    assert.deepEqual([r!.status, r!.body], [503, { error: "Many players are paying this price right now. Try again later." }]);
   });
 
   test("another player's order looks the same as no order at all; a GET of the check route, or a POST of the order, is not allowed", async () => {
@@ -207,6 +208,60 @@ describe("the routes", () => {
     // A new order that holds a look the player owns is refused, alone or with others.
     assert.deepEqual([(await ask({ lookIds: ["blue-cap", "star-charm"] }))!.status, (await ask({ lookIds: ["blue-cap", "star-charm"] }))!.body], [409, { error: "You already own one of these looks." }]);
     assert.equal((await ask({ lookIds: ["blue-cap", "gold-crown"] }))!.body.usd, "1.25");
+  });
+
+  test("an open order ends for a player who owns one of its looks meanwhile; a payment of it all the same is named", async () => {
+    const { h, errors } = shop();
+    const ask = (body: unknown) => call(h, "/api/orders", { body, player: "p1" });
+    // The player's first sheet (red-coat) is paid after the second one (red-coat with blue-cap) was made.
+    const one = await ask({ lookId: "red-coat" });
+    const two = await ask({ lookIds: ["red-coat", "blue-cap"] });
+    assert.equal(two!.status, 201);
+    assert.equal((await call(h, `/api/orders/${two!.body.id}`, { player: "p1" }))!.body.status, "open");
+    node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: one!.body.amount, seenMs: clock + 1000, confirmed: true });
+    clock += SCAN_GAP_MS + 1;
+    assert.equal((await call(h, `/api/orders/${one!.body.id}/check`, { player: "p1", body: {} }))!.body.status, "paid");
+    // The second sheet stops asking: its order is ended for this player, and the look is named.
+    const view = await call(h, `/api/orders/${two!.body.id}`, { player: "p1" });
+    assert.deepEqual([view!.body.status, view!.body.owned], ["expired", ["red-coat"]]);
+    // A payment of it all the same: blue-cap is given, and the game hears which part to send back.
+    node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: two!.body.amount, seenMs: clock + 1000, confirmed: true });
+    clock += SCAN_GAP_MS + 1;
+    const paid = await call(h, `/api/orders/${two!.body.id}/check`, { player: "p1", body: {} });
+    assert.deepEqual([paid!.body.status, paid!.body.owned], ["paid", undefined]);
+    assert.deepEqual((await h.owned("p1")).sort(), ["blue-cap", "red-coat"]);
+    assert.match(String(errors.at(-1)), new RegExp(`order ${two!.body.id} \\(block [0-9A-F]{64}\\) is paid, and its player owned red-coat already`));
+  });
+
+  test("an order that another request's scan settles while its view is read says paid, not \"you own it already\"", async () => {
+    const store = createMemoryShop();
+    const { h } = shop({}, store);
+    const made = await call(h, "/api/orders", { body: { lookId: "red-coat" }, player: "p1" });
+    // The settle falls between the handler's read of the order and its read of the looks.
+    const racing = {
+      ...store,
+      async owned(player: string) {
+        const order = await store.order(made!.body.id);
+        if (order!.status === "open") await store.settle(order!, { hash: hash64(), payer: testAddress(), seenMs: clock }, clock);
+        return store.owned(player);
+      },
+    };
+    const view = await call(shop({}, racing).h, `/api/orders/${made!.body.id}`, { player: "p1" });
+    assert.deepEqual([view!.body.status, view!.body.owned], ["paid", undefined]);
+  });
+
+  test("touch: a scan from the game's own route finds a payment with no pay screen and no cron", async () => {
+    const store = createMemoryShop();
+    const made = await call(shop({}, store).h, "/api/orders", { body: { lookId: "red-coat" }, player: "p1" });
+    node.sends.push({ hash: hash64(), from: testAddress(), to: creator, amount: made!.body.amount, seenMs: clock + 1000, confirmed: true });
+    clock += SCAN_GAP_MS + 1;
+    // A Worker makes a new shop for each request and gives its ctx: the scan runs after the answer.
+    const waited: Promise<unknown>[] = [];
+    const h = shop({}, store).h;
+    const done = h.touch({ waitUntil: (p) => void waited.push(p) });
+    assert.equal(waited.length, 1);
+    await done;
+    assert.deepEqual(await h.owned("p1"), ["red-coat"]);
   });
 
   test("a store fault is a plain 500 that shows nothing of it; the game hears it", async () => {
