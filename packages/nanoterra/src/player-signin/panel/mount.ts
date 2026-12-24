@@ -1,4 +1,5 @@
-// The sign-in sheet of a game: `mountPlayerSignin(element, options)`. It draws no key of its own: the game's account key, the shop's "sign in
+// The sign-in sheet of a game: `mountPlayerSignin(element, options)`. When the page starts it also finishes a wallet sign-in that a reload cut off.
+// It draws no key of its own: the game's account key, the shop's "sign in
 // first" and anything else call `open()`, which resolves with the player once they are signed in, or null when the sheet closes. Plain DOM; a
 // modal sheet with a scrim: from the bottom on a phone held upright, in the middle on a wide or sideways screen. Escape, the close key and a press
 // on the scrim close it. Phone first: text 16 px, every key 48 px or more each way. The open sheet is a sheet for the pad (`sheetOpened`,
@@ -52,8 +53,12 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
     ...options,
     onSignedIn(player) {
       options.onSignedIn?.(player);
-      settle(player);
-      closing = setTimeout(close, Math.max(0, options.closeAfterMs ?? 900));
+      if (isOpen) {
+        settle(player);
+        closing = setTimeout(close, Math.max(0, options.closeAfterMs ?? 900));
+      } else if (!options.onSignedIn && wrap.isConnected) {
+        location.reload(); // the answer came after a close: the page's own reads are from before it
+      }
     },
   });
 
@@ -95,11 +100,19 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
     view.reset();
     wrap.hidden = false;
     wrap.dataset.open = "true";
-    (panel.querySelector<HTMLElement>(".n133s-area button") ?? closeKey).focus({ preventScroll: true });
+    (panel.querySelector<HTMLElement>(".n133s-area button, .n133s-area a[href]") ?? closeKey).focus({ preventScroll: true });
     // An open() while "Signed in as …" still shows is the same sheet: the list keeps one entry for it.
     unsheet = sheetOpened({ root: panel, back: close });
     return promise;
   }
+
+  // A sign-in that a reload cut off (a phone can drop the page while the wallet app is in front). The page's own reads are from before it: a game that
+  // gives `onSignedIn` draws the player again, else the page loads once more.
+  void view.resume().then((player) => {
+    if (!player || isOpen) return;
+    if (options.onSignedIn) options.onSignedIn(player);
+    else location.reload();
+  });
 
   closeKey.addEventListener("click", close);
   scrim.addEventListener("click", close);

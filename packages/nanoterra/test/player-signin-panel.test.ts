@@ -1,9 +1,12 @@
-// The player's sign-in sheet in a fake DOM (happy-dom), against the REAL handler and the memory store: the passkey path end to end with a stand-in
-// device (its PRF answer is a fixed vector, so the address is known), the spare key, the "no PRF" fault, a wallet start, and the sheet's open/close.
+// The player's sign-in sheet in a fake DOM (happy-dom), against the REAL handler and the memory store: the first screen's one wallet key (a request made
+// when the screen shows, checked only after the press, finished after a reload), the passkey path end to end with a stand-in device (its PRF answer is a
+// fixed vector, so the address is known), the spare key, the "no PRF" fault, the other wallets, and the sheet's open/close.
 import assert from "node:assert/strict";
-import test, { before, beforeEach } from "node:test";
+import test, { afterEach, before, beforeEach } from "node:test";
 import { Window } from "happy-dom";
+import { nanoSigninMessage, type NanoSigninRequest } from "@nano133/signin";
 import { createMemoryPlayerSignin, createPlayerSignin, type PasskeyScheme, type PlayerSignin } from "../src/player-signin/index.js";
+import { account, sha256, signBytes } from "./player-signin-keys.js";
 
 const ORIGIN = "https://game.example";
 const SAMPLE: PasskeyScheme = { input: "game.example player v1", salt: "game.example", info: "game.example player seed v1", versionByte: 1 };
@@ -14,9 +17,14 @@ let schemeVector: typeof import("../src/player-signin/index.js").schemeVector;
 let win: Window;
 let signin: PlayerSignin;
 let jar = new Map<string, string>();
+/** The page's calls, in order: "start", "check", "passkey". */
+let calls: string[] = [];
+/** The views and sheets of a test: all stopped after it (a shown first screen holds a timer). */
+const made: { stop?(): void; destroy?(): void }[] = [];
 
 /** The page's fetch: the real handler, with the game's Origin and this browser's cookies. */
 const fakeFetch = (async (input: string, init: RequestInit = {}) => {
+  calls.push(input.replace("/api/signin/", ""));
   const headers = new Headers(init.headers);
   headers.set("Origin", ORIGIN);
   if (jar.size) headers.set("Cookie", [...jar].map(([k, v]) => `${k}=${v}`).join("; "));
@@ -75,12 +83,18 @@ before(async () => {
 });
 
 beforeEach(() => {
-  signin = createPlayerSignin({ store: createMemoryPlayerSignin() });
+  // No limit here: its own tests are the handler's, and the default limiter is one for the whole process.
+  signin = createPlayerSignin({ store: createMemoryPlayerSignin(), limit: () => true });
   jar = new Map();
+  calls = [];
   win.localStorage.clear();
   device = { prf: "yes", created: [], gets: 0, answer: PRF };
   installDevice();
   document.body.replaceChildren();
+});
+
+afterEach(() => {
+  for (const m of made.splice(0)) (m.destroy ?? m.stop)!.call(m);
 });
 
 const settle = async (n = 20) => {
@@ -88,6 +102,8 @@ const settle = async (n = 20) => {
 };
 const click = (el: Element | null | undefined) => {
   assert.ok(el, "the key is there");
+  // A phone opens the wallet and stays on the page; the fake DOM would leave for the link's address.
+  if (el.tagName === "A") el.addEventListener("click", (e) => e.preventDefault(), { once: true });
   (el as HTMLElement).click();
 };
 const byText = (root: Element, text: string) => Array.from(root.querySelectorAll("button, a")).find((b) => b.textContent?.trim() === text);
@@ -95,23 +111,110 @@ const view = (extra: Partial<import("../src/player-signin/panel/index.js").Playe
   const signed: unknown[] = [];
   const v = panel.signInView({ name: "Game Example", scheme: SAMPLE, fetch: fakeFetch, onSignedIn: (p) => signed.push(p), ...extra });
   document.body.append(v.node);
+  made.push(v);
   return { v, signed };
 };
+type View = ReturnType<typeof view>["v"];
+/** A view as a sheet shows it: the first screen's request is made. */
+const shown = async (extra: Parameters<typeof view>[0] = {}) => {
+  const out = view(extra);
+  out.v.reset();
+  await settle(30);
+  return out;
+};
+const other = (v: View) => click(byText(v.node, "Other ways"));
+const mainKey = (v: View) => v.node.querySelector(".n133s-main") as HTMLAnchorElement;
+const sessionOf = () => signin.player(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: [...jar].map(([k, x]) => `${k}=${x}`).join("; ") } }));
+/** Berry Wallet on a phone: reads the request of a `berrypay:` link and signs it. No cookie and no Origin, as the app sends none. */
+const approve = async (link: string, who = account("berry player")) => {
+  const uri = new URL(link).searchParams.get("request_uri")!;
+  const read = (await (await signin.handle(new Request(uri)))!.json()) as NanoSigninRequest;
+  const message = nanoSigninMessage(read, who.address);
+  const body = { protocol: "nano-signin-v1", requestId: read.requestId, address: who.address, signatureType: "nano-ed25519-blake2b-sha256", message, signature: signBytes(who.privateKey, sha256(message)) };
+  const res = (await signin.handle(new Request(uri, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })))!;
+  assert.equal(res.status, 204, "the wallet's answer is taken");
+  return who;
+};
 
-test("the ways: the passkey first where the browser reports PRF, then the three wallet apps", async () => {
-  const { v } = view();
-  await settle();
-  const pk = v.node.querySelector(".n133s-pk")!;
-  assert.match(pk.textContent!, /Use a passkey.*Face ID, Touch ID or your device PIN/);
-  const tiles = Array.from(v.node.querySelectorAll(".n133s-tile")).map((t) => t.textContent);
-  assert.deepEqual(tiles, ["BBerry Wallet", "NCNanChat", "NNautilus"]);
-  assert.ok(pk.compareDocumentPosition(v.node.querySelector(".n133s-tile")!) & 4, "the passkey comes before the wallets");
+test("the first screen: one key that is the link of a request made when the screen shows; no check before the press; the signed request signs in", async () => {
+  const { v, signed } = await shown({ touch: true });
+  assert.deepEqual(calls, ["start"]);
+  const key = mainKey(v);
+  assert.equal(key.textContent, "BSign in with Berry Wallet");
+  assert.match(key.getAttribute("href")!, /^berrypay:\/\/signin\?request_uri=https%3A%2F%2Fgame\.example%2Fapi%2Fsignin%2Fnano%2F[0-9a-f]{32}$/);
+  assert.equal(v.node.querySelector(".n133s-pk"), null, "the passkey is under Other ways");
+  click(key);
+  assert.equal(mainKey(v), key, "the pressed link stays in the page, so the browser follows it");
+  assert.equal(key.textContent, "Waiting for Berry Wallet…");
+  await settle(30);
+  assert.deepEqual(calls, ["start", "check"]);
+  const who = await approve(key.getAttribute("href")!);
+  await new Promise((r) => setTimeout(r, 2100));
+  await settle(30);
+  assert.deepEqual(signed, [{ address: who.address, via: "wallet" }]);
+  assert.equal(await sessionOf(), who.address);
+});
+
+test("a young request is kept over a close; another wallet's request takes its cookie, so the first screen makes a new one", async () => {
+  const { v } = await shown({ touch: true });
+  const first = mainKey(v).getAttribute("href");
+  v.stop();
+  v.reset();
+  await settle(30);
+  assert.equal(mainKey(v).getAttribute("href"), first);
+  assert.deepEqual(calls, ["start"], "one request for two looks at the screen");
+  other(v);
+  click(v.node.querySelector('[data-way="nanchat"]'));
+  await settle(30);
+  click(v.node.querySelector(".n133s-back"));
+  click(v.node.querySelector(".n133s-back"));
+  await settle(30);
+  assert.notEqual(mainKey(v).getAttribute("href"), first, "the first request's cookie is gone: its link is not offered");
+  assert.equal(calls.filter((c) => c === "start").length, 3);
+});
+
+test("Another wallet: Berry Wallet's request as a nano: link, and it signs in", async () => {
+  const { v, signed } = await shown({ touch: true });
+  other(v);
+  click(byText(v.node, "Another wallet"));
+  await settle(30);
+  const open = byText(v.node, "Open a wallet") as HTMLAnchorElement;
+  assert.match(open.getAttribute("href")!, /^nano:\/\/signin\?request_uri=/);
+  assert.equal(calls.filter((c) => c === "start").length, 1, "the same request");
+  const who = await approve(open.getAttribute("href")!);
+  await new Promise((r) => setTimeout(r, 2100));
+  await settle(30);
+  assert.deepEqual(signed, [{ address: who.address, via: "wallet" }]);
+});
+
+test("a reload during the wallet visit: the next page finishes the request that was opened, one time only", async () => {
+  const before = await shown({ touch: true });
+  click(mainKey(before.v));
+  const link = mainKey(before.v).getAttribute("href")!;
+  await settle(30); // the first check: nothing yet
+  before.v.stop(); // the phone dropped the page
+  const who = await approve(link);
+  const after = view();
+  assert.deepEqual(await after.v.resume(), { address: who.address, via: "wallet" });
+  assert.equal(await sessionOf(), who.address);
+  const later = view();
+  calls = [];
+  assert.equal(await later.v.resume(), null);
+  assert.deepEqual(calls, [], "nothing waits any more");
+});
+
+test("a request that was only shown is not remembered: a reload finishes nothing", async () => {
+  await shown({ touch: true });
+  calls = [];
+  assert.equal(await view().v.resume(), null);
+  assert.deepEqual(calls, []);
 });
 
 test("no PRF: the passkey goes last, 'Not on this browser'; its press says so in plain words and offers the wallet apps", async () => {
   device.prf = "no";
   const { v } = view();
   await settle();
+  other(v);
   const pk = v.node.querySelector(".n133s-pk")!;
   assert.match(pk.textContent!, /Not on this browser/);
   assert.ok(v.node.querySelector(".n133s-tile")!.compareDocumentPosition(pk) & 4, "the wallets come first");
@@ -119,13 +222,14 @@ test("no PRF: the passkey goes last, 'Not on this browser'; its press says so in
   await settle();
   assert.equal(v.node.querySelector(".n133s-step")?.textContent, "Not on this device yet");
   assert.equal(v.node.querySelector(".n133s-fault")?.getAttribute("data-fault"), "no-prf");
-  assert.equal(v.node.querySelectorAll(".n133s-tile").length, 3);
+  assert.equal(v.node.querySelectorAll(".n133s-tile").length, 3, "all three wallet apps after a passkey's fault");
   assert.equal(device.gets + device.created.length, 0, "the device was never asked");
 });
 
 test("Use my passkey: the device's PRF answer becomes the scheme's address, and the real handler signs it in", async () => {
   const { v, signed } = view();
   await settle();
+  other(v);
   click(v.node.querySelector(".n133s-pk"));
   click(byText(v.node, "Use my passkey"));
   await settle(60);
@@ -140,6 +244,7 @@ test("Use my passkey: the device's PRF answer becomes the scheme's address, and 
 test("Make a passkey: made, then used; the spare key shows its code only at the press, then the player is signed in", async () => {
   const { v, signed } = view();
   await settle();
+  other(v);
   click(v.node.querySelector(".n133s-pk"));
   assert.equal(byText(v.node, "Make a passkey")?.className.includes("n133s-primary"), true, "a new visitor's main key is Make");
   click(byText(v.node, "Make a passkey"));
@@ -158,6 +263,7 @@ test("Make a passkey: made, then used; the spare key shows its code only at the 
   // Next visit: "Use my passkey" is the main key, and no spare key shows for an account opened before.
   const again = view();
   await settle();
+  other(again.v);
   click(again.v.node.querySelector(".n133s-pk"));
   assert.equal(byText(again.v.node, "Use my passkey")?.className.includes("n133s-primary"), true);
 });
@@ -166,6 +272,7 @@ test("a passkey with no copy (a security key): the spare key cannot be skipped, 
   device.flags = 0x05;
   const { v, signed } = view();
   await settle();
+  other(v);
   click(v.node.querySelector(".n133s-pk"));
   click(byText(v.node, "Make a passkey"));
   await settle(60);
@@ -180,19 +287,21 @@ test("a passkey with no copy (a security key): the spare key cannot be skipped, 
   assert.equal(signed.length, 1);
   // The same passkey in a browser that never signed in with it (no memo): the step shows at Use my passkey, with no Later.
   win.localStorage.clear();
-  const other = view();
+  const elsewhere = view();
   await settle();
-  click(other.v.node.querySelector(".n133s-pk"));
-  click(byText(other.v.node, "Use my passkey"));
+  other(elsewhere.v);
+  click(elsewhere.v.node.querySelector(".n133s-pk"));
+  click(byText(elsewhere.v.node, "Use my passkey"));
   await settle(60);
-  assert.equal(other.v.node.querySelector(".n133s-step")?.textContent, "Keep a spare key");
-  assert.equal(byText(other.v.node, "Later"), undefined);
-  assert.equal(other.signed.length, 0);
+  assert.equal(elsewhere.v.node.querySelector(".n133s-step")?.textContent, "Keep a spare key");
+  assert.equal(byText(elsewhere.v.node, "Later"), undefined);
+  assert.equal(elsewhere.signed.length, 0);
   // ...and a passkey WITH a copy that this browser never saw signs in with no step, as before.
   win.localStorage.clear();
   device.flags = 0x1d;
   const synced = view();
   await settle();
+  other(synced.v);
   click(synced.v.node.querySelector(".n133s-pk"));
   click(byText(synced.v.node, "Use my passkey"));
   await settle(60);
@@ -203,6 +312,7 @@ test("a passkey that gives no PRF answer at use: the plain 'no PRF' words, and n
   device.answer = null;
   const { v, signed } = view();
   await settle();
+  other(v);
   click(v.node.querySelector(".n133s-pk"));
   click(byText(v.node, "Use my passkey"));
   await settle(40);
@@ -210,20 +320,18 @@ test("a passkey that gives no PRF answer at use: the plain 'no PRF' words, and n
   assert.equal(signed.length, 0);
 });
 
-test("a wallet: the start goes to the handler; with a mouse the game's QR hook draws the link, on a touch screen one key opens the app", async () => {
+test("the first screen with a mouse is the QR code of Berry's link; Nautilus under Other ways keeps its code and its link", async () => {
   const drawn: string[] = [];
-  const { v } = view({ qr: (text) => (drawn.push(text), document.createElement("canvas")) });
-  await settle();
-  click(v.node.querySelectorAll(".n133s-tile")[0]);
-  await settle(30);
-  assert.equal(v.node.querySelector(".n133s-step")?.textContent, "Berry Wallet");
-  assert.match(drawn[0], /^berrypay:\/\/signin\?request_uri=https%3A%2F%2Fgame\.example%2Fapi%2Fsignin%2Fnano%2F[0-9a-f]{32}$/);
-  assert.match(v.node.querySelector(".n133s-status")!.textContent!, /Waiting for Berry Wallet/);
+  const qr = (text: string) => (drawn.push(text), document.createElement("canvas"));
+  const { v } = await shown({ touch: false, qr });
+  assert.match(drawn.at(-1)!, /^berrypay:\/\/signin\?request_uri=/);
+  assert.deepEqual(calls, ["start", "check"], "a code that shows is checked");
   v.stop();
 
   const touch = view({ touch: true });
   await settle();
-  click(touch.v.node.querySelectorAll(".n133s-tile")[2]);
+  other(touch.v);
+  click(touch.v.node.querySelector('[data-way="nautilus"]'));
   await settle(30);
   const open = byText(touch.v.node, "Open Nautilus") as HTMLAnchorElement;
   assert.match(open.getAttribute("href")!, /^nanoauth:/);
@@ -231,32 +339,29 @@ test("a wallet: the start goes to the handler; with a mouse the game's QR hook d
   assert.equal(byText(touch.v.node, "Show a QR code"), undefined, "no qr hook: a touch screen offers no QR code");
   touch.v.stop();
 
-  // A tablet whose wallet is on a phone: with the game's qr hook, "Show a QR code" draws the same request's link, and "Open on this device" goes back.
-  const tablet = view({ touch: true, qr: (text) => (drawn.push(text), document.createElement("canvas")) });
-  await settle();
-  click(tablet.v.node.querySelectorAll(".n133s-tile")[2]);
+  // A tablet whose wallet is on a phone: "QR code" draws the same request's link.
+  const tablet = await shown({ touch: true, qr });
+  const link = mainKey(tablet.v).getAttribute("href");
+  click(tablet.v.node.querySelector(".n133s-qrkey"));
   await settle(30);
-  const before = drawn.length;
-  click(byText(tablet.v.node, "Show a QR code")!);
-  assert.equal(drawn.length, before + 1);
-  assert.match(drawn[before], /^nanoauth:/);
-  assert.equal(byText(tablet.v.node, "Open Nautilus"), undefined);
-  assert.match(tablet.v.node.textContent!, /Scan this with Nautilus on another device\. Then approve the sign-in\./);
-  assert.match(tablet.v.node.textContent!, /Check that Nautilus shows this code: [A-Z2-9]{4}-[A-Z2-9]{4}/);
-  click(byText(tablet.v.node, "Open on this device")!);
-  assert.ok(byText(tablet.v.node, "Open Nautilus"));
-  tablet.v.stop();
+  assert.equal(drawn.at(-1), link);
+  assert.match(tablet.v.node.textContent!, /Scan with Berry Wallet.*Scan only if you opened this page\./);
+  click(tablet.v.node.querySelector(".n133s-back"));
+  assert.equal(mainKey(tablet.v).getAttribute("href"), link);
 });
 
 test("a wallet on a computer: Nautilus's sign-in link (about 480 bytes) is a QR code that jsQR reads back; a qr hook that throws gives the sheet's own words, never its message", async () => {
   const { qrModules, qrSvg } = await import("../src/shop/panel/qr.js");
   const { default: jsQR } = await import("jsqr");
-  for (const [i, way] of [[0, "berry"], [1, "nanchat"], [2, "nautilus"]] as const) {
+  for (const way of ["berry", "nanchat", "nautilus"] as const) {
     const links: string[] = [];
-    const { v } = view({ touch: false, qr: (text) => (links.push(text), qrSvg(text, "QR") as unknown as HTMLElement) });
-    await settle();
-    click(v.node.querySelectorAll(".n133s-tile")[i]);
-    await settle(30);
+    const { v } = await shown({ touch: false, qr: (text) => (links.push(text), qrSvg(text, "QR") as unknown as HTMLElement) });
+    if (way !== "berry") {
+      links.length = 0;
+      other(v);
+      click(v.node.querySelector(`[data-way="${way}"]`));
+      await settle(30);
+    }
     const svg = v.node.querySelector(".n133s-qr svg");
     assert.ok(svg, `${way}: a QR code`);
     assert.doesNotMatch(v.node.textContent!, /qrModules|longer than|more than a QR/, `${way}: no encoder text`);
@@ -278,7 +383,8 @@ test("a wallet on a computer: Nautilus's sign-in link (about 480 bytes) is a QR 
   // A game's qr hook that throws (an old encoder, a text too long for any code): the sheet's own words for a phone, the steps go on.
   const { v } = view({ touch: false, qr: () => { throw new Error("qrModules: the text is longer than this QR code holds (213 bytes)"); } });
   await settle();
-  click(v.node.querySelectorAll(".n133s-tile")[2]);
+  other(v);
+  click(v.node.querySelector('[data-way="nautilus"]'));
   await settle(30);
   assert.equal(v.node.querySelector(".n133s-step")?.textContent, "Nautilus");
   assert.ok(v.node.querySelector(".n133s-qr-none"), "the words in place of the code");
@@ -293,6 +399,7 @@ test("the sheet: open() resolves with the player after a sign-in, null after Esc
   const host = document.createElement("div");
   document.body.append(host);
   const sheet = panel.mountPlayerSignin(host, { name: "Game Example", scheme: SAMPLE, fetch: fakeFetch, closeAfterMs: 0 });
+  made.push(sheet);
   const dialog = host.querySelector("[role=dialog]")!;
   assert.equal(dialog.getAttribute("aria-modal"), "true");
   assert.equal(sheet.isOpen, false);
@@ -304,6 +411,7 @@ test("the sheet: open() resolves with the player after a sign-in, null after Esc
 
   const second = sheet.open();
   await settle();
+  click(byText(host, "Other ways"));
   click(host.querySelector(".n133s-pk"));
   click(byText(host, "Use my passkey"));
   const player = await second;
@@ -312,71 +420,6 @@ test("the sheet: open() resolves with the player after a sign-in, null after Esc
   assert.equal(sheet.isOpen, false, "it closed after the sign-in");
   sheet.destroy();
   assert.equal(host.children.length, 0);
-});
-
-test("the sheet keeps the keyboard focus when the passkey check answers and the ways are drawn again: the same choice, never taken from elsewhere", async () => {
-  // The device's answer waits until the test lets it go, so the redraw comes after the focus moved.
-  let answer!: () => void;
-  const late = () => {
-    const gate = new Promise<void>((r) => (answer = r));
-    (win as unknown as { PublicKeyCredential: { getClientCapabilities(): Promise<unknown> } }).PublicKeyCredential.getClientCapabilities = async () => (await gate, { "extension:prf": true });
-  };
-  const host = document.createElement("div");
-  const outside = document.createElement("input");
-  document.body.append(host, outside);
-  const isIn = (el: Element | null) => !!el && el.isConnected && host.contains(el);
-
-  // 1. Opened: the first choice (the passkey's row) has the focus; the answer redraws it; the NEW row has it.
-  late();
-  let sheet = panel.mountPlayerSignin(host, { name: "Game Example", scheme: SAMPLE, fetch: fakeFetch });
-  void sheet.open();
-  const before = document.activeElement;
-  assert.ok(before?.classList.contains("n133s-pk"), "open() focuses the passkey's row");
-  answer();
-  await settle();
-  assert.notEqual(host.querySelector(".n133s-pk"), before, "the ways were drawn again");
-  assert.ok(isIn(document.activeElement), "the focus is still in the sheet");
-  assert.ok(document.activeElement?.classList.contains("n133s-pk"), "on the same choice");
-  // Escape still reaches the sheet.
-  document.activeElement!.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as unknown as Event);
-  assert.equal(sheet.isOpen, false, "Escape closed it");
-  sheet.destroy();
-
-  // 2. The player moved to Nautilus's tile before the answer: the focus stays on Nautilus's tile.
-  late();
-  sheet = panel.mountPlayerSignin(host, { name: "Game Example", scheme: SAMPLE, fetch: fakeFetch });
-  void sheet.open();
-  (host.querySelector('[data-way="nautilus"]') as HTMLElement).focus();
-  answer();
-  await settle();
-  assert.ok(isIn(document.activeElement));
-  assert.equal((document.activeElement as HTMLElement).dataset.way, "nautilus");
-  sheet.destroy();
-
-  // 3. The focus is on another control (the close key, the game's own input): the redraw never takes it.
-  for (const where of ["close", "outside"] as const) {
-    late();
-    sheet = panel.mountPlayerSignin(host, { name: "Game Example", scheme: SAMPLE, fetch: fakeFetch });
-    void sheet.open();
-    const target = where === "close" ? (host.querySelector(".n133s-close") as HTMLElement) : outside;
-    target.focus();
-    answer();
-    await settle();
-    assert.equal(document.activeElement, target, `the focus stays on ${where}`);
-    sheet.destroy();
-  }
-  // 4. No PRF: the passkey's row moves to the end, and keeps the focus.
-  device.prf = "no";
-  installDevice();
-  late();
-  (win as unknown as { PublicKeyCredential: { getClientCapabilities(): Promise<unknown> } }).PublicKeyCredential.getClientCapabilities = async () => ({ "extension:prf": false });
-  sheet = panel.mountPlayerSignin(host, { name: "Game Example", scheme: SAMPLE, fetch: fakeFetch });
-  void sheet.open();
-  await settle();
-  assert.ok(isIn(document.activeElement), "the focus is in the sheet after the 'no PRF' redraw");
-  assert.ok(document.activeElement?.classList.contains("n133s-pk"));
-  sheet.destroy();
-  outside.remove();
 });
 
 test("hostFits: the passkey's id on its own host and subdomains only, never an IP address", () => {
@@ -393,8 +436,59 @@ test("previewHost: no passkey by default on *.workers.dev, where a passkey would
   assert.equal(panel.previewHost("game.example"), false);
   assert.equal(panel.previewHost("notworkers.dev"), false);
   for (const [passkey, shown] of [[undefined, false], [true, true]] as const) {
-    const view = panel.signInView({ name: "My Game", scheme: SAMPLE, rpId: "my-game.me.workers.dev", passkey, fetch: fakeFetch });
-    assert.equal(view.node.querySelector(".n133s-pk") !== null, shown, `passkey ${passkey}`);
-    view.stop();
+    const screen = panel.signInView({ name: "My Game", scheme: SAMPLE, rpId: "my-game.me.workers.dev", passkey, fetch: fakeFetch });
+    click(byText(screen.node, "Other ways"));
+    assert.equal(screen.node.querySelector(".n133s-pk") !== null, shown, `passkey ${passkey}`);
+    screen.stop();
   }
+});
+
+test("a reload before the wallet has signed: the next sheet offers the same request, and its approval signs in", async () => {
+  const gone = await shown({ touch: true });
+  click(mainKey(gone.v));
+  const link = mainKey(gone.v).getAttribute("href")!;
+  await settle(30);
+  gone.v.stop(); // the phone dropped the page
+  calls = [];
+  const { v, signed } = await shown({ touch: true });
+  assert.equal(mainKey(v).getAttribute("href"), link);
+  assert.equal(calls.includes("start"), false, "a new request would take the cookie of the one that waits");
+  const who = await approve(link);
+  await new Promise((r) => setTimeout(r, 2100));
+  await settle(30);
+  assert.deepEqual(signed, [{ address: who.address, via: "wallet" }]);
+});
+
+test("an answer that comes after the player moved on still signs in: the server made the session with it", async () => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  const slow = (async (input: string, init?: RequestInit) => {
+    const res = await fakeFetch(input, init);
+    if (input.endsWith("/check")) await held;
+    return res;
+  }) as typeof fetch;
+  const { v, signed } = await shown({ touch: true, fetch: slow });
+  const who = await approve(mainKey(v).getAttribute("href")!);
+  click(mainKey(v));
+  await settle(30);
+  other(v);
+  release();
+  await settle(30);
+  assert.deepEqual(signed, [{ address: who.address, via: "wallet" }]);
+});
+
+test("after a sign-in that a reload finished, the key makes a new request again (a sign-out needs no reload)", async () => {
+  const gone = await shown({ touch: true });
+  click(mainKey(gone.v));
+  const link = mainKey(gone.v).getAttribute("href")!;
+  await settle(30);
+  gone.v.stop();
+  await approve(link);
+  const { v } = view({ touch: true });
+  assert.ok(await v.resume());
+  calls = [];
+  v.reset();
+  await settle(30);
+  assert.deepEqual(calls, ["start"]);
+  assert.notEqual(mainKey(v).getAttribute("href"), link);
 });

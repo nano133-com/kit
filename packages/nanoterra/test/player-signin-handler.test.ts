@@ -184,6 +184,20 @@ test("a way the game does not offer is refused; the passkey route can be off", a
   assert.equal(await signin.handle(new Browser().request("/api/signin/passkey", signinBody(HOST, VECTORS[0].seed, clock))), null);
 });
 
+test("sign-out drops the starter cookie: a request that was approved and never delivered cannot sign this browser in afterwards", async () => {
+  const { call, wallet, signin } = setup();
+  const b = new Browser();
+  const start = await call(b, "/api/signin/start", {});
+  const read = await wallet(`/api/signin/nano/${start.body.id}`);
+  const player = account("berry player");
+  const message = nanoSigninMessage(read!.body, player.address);
+  const answer = await wallet(`/api/signin/nano/${start.body.id}`, { protocol: "nano-signin-v1", requestId: start.body.id, address: player.address, signatureType: "nano-ed25519-blake2b-sha256", message, signature: signBytes(player.privateKey, sha256(message)) });
+  assert.equal(answer?.status, 204);
+  await call(b, "/api/signout", {});
+  assert.equal((await call(b, "/api/signin/check", { id: start.body.id })).body.status, "elsewhere");
+  assert.equal(await signin.player(b.request("/api/me")), null);
+});
+
 test("sessions: sign-out ends this one, a session ends after its days, signIn makes the game's own (nanoterra) one, https uses __Host-", async () => {
   const { call, signin } = setup();
   const b = new Browser();

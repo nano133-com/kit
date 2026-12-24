@@ -18,8 +18,22 @@ export type PlayerSigninWords = {
   title: string;
   /** The close key's name for a screen reader. */
   close: string;
-  /** The first line of the ways. */
+  /** The first line of the first screen. */
   lead: string;
+  /** The first screen's one key ("Berry Wallet"). */
+  signInWith: (wallet: string) => string;
+  /** The key that shows the QR code, under it. */
+  qrKey: string;
+  /** The key to the passkey and the other wallets, and that screen's title. */
+  otherWays: string;
+  /** The link to get the wallet. */
+  getWallet: (wallet: string) => string;
+  /** In place of `lead` while the page waits for the wallet. */
+  approveBack: string;
+  /** Under the first screen's QR code. */
+  scanShort: (wallet: string) => string;
+  /** Under it: a code that another person shows you signs THEM in. */
+  scanOnlyYours: string;
   usePasskey: string;
   /** Under "Use a passkey". */
   passkeyHint: string;
@@ -105,6 +119,7 @@ export type PlayerSigninWords = {
   otherWay: string;
   expired: string;
   usedElsewhere: string;
+  usedAlready: string;
   tooManyChecks: string;
 };
 
@@ -114,7 +129,14 @@ export type PlayerSigninWordsOption = Partial<Omit<PlayerSigninWords, "faults">>
 export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   title: "Sign in",
   close: "Close",
-  lead: "No password and no payment.",
+  lead: "Free. No password.",
+  signInWith: (wallet) => `Sign in with ${wallet}`,
+  qrKey: "QR code",
+  otherWays: "Other ways",
+  getWallet: (wallet) => `Get ${wallet}`,
+  approveBack: "Approve it, then come back.",
+  scanShort: (wallet) => `Scan with ${wallet}`,
+  scanOnlyYours: "Scan only if you opened this page.",
   usePasskey: "Use a passkey",
   passkeyHint: "Face ID, Touch ID or your device PIN",
   passkeyOff: "Not on this browser",
@@ -185,6 +207,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   otherWay: "Choose another way",
   expired: "This sign-in expired.",
   usedElsewhere: "This sign-in was used in another browser. Start again.",
+  usedAlready: "This sign-in was used already. Start again.",
   tooManyChecks: "Too many checks. Waiting a moment…",
 };
 

@@ -527,6 +527,101 @@
   display: none;
 }
 
+/* ---- the first screen: one key for the main wallet, then small keys ---- */
+
+.n133-signin .n133s-main {
+  gap: 12px;
+  min-height: 62px;
+  border-radius: 16px;
+  font-size: 17px;
+}
+
+.n133-signin .n133s-main .n133s-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.n133-signin .n133s-main[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.n133-signin .n133s-main.is-waiting {
+  border: 2px solid var(--gem);
+}
+
+.n133-signin .n133s-spin {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--line);
+  border-top-color: var(--gem);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .n133-signin .n133s-spin {
+    animation: n133s-spin 1s linear infinite;
+  }
+}
+
+@keyframes n133s-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.n133-signin .n133s-row {
+  display: flex;
+  gap: 10px;
+}
+
+.n133-signin .n133s-row > * {
+  flex: 1;
+}
+
+.n133-signin .n133s-qrkey {
+  gap: 8px;
+}
+
+.n133-signin a.n133s-get {
+  justify-content: center;
+  align-self: center;
+  color: var(--ink-soft);
+}
+
+.n133-signin .n133s-scan {
+  margin: 0;
+  font: 750 17px/1.3 var(--font);
+  text-align: center;
+}
+
+.n133-signin .n133s-mid {
+  margin-top: -6px;
+  text-align: center;
+}
+
+/* The QR code's place before the request has come: the sheet does not jump. */
+.n133-signin .n133s-qr-wait {
+  align-self: center;
+  width: min(calc(var(--n133-qr-size, 336px) + 24px), 100%);
+  aspect-ratio: 1;
+}
+
+.n133-signin .n133s-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The focus ring. While the pad is the last input (data-n133-input="pad" on <html>), the focus shows it too: a browser may show no :focus-visible after a
    pad's move, and the sheet's own first focus is a plain focus(). :where() keeps the rule's weight as it was; a game's own rule in the kit's form
    (SPEC step 20) still wins. */

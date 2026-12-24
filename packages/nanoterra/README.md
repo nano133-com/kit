@@ -1844,7 +1844,7 @@ const player = await signin.player(request);    // the signed-in player's addres
 | `POST {base}/nanchat` | NanChat's relay server | its signature (always 200; a refusal starts "NOT signed in"); limited in total and per nonce, never per visitor |
 | `POST {base}/check` `{ id, way }` | the page, every 2 s | `{ status }`: `waiting`, `expired`, `elsewhere` (another browser started it), `used`, or `signedin` with `address` and the session cookie |
 | `POST {base}/passkey` `{ address, at, signature, turnstile? }` | the page | the passkey purse's signature: `{ status: "signedin", address }` and the session cookie |
-| `POST /api/signout` | the page | ends this browser's session: `{ ok: true }` |
+| `POST /api/signout` | the page | ends this browser's session: `{ ok: true }` (since 0.34.0 it also drops the starter cookie) |
 
 These are the game starter's own routes and answers, so its page works unchanged. The rules:
 
@@ -1857,7 +1857,7 @@ These are the game starter's own routes and answers, so its page works unchanged
 - **The session** is the starter's: the cookie `session` (`__Host-session` on https; HttpOnly, SameSite=Lax, 30 days). The store keeps only the SHA-256 of
   its token and `via`: `"wallet"`, `"passkey"` or `"nanoterra"`.
 - `signin.session(request)` gives `{ address, createdAt, via }`; `signin.signIn(request, address, "nanoterra")` makes a session for the game's own code
-  exchange and returns the Set-Cookie value; `signin.signOut(request)` likewise; `signin.forget(player)` is for **"Delete my data"** (every session, signed
+  exchange and returns the Set-Cookie value; `signin.signOut(request)` likewise (its value clears the session only; the `POST` route drops the starter cookie too); `signin.forget(player)` is for **"Delete my data"** (every session, signed
   request and once-only row of the player); `signin.clean()` is for a cron.
 - **`sharedPaths: true`** for a game whose own admin signs in on the same paths (the starter's `scope: "admin"`): the admin's calls, and a wallet's call for a
   request this store does not hold, answer null, and the game's admin code answers them. A game that uses the package's admin sign-in (`/admin-signin`, on its own
@@ -1900,7 +1900,15 @@ const signin = mountPlayerSignin(document.body, {
 const player = await signin.open();              // the shop's "sign in first": the player, or null when the sheet closed
 ```
 
-- **Passkey first** ("Use a passkey", "Face ID, Touch ID or your device PIN"), then the three wallet apps as tiles. The passkey step has "Use my passkey" and
+- **One key first** (since 0.34.0): "Sign in with Berry Wallet", then "QR code", "Other ways" and "Get Berry Wallet". The wallet's request is made when
+  the sheet shows, so the key is the wallet's `berrypay:` link and one press opens the app; the page asks the server only after that press, or while the
+  QR code shows. With a mouse (and a `qr` hook) the first screen is the QR code. The key's request is kept for 4 minutes over a close and an open, then
+  replaced. A QR code that shows is never swapped: it ends after 5 minutes with "Try again". A game whose `ways` leave out Berry Wallet gets the older first screen: the passkey, then the wallet apps as tiles.
+- **A reload during the wallet visit** (since 0.34.0): a phone can drop the page while the wallet app is in front. The page remembers the request that
+  was opened and `mountPlayerSignin` finishes it when it is mounted: it calls `onSignedIn`, else it loads the page once more (the game's own reads are
+  from before the sign-in). Mount the sheet when the page starts. While an opened request waits, the sheet offers that one again.
+- **Other ways:** "Use a passkey" ("Face ID, Touch ID or your device PIN"), NanChat, Nautilus and "Another wallet" (Berry's request as a `nano:`
+  link). The passkey step has "Use my passkey" and
   "Make a passkey"; the main key is "Use" in a browser that made or used one before, and the device refuses a second passkey here ("This device has your
   passkey already. Use it."). A new passkey is used at once (its seed comes from a USE, never from the answer at create); a browser that allows one prompt
   per press shows one key, "Open my passkey".
@@ -1924,9 +1932,10 @@ const player = await signin.open();              // the shop's "sign in first": 
 - **What `mountPlayerSignin` gives:** `open()` (above; a second call while the sheet is open gets the same promise), `close()`, `isOpen` (read it in
   the game's own key handler: the sheet has no `onOpen` or `onClose` hook) and `destroy()` (removes the sheet and stops every wait).
 - **The game's own keys.** The sheet is a `div`, not a `<dialog>`: a key pressed in it still reaches a listener on `window`. A game that listens
-  there must not act while `signin.isOpen` (or the shop's sheet) is true. The first focus is on the first way to sign in, so Space or Enter chooses it.
-- `signInView(options)` is the same content for a game with a sheet of its own (`{ node, stop, reset }`).
-- The focus stays in the sheet (since 0.17.1): when the passkey check answers and the ways are drawn again, the same choice gets the focus back; a
+  there must not act while `signin.isOpen` (or the shop's sheet) is true. The first focus is on the Berry Wallet key, so Enter chooses it.
+- `signInView(options)` is the same content for a game with a sheet of its own (`{ node, stop, reset, resume }`). Call `reset()` each time the sheet
+  shows, `stop()` when it closes and `resume()` once when the page starts (it gives the player of a sign-in that a reload cut off, or null).
+- The focus stays in the sheet (since 0.17.1): when a screen is drawn again (the request comes, the passkey check answers), the same choice gets the focus back; a
   focus on another control is never taken. A game's own focus keeper (Coin Bees' `holdFocus`) can go.
 - Phone first (since 0.9.3 by default): every text 16 px or more, and every key, wallet tile, link, the back key and the close key 48 px or more each way
   ("Last used" sits in the flow, under a wallet's name or at the end of the passkey's row). The sheet comes from the bottom on a phone held upright, and is
@@ -1936,8 +1945,8 @@ const player = await signin.open();              // the shop's "sign in first": 
 - The page loads the purse's signing code (`@nano133/signin/purse`, 40 kB gzip) only when a passkey signs in. **A bundler still writes that file
   with `passkey: false`** (a `purse-*.js` of about 105 kB: the import is in the sheet's code), and the page never asks for it. On each build Vite
   (Rollup) can print "Use of direct `eval`" for `nanocurrency-web`, the purse's Nano library. That is a warning, not a failed build.
-- The browser remembers, in `localStorage["n133.player-signin.v1:<rpId>"]`, the ids of its passkeys, which were made here and never opened, and the last
-  way: no secret and no address.
+- The browser remembers, in `localStorage["n133.player-signin.v1:<rpId>"]`, the ids of its passkeys, which were made here and never opened, the last
+  way, and the id and link of a wallet request that was opened and has no answer yet: no secret and no address of the player.
 
 **Its words** (since 0.9.3). `words` on `mountPlayerSignin` and `signInView` changes any word of the sheet, for the game's own words or language: the keys
 of `PlayerSigninWords` (the defaults are `PLAYER_SIGNIN_WORDS`), any of them, over the defaults. A text with a value in it is a function of that value, and

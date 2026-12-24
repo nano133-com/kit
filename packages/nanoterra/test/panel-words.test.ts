@@ -194,7 +194,7 @@ test("a game's words reach the sign-in sheet: a text, a function, and one fault 
   void sheet.open();
   assert.equal(host.querySelector(".n133s-title")!.textContent, "Anmelden");
   assert.equal(host.querySelector(".n133s-lead")!.textContent, "Kein Passwort.");
-  assert.equal(host.querySelector(".n133s-or")!.textContent, "Choose your wallet", "a key left out keeps its default");
+  assert.equal(host.querySelector(".n133s-get")!.textContent, "Get Berry Wallet", "a key left out keeps its default");
   assert.deepEqual(signinPanel.faultWords("cancelled", "game.example", words), { title: "Abgebrochen", text: "Kein Passkey.", next: "stay" });
   assert.equal(signinPanel.faultWords("unsupported", "game.example", words).title, "No passkeys here");
   assert.equal(signinPanel.playerSigninWords(words).waitingFor("NanChat"), "Warte auf NanChat…");

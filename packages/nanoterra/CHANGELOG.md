@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.34.0 (2026-12-24)
+
+- **The player's sign-in: one key** (`/player-signin/panel`). The first screen is "Sign in with Berry Wallet", then "QR code", "Other ways" and
+  "Get Berry Wallet". The wallet's request is made when the sheet shows, so the key is the wallet's own link and one press opens the app (it was two:
+  the tile, then "Open Berry Wallet"). With a mouse the QR code shows at once. The passkey, NanChat, Nautilus and "Another wallet" are under "Other
+  ways". A game whose `ways` leave out Berry Wallet gets the older first screen.
+- **A reload no longer loses a wallet sign-in.** A phone can drop the page while the wallet app is in front. The page remembers the request that was
+  opened (its id and link; a session still needs the server's cookie), and `mountPlayerSignin` finishes it when the page starts: it calls `onSignedIn`, else
+  it loads the page once more. While an opened
+  request waits, the sheet offers that one again and makes no new one until the player presses the key.
+- **A game with a sheet of its own** (`signInView`): call `reset()` each time the sheet shows (it makes the request) and `resume()` once when the page
+  starts.
+- **Words:** the default `lead` is "Free. No password.". New: `signInWith`, `qrKey`, `otherWays`, `getWallet`, `approveBack`, `scanShort`,
+  `scanOnlyYours`, `usedAlready`. A game that set a long `lead` can drop it.
+- **Sign-out** (`/player-signin`): `POST /api/signout` also drops the starter cookie, so a request that was approved and never delivered cannot sign
+  the browser in again.
+- **Server code:** nothing to change. A start now counts when the sheet shows with no young request (20 in 10 minutes for one visitor, as before).
+
 ## 0.33.0 (2026-12-23)
 
 - **The payment scan reads every waiting payment** (`/shop`). The server never receives a payment (it holds no key), so each one waits on the

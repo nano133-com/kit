@@ -368,7 +368,10 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
       if (!sameOrigin(req)) return fail(403, "This call must come from the game's own page.");
       if (path === signOutPath) {
         // A body that is not JSON (an older page) signs out too.
-        return json({ ok: true }, 200, { "Set-Cookie": await signOut(req) });
+        const out = json({ ok: true }, 200, { "Set-Cookie": await signOut(req) });
+        // The starter cookie goes too: a request that was approved and never delivered must not sign this browser in again.
+        out.headers.append("Set-Cookie", cookieHeader(req, starterName, "", 0));
+        return out;
       }
       if (!b) return fail(400, "That request is not readable.");
       if (path === `${base}/check`) {
