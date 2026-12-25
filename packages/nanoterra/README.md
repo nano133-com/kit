@@ -1902,7 +1902,7 @@ const player = await signin.open();              // the shop's "sign in first": 
 
 - **One key first** (since 0.34.0): "Sign in with Berry Wallet", then "QR code", "Other ways" and "Get Berry Wallet". The wallet's request is made when
   the sheet shows, so the key is the wallet's `berrypay:` link and one press opens the app; the page asks the server only after that press, or while the
-  QR code shows. With a mouse (and a `qr` hook) the first screen is the QR code. The key's request is kept for 4 minutes over a close and an open, then
+  QR code shows. With a mouse (and a `qr` hook) the first screen is the QR code; since 0.35.0 a Mac has "Open on this Mac" under it too. The key's request is kept for 4 minutes over a close and an open, then
   replaced. A QR code that shows is never swapped: it ends after 5 minutes with "Try again". A game whose `ways` leave out Berry Wallet gets the older first screen: the passkey, then the wallet apps as tiles.
 - **A reload during the wallet visit** (since 0.34.0): a phone can drop the page while the wallet app is in front. The page remembers the request that
   was opened and `mountPlayerSignin` finishes it when it is mounted: it calls `onSignedIn`, else it loads the page once more (the game's own reads are

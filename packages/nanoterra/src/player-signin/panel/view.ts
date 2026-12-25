@@ -146,6 +146,8 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   const passkeyOn = options.passkey ?? !previewHost(rpId);
   const scheme = passkeyOn ? checkScheme(options.scheme as PasskeyScheme) : null;
   const touch = () => options.touch ?? (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+  /** A Mac (an iPad that reports a Mac has a touch screen). Berry Wallet runs on the Macs with an Apple chip, and no page can tell that chip. */
+  const onMac = () => typeof navigator !== "undefined" && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
   const w = playerSigninWords(options.words);
 
   let stopped = false;
@@ -395,12 +397,14 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     if (qrSide()) {
       // No request and none on its way (a failed start, or a sheet of the game's own that did not call reset()): a key makes one.
       const none = () => (preparing ? h("div", { class: "n133s-qr n133s-qr-wait" }) : h("div", { class: "n133s-keys" }, key(w.showQr, make, "primary")));
+      // The same request as the QR code, for a wallet on this Mac.
+      const here = s && !touch() && onMac() ? h("a", { class: "n133s-btn n133s-plain n133s-onmac", href: s.link, onclick: walletOpened }, w.openMac) : null;
       fill(
         swapped ? backKey(showFirst) : null,
         s ? qrBox(s.link, name) : none(),
         h("p", { class: "n133s-scan" }, w.scanShort(name)),
         h("p", { class: "n133s-fine n133s-mid" }, w.scanOnlyYours),
-        h("div", { class: "n133s-row" }, other),
+        h("div", { class: "n133s-row" }, here, other),
         get,
       );
       return;

@@ -34,6 +34,8 @@ export type PlayerSigninWords = {
   scanShort: (wallet: string) => string;
   /** Under it: a code that another person shows you signs THEM in. */
   scanOnlyYours: string;
+  /** With a mouse on a Mac: the key under the QR code that opens the wallet on that Mac. */
+  openMac: string;
   usePasskey: string;
   /** Under "Use a passkey". */
   passkeyHint: string;
@@ -137,6 +139,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   approveBack: "Approve it, then come back.",
   scanShort: (wallet) => `Scan with ${wallet}`,
   scanOnlyYours: "Scan only if you opened this page.",
+  openMac: "Open on this Mac",
   usePasskey: "Use a passkey",
   passkeyHint: "Face ID, Touch ID or your device PIN",
   passkeyOff: "Not on this browser",

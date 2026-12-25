@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.0 (2026-12-24)
+
+- **A Mac can open Berry Wallet from the QR screen** (`/player-signin/panel`). With a mouse on a Mac, the first screen has "Open on this Mac" next to
+  "Other ways": the same request as the QR code. Berry Wallet runs on the Macs with an Apple chip.
+- **Words:** new `openMac`. A game that translates the sheet's words adds it.
+
 ## 0.34.0 (2026-12-24)
 
 - **The player's sign-in: one key** (`/player-signin/panel`). The first screen is "Sign in with Berry Wallet", then "QR code", "Other ways" and
