@@ -6,7 +6,8 @@
 //      the older first screen: the passkey, then the wallet apps as tiles.
 //   2. "Other ways": the passkey ("Use a passkey": Face ID, Touch ID or the device PIN), the other wallet apps as tiles, and "Another wallet" (any wallet
 //      that opens a nano: link). A browser that reports no passkey PRF shows the passkey last, with "Not on this browser".
-//   3. The passkey: "Use my passkey" and "Make a passkey" (the main key is "Use" when this browser made or used one before). A new passkey is made,
+//   3. The passkey: "Use my passkey" (always the main key, since 0.37.0) and "Make a passkey". A browser that remembers no passkey says that a new one
+//      starts a new account: a second passkey has none of the first one's looks. A new passkey is made,
 //      then used at once (its seed comes from a USE, never from the answer at create: @nano133/signin/passkey); where the browser allows one prompt
 //      per press, one key "Open my passkey" finishes it. A NEW account then shows "Keep a spare key" (it can be skipped, not missed; a passkey with no copy cannot skip it). The purse signs
 //      the game's sign-in text in the page (@nano133/signin/purse, loaded only then) and the server checks it ({base}/passkey).
@@ -26,6 +27,7 @@ import { firstUse, makePasskey, openPasskey, PasskeyError, passkeyFault, passkey
 import { ApiError, createApi } from "../../admin/panel/api.js";
 import { h, shortAddress } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
+import { berryGet } from "../../wallet-get.js";
 import { checkScheme } from "../scheme-check.js";
 import { previewHost } from "../host.js";
 import { WAYS, type Way } from "../types.js";
@@ -91,18 +93,6 @@ const NS = "http://www.w3.org/2000/svg";
 /** A wallet's request lives 5 minutes. The first screen opens one that is younger than this, else it makes a new one. */
 const FRESH_MS = 4 * 60_000;
 const REQUEST_MS = 5 * 60_000;
-
-/** Where a player without Berry Wallet gets it, by the device. */
-const BERRY_GET = {
-  ios: "https://apps.apple.com/us/app/berry-wallet-secure-nano/id6746388849",
-  android: "https://play.google.com/store/apps/details?id=me.berry.wallet",
-  desktop: "https://www.berrywallet.org/",
-};
-function berryGet(): string {
-  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return BERRY_GET.ios;
-  return /Android/.test(ua) ? BERRY_GET.android : BERRY_GET.desktop;
-}
 
 /** A QR code, the key that shows it (drawn here: the shared icons have none). */
 function qrIcon(size = 20): SVGSVGElement {
@@ -490,13 +480,13 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     if (support === "no") return showFault(new PasskeyError("no-prf"));
     if (!hostFits(location.hostname, rpId)) return showFault({ name: "SecurityError" });
     const known = readMemo(rpId).ids.length > 0;
-    const use = key(w.useMine, () => void usePasskey(), known ? "primary" : "plain");
-    const make = key(w.makeOne, () => void makeNew(), known ? "plain" : "primary");
-    area.replaceChildren(
+    // "Use" leads in every browser: one that remembers none may still have a synced passkey, and a new one would be a second account.
+    fill(
       backKey(),
       title(w.passkeyTitle),
       h("p", { class: "n133s-text" }, w.passkeyText),
-      h("div", { class: "n133s-keys" }, known ? use : make, known ? make : use),
+      known ? null : h("p", { class: "n133s-text n133s-first" }, w.firstPasskey),
+      h("div", { class: "n133s-keys" }, key(w.useMine, () => void usePasskey(), "primary"), key(w.makeOne, () => void makeNew())),
     );
     say(note ?? "");
     focusFirst();

@@ -107,7 +107,7 @@
 }
 
 /* The focus ring; while the pad is the last input (data-n133-input="pad" on <html>) the focus shows it too. :where() keeps the rule's weight as it was. */
-.n133-shop :is(.n133s-key, .n133s-btn, .n133s-close, .n133s-tab, summary):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
+.n133-shop :is(.n133s-key, .n133s-btn, .n133s-close, .n133s-tab, .n133s-get, summary):is(:where(:root[data-n133-input="pad"]) :focus, :focus-visible) {
   outline: 3px solid var(--gem-dark);
   outline-offset: 2px;
 }
@@ -730,6 +730,25 @@
   gap: 4px;
   margin-top: 14px;
   color: var(--ink-soft);
+}
+
+/* what a payment needs, with the link to get a wallet */
+.n133-shop .n133s-need {
+  margin: 0;
+}
+
+.n133-shop .n133s-need a {
+  position: relative;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* a tap area of 44 px or more that moves nothing and leaves the focus ring around the words */
+.n133-shop .n133s-need a::after {
+  content: "";
+  position: absolute;
+  inset: -13px -4px;
 }
 
 .n133-shop .n133s-trust {

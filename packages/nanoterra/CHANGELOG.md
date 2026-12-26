@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.37.0 (2026-12-26)
+
+- **A returning player is not led into a second account** (`/player-signin/panel`). On a new device, or after cleared site data, the passkey step
+  had **Make a passkey** as its main key. A new passkey is a new account with none of the looks, so a player could buy a look twice. Now **Use my
+  passkey** is the main key in every browser, and a browser that remembers no passkey says: "First time here? Make a passkey. It starts a new
+  account."
+- **The pay sheet says what a payment needs** (`/shop/panel`). A player with no wallet app had no way on from the sheet. It now says "Need a wallet
+  with XNO?" with **Get Berry Wallet** (the store of the player's device, in a new tab).
+- **Words:** new `firstPasskey` (the sign-in sheet), `needWallet` and `getWallet` (the pay sheet). A game that translates the sheets' words adds
+  them. A game whose own `passkeyText` already warns about a second passkey can shorten it.
+- Nothing to change on the server.
+
 ## 0.36.0 (2026-12-25)
 
 - **The pay sheet comes back** (`/shop/panel`). A phone can drop the page while the wallet app is in front, and the new page showed nothing about the

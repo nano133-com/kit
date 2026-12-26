@@ -99,6 +99,10 @@ export type ShopWords = {
   walletOff: string;
   /** The wallet key (live). */
   wallet: string;
+  /** Under the ways to pay (since 0.37.0): what a payment needs, for a player with no wallet app. */
+  needWallet: string;
+  /** The link after it, to get Berry Wallet (since 0.37.0). */
+  getWallet: string;
   /** The QR code's name for a screen reader. */
   qrLabel: (xno: string) => string;
   /** The fold with the address to type by hand (a computer: under the QR code). */
@@ -219,6 +223,8 @@ export const SHOP_WORDS: ShopWords = {
   testNote: "Nothing can be paid here.",
   walletOff: "Wallet off: test mode",
   wallet: "Open wallet",
+  needWallet: "Need a wallet with XNO?",
+  getWallet: "Get Berry Wallet",
   qrLabel: (xno) => `QR code to pay ${xno} XNO`,
   byHand: "Enter by hand",
   otherDevice: "Pay from another device",

@@ -1912,7 +1912,8 @@ const player = await signin.open();              // the shop's "sign in first": 
   from before the sign-in). Mount the sheet when the page starts. While an opened request waits, the sheet offers that one again.
 - **Other ways:** "Use a passkey" ("Face ID, Touch ID or your device PIN"), NanChat, Nautilus and "Another wallet" (Berry's request as a `nano:`
   link). The passkey step has "Use my passkey" and
-  "Make a passkey"; the main key is "Use" in a browser that made or used one before, and the device refuses a second passkey here ("This device has your
+  "Make a passkey". "Use my passkey" is the main key in every browser (since 0.37.0), and a browser that remembers no passkey says that a new one starts
+  a new account (`words.firstPasskey`). The device refuses a second passkey here ("This device has your
   passkey already. Use it."). A new passkey is used at once (its seed comes from a USE, never from the answer at create); a browser that allows one prompt
   per press shows one key, "Open my passkey".
 - The faults, in plain words: no passkey used, no PRF, no passkeys in this browser, a password manager's answer in a form the kit does not read, another

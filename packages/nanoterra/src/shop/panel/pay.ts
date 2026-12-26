@@ -25,6 +25,7 @@
 import { h } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { usdText } from "../../looks/look.js";
+import { berryGet } from "../../wallet-get.js";
 import type { PayView } from "../handler.js";
 import { qrSvg } from "./qr.js";
 import { TRUST_LINE, priceLine, shopWords, type ShopWords } from "./words.js";
@@ -231,6 +232,10 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
   const success = h("div", { class: "n133s-success n133s-paid", hidden: true });
   /** The trust line: a claim about a payment, so it shows only while the sheet offers a way to pay (`payable`), and only on a live order (`trustShown`). */
   const trust = trustShown(order) ? h("p", { class: "n133s-trust" }, icon("lock", 16), h("span", {}, TRUST_LINE)) : null;
+  /** What a payment needs, for a player with no wallet app (since 0.37.0). In a new tab: the order stays on this page. */
+  const getWallet = test
+    ? null
+    : h("p", { class: "n133s-fine n133s-need" }, h("span", {}, w.needWallet), " ", h("a", { class: "n133s-get", href: berryGet(), target: "_blank", rel: "noopener" }, w.getWallet));
   const node = h(
     "div",
     { class: `n133s-pay${test ? " n133s-is-test" : ""}`, "data-main": main, "data-state": test ? "test" : "waiting" },
@@ -242,7 +247,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
       options.refund ? h("p", { class: "n133s-fine n133s-refund" }, options.refund) : null,
     ),
     h("div", { class: "n133s-pay-body" }, main === "qr" ? h("div", { class: "n133s-pay-qr" }, payArea) : null, h("div", { class: "n133s-pay-words" }, amount, act)),
-    h("div", { class: "n133s-fine-lines" }, trust, h("p", { class: "n133s-fine n133s-prices" }, priceLine(w, order.prices))),
+    h("div", { class: "n133s-fine-lines" }, getWallet, trust, h("p", { class: "n133s-fine n133s-prices" }, priceLine(w, order.prices))),
     success,
     said,
   );
@@ -260,6 +265,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
     foot.hidden = !on;
     if (amountCopy) amountCopy.hidden = !on;
     if (trust) trust.hidden = !on;
+    if (getWallet) getWallet.hidden = !on;
     // the link itself goes too: a key that is hidden by a game's CSS mistake still opens no wallet
     if (on) wallet.setAttribute("href", order.uri!);
     else wallet.removeAttribute("href");

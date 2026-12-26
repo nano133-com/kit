@@ -1,5 +1,5 @@
 // What this browser remembers of the player's sign-in, in localStorage (no secret, no address): the ids of the passkeys it made or used (so the device
-// refuses a second passkey here, and "Use my passkey" is the main key on the next visit), the ids made here and never opened (their first open is a
+// refuses a second passkey here, and the passkey step says nothing about a new account), the ids made here and never opened (their first open is a
 // NEW account: the spare key shows then), the way chosen last, and the wallet request that the player opened and that has no answer yet (its id: the
 // session still needs the server's starter cookie), so a reload finishes it. A browser that refuses storage remembers nothing, and nothing depends on it.
 

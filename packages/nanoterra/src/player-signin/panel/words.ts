@@ -55,6 +55,8 @@ export type PlayerSigninWords = {
   passkeyText: string;
   useMine: string;
   makeOne: string;
+  /** Before the keys, in a browser that remembers no passkey (since 0.37.0): who should make one, and that it is a new account. */
+  firstPasskey: string;
   waitingPasskey: string;
   makingPasskey: string;
   openingPasskey: string;
@@ -153,6 +155,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   passkeyText: "Face ID, Touch ID or your device PIN. Keep the passkey in your phone, browser or password manager. The game never sees it.",
   useMine: "Use my passkey",
   makeOne: "Make a passkey",
+  firstPasskey: "First time here? Make a passkey. It starts a new account.",
   waitingPasskey: "Waiting for your passkey…",
   makingPasskey: "Making your passkey…",
   openingPasskey: "Opening your passkey…",

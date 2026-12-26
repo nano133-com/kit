@@ -246,7 +246,10 @@ test("Make a passkey: made, then used; the spare key shows its code only at the 
   await settle();
   other(v);
   click(v.node.querySelector(".n133s-pk"));
-  assert.equal(byText(v.node, "Make a passkey")?.className.includes("n133s-primary"), true, "a new visitor's main key is Make");
+  // A browser that remembers no passkey may still have a synced one: "Use" leads, so that nobody makes a second account by the main key.
+  assert.equal(byText(v.node, "Use my passkey")?.className.includes("n133s-primary"), true);
+  assert.equal(byText(v.node, "Make a passkey")?.className.includes("n133s-primary"), false);
+  assert.match(v.node.textContent!, /It starts a new account/);
   click(byText(v.node, "Make a passkey"));
   await settle(60);
   assert.match(device.created[0], /^Game Example · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
@@ -266,6 +269,7 @@ test("Make a passkey: made, then used; the spare key shows its code only at the 
   other(again.v);
   click(again.v.node.querySelector(".n133s-pk"));
   assert.equal(byText(again.v.node, "Use my passkey")?.className.includes("n133s-primary"), true);
+  assert.doesNotMatch(again.v.node.textContent!, /It starts a new account/, "a browser with a passkey does not warn");
 });
 
 test("a passkey with no copy (a security key): the spare key cannot be skipped, Continue comes only with the code, and another browser asks once more", async () => {
