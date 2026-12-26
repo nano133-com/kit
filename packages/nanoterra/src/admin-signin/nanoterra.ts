@@ -7,7 +7,6 @@
 // A game that turns it on trusts Nanoterra with its /admin: whoever can make Nanoterra say so opens it. The owner of the package chose that (Wes,
 // 2026-12-16), because a creator whose Nanoterra account is a passkey has no wallet app that holds the game's address.
 
-import { NANOTERRA_OLD_SITE } from "../sites.js";
 import { AUTHORIZE_PATH, TOKEN_PATH, connectSetupProblem, setupOf, type ConnectSetup } from "../connect/setup.js";
 
 /** The game's client id and client secret at Nanoterra: the same two as for the player's sign-in from Nanoterra ("@nano133/nanoterra/connect"). */
@@ -36,9 +35,7 @@ const set = (v?: string) => (v && !/^\s*(none|skip|off|-)?\s*$/i.test(v) ? v : u
 export function adminNanoterraSetup(o: AdminNanoterraOptions | undefined): ConnectSetup | null {
   if (!o) return null;
   const secret = set(o.secret);
-  const setup = connectSetupProblem({ secret }) ? null : setupOf(set(o.clientId), secret, set(o.site));
-  // Nanoterra's site before 2026-12 does not know the question, so its answer would always be a fault: no way there.
-  return setup?.site === NANOTERRA_OLD_SITE ? null : setup;
+  return connectSetupProblem({ secret }) ? null : setupOf(set(o.clientId), secret, set(o.site));
 }
 
 /** Nanoterra's authorize address for an ADMIN sign-in with this state. */

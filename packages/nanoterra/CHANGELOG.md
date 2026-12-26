@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.38.0 (2026-12-26)
+
+- **A game can no longer name `https://nano133.com` as Nanoterra's site** (`/connect`, `/maintenance`, `/friends/panel`, `/ticket`, the admin's
+  "Continue with Nanoterra"). That site no longer answers Nanoterra's addresses. A game that names it is now "not set up", and the package trusts one
+  site less. Leave the setting out: take `NANOTERRA_ORIGIN`, `site` and `origin` out of a game that has them.
+- **`NANOTERRA_OLD_SITE` is gone.** It was an export of `/connect`. A game that imports it has to drop the import.
+- **The Options panel is easier to use on a phone** (`/options/panel`). The key that opens it, the close key, the choices, the sliders, the key caps
+  and the buttons are 48 px (they were 44). The help, the group titles, the choices and the buttons have text 1 px larger. The rows have less padding, so the
+  panel is about as tall as before. A game that dresses these parts keeps its own sizes.
+- **The try-on's price takes the game's words** (`/shop/panel`): new `trayPrice`. A game that writes a dollar its own way gives it. A game that
+  declares its try-on words as a complete `TryOnWords` adds it.
+
 ## 0.37.0 (2026-12-26)
 
 - **A returning player is not led into a second account** (`/player-signin/panel`). On a new device, or after cleared site data, the passkey step

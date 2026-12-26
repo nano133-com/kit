@@ -150,7 +150,7 @@ import "@nano133/nanoterra/friends/style.css";
   `@nano133/nanoterra/friends/d1.sql` to the migrations) or `createFirestoreFriends(db)`. `player(req)` reads the game's own PLAYER sign-in, never the admin's.
   `directory.byName` and `directory.names` read the game's own player names. Call `store.forget(player)` from the game's "Delete my data".
 - A store of the game's own (another database) passes `friendsStoreConformance` from `@nano133/nanoterra/friends/conformance` before it is used.
-- `"nanoterra"` with a Content-Security-Policy: add `https://nanoterra.party` to `frame-src` (that one origin; it was `https://nano133.com` before 0.20.0). Set no `origin`.
+- `"nanoterra"` with a Content-Security-Policy: add `https://nanoterra.party` to `frame-src` (that one origin). Set no `origin`.
 
 **Check:** with `"nanoterra"`, the key shows and the window loads at once (the network tab shows `/embed/friends` before the key is pressed). With `"own"`, two players
 in two browsers: one adds the other by name, the other accepts, both show online with their place, an invite shows, a block hides the blocker from the other. With
@@ -424,8 +424,8 @@ a token call, a compare or a confirm screen of your own, and never copy the star
    `screen.html.cancel`.
 7. **The listing file** says `"signin": "exchange"`.
 8. **The game's play address is the root of its origin** (the four routes answer there only).
-9. **Nanoterra's site** is nanoterra.party (since 0.20.0): set no `site` and no `NANOTERRA_ORIGIN`. Never put another site there; only the owner sets the site
-   before, `https://nano133.com`, to go back to it (README, "The site").
+9. **Nanoterra's site** is nanoterra.party: set no `site` and no `NANOTERRA_ORIGIN`. Any other site, `https://nano133.com` (the site before) too,
+   is "not set up" (README, "The site").
 
 **Check:** run `connectConformance` from `@nano133/nanoterra/connect/conformance` on the game's mounted routes (test values for the client id and
 secret; the token route goes to the suite's stand-in): every case passes. `GET /nanoterra/start` answers a 302 to

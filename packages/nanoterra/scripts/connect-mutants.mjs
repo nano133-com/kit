@@ -7,7 +7,7 @@
 // It prints one line a broken copy: its id, the rule, and the cases that failed. It exits 1 when a broken copy fails no case, except the ones in
 // EXPECTED_LIVE (a change that makes no difference: the sign-in stays safe, and no test can see it). M01 to M48 are the builder's; A01 to A21 the
 // security review's own (2026-11-15); N01 to N14 the review's fixes undone, one part each;
-// N15 to N18 Nanoterra's two sites (0.20.0).
+// N16 to N18 Nanoterra's one site.
 
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -118,11 +118,10 @@ const MUTANTS = [
   ["N12", "F12 Node: no time bound on the body", "node.ts", "    const step = await Promise.race([it.next(), late]).finally(() => clearTimeout(timer));", "    const step = await it.next().finally(() => clearTimeout(timer));"],
   ["N13", "R2 localDevSecret signs the pending cookie with the weak secret (the code before the re-check)", "core.ts", "  const keyNow = () => (problem ? (localDevKey ??= randomHex(32)) : key);", "  const keyNow = () => key;"],
   ["N14", "R1 the first listed origin alone decides the cookies' names (the code before the re-check)", "core.ts", "  return origins && origins.length ? origins.every((x) => localUrl(new URL(x))) : localUrl(new URL(req.url));", "  return localUrl(new URL(origins && origins.length ? origins[0] : req.url));"],
-  // Nanoterra's two sites (0.20.0): nanoterra.party, and nano133.com by the setting.
-  ["N15", "localDevSecret with Nanoterra's site before (only the new site refused)", "core.ts", "|| liveSite(siteOf(o.site)))) throw", "|| siteOf(o.site) === \"https://nanoterra.party\")) throw"],
-  ["N16", "any site whose name starts like Nanoterra's (https://nanoterra.party.evil.test)", "../sites.ts", "site === NANOTERRA_SITE || site === NANOTERRA_OLD_SITE;", "!!site && (site.startsWith(NANOTERRA_SITE) || site.startsWith(NANOTERRA_OLD_SITE));"],
-  ["N17", "the site before as the default", "../sites.ts", "  if (site === undefined) return NANOTERRA_SITE;", "  if (site === undefined) return NANOTERRA_OLD_SITE;"],
-  ["N18", "the setting of the site before ignored (no way back)", "../sites.ts", "  if (liveSite(site)) return site;", "  if (liveSite(site)) return NANOTERRA_SITE;"],
+  // Nanoterra's one site: nanoterra.party. The site before (nano133.com) is refused since 0.38.0.
+  ["N16", "any site whose name starts like Nanoterra's (https://nanoterra.party.evil.test)", "../sites.ts", "site === NANOTERRA_SITE;", "!!site && site.startsWith(NANOTERRA_SITE);"],
+  ["N17", "the site before as the default", "../sites.ts", "  if (site === undefined) return NANOTERRA_SITE;", "  if (site === undefined) return \"https://nano133.com\";"],
+  ["N18", "the site before accepted again", "../sites.ts", "site === NANOTERRA_SITE;", "site === NANOTERRA_SITE || site === \"https://nano133.com\";"],
 ];
 
 const files = ["core.ts", "setup.ts", "screens.ts", "node.ts", "worker.ts", "../sites.ts"];

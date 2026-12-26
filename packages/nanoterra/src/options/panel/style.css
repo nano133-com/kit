@@ -87,14 +87,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font: 650 15px/1 var(--font);
+  font: 650 16px/1 var(--font);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -182,7 +182,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 8px 4px 18px;
+  padding: 6px 8px 2px 18px;
 }
 
 .n133-options .n133o-title {
@@ -192,8 +192,8 @@
 .n133-options .n133o-close {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -208,7 +208,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 4px 16px calc(12px + env(safe-area-inset-bottom));
 }
 
 /* The row that opens the Advanced rows: a row like the others, its chevron turns when they are open. */
@@ -218,7 +218,7 @@
   justify-content: space-between;
   width: 100%;
   min-height: 52px;
-  margin-top: 16px;
+  margin-top: 12px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -259,7 +259,7 @@
 .n133-options .n133o-group-title {
   margin: 0 0 8px;
   color: var(--ink-soft);
-  font: 700 13px/1.2 var(--font);
+  font: 700 14px/1.2 var(--font);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -274,7 +274,7 @@
   gap: 8px;
   width: 100%;
   min-height: 56px;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--paper);
@@ -296,7 +296,7 @@
 
 .n133-options .n133o-help {
   color: var(--ink-soft);
-  font: 14px/1.35 var(--font);
+  font: 15px/1.35 var(--font);
   overflow-wrap: anywhere;
 }
 
@@ -354,13 +354,13 @@
 
 .n133-options .n133o-seg-key {
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 6px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--ink-soft);
-  font: 600 15px/1.1 var(--font);
+  font: 600 16px/1.1 var(--font);
   cursor: pointer;
   touch-action: manipulation;
   overflow-wrap: anywhere;
@@ -373,7 +373,7 @@
 
 .n133-options .n133o-select {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -382,7 +382,7 @@
   font: 16px/1 var(--font);
 }
 
-/* A range: the label and the value on one line, the help under them, the slider under that. The slider's box is 44 px tall: all of it takes a touch. */
+/* A range: the label and the value on one line, the help under them, the slider under that. The slider's box is 48 px tall: all of it takes a touch. */
 .n133-options .n133o-range-text {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -401,7 +401,7 @@
 
 .n133-options .n133o-range-input {
   width: 100%;
-  height: 44px;
+  height: 48px;
   margin: 0;
   background: transparent;
   cursor: pointer;
@@ -457,7 +457,7 @@
 
 .n133-options .n133o-keycap {
   min-width: 72px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-bottom-width: 3px;
@@ -501,13 +501,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--paper);
   color: var(--ink);
-  font: 650 15px/1 var(--font);
+  font: 650 16px/1 var(--font);
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -586,7 +586,7 @@
   padding: 9px 18px max(9px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
-  font: 650 13px/1 var(--font);
+  font: 650 14px/1 var(--font);
 }
 
 :root[data-n133-input="pad"] .n133-options .n133o-body {

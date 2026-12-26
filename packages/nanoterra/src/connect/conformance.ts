@@ -15,8 +15,6 @@ import { blake2bShort } from "../shop/address.js";
 // The protocol's addresses, written here and NOT imported from the core: the suite checks the core against nanoterra.party's own values
 // (launch.md, "The state flow" and "The exchange"; nanoterra.party's app/nanoterra/signin/callback.ts: AUTHORIZE_PATH, SITE_ORIGIN, startUrl, callbackUrl).
 const NANOTERRA_SITE = "https://nanoterra.party";
-/** Nanoterra's site before 2026-12: only for a harness that says its game is set to it (`site`). */
-const NANOTERRA_OLD_SITE = "https://nano133.com";
 const AUTHORIZE_PATH = "/api/nanoterra/authorize";
 const TOKEN_PATH = "/api/nanoterra/token";
 const CONNECT_PATHS = { start: "/nanoterra/start", callback: "/nanoterra/callback", confirm: "/nanoterra/confirm", cancel: "/nanoterra/cancel" } as const;
@@ -33,7 +31,7 @@ export type ConnectHarness = {
   sessionFor?(address: string): Promise<string>;
   /** Where the routes answer. Default "https://game.test": the live rules (`__Host-` cookies). */
   origin?: string;
-  /** The site of Nanoterra that the game is set to: "https://nanoterra.party" (the default), or "https://nano133.com", the site before. No other. */
+  /** The site of Nanoterra that the game is set to: "https://nanoterra.party", the default and the only one. */
   site?: string;
   /** The game's `after` path. Default "/". */
   after?: string;
@@ -211,7 +209,7 @@ export function connectConformance(make: (token: typeof fetch) => Promise<Connec
   /** The one site this game's routes must go to. A harness cannot name a site that is not Nanoterra's. */
   const siteOf = (h: ConnectHarness): string => {
     const site = h.site ?? NANOTERRA_SITE;
-    check(site === NANOTERRA_SITE || site === NANOTERRA_OLD_SITE, "the harness's `site` is not a site of Nanoterra");
+    check(site === NANOTERRA_SITE, "the harness's `site` is not a site of Nanoterra");
     return site;
   };
 

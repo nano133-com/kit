@@ -79,7 +79,7 @@ export type TellerOptions = {
   clientId: string | undefined;
   /** NANOTERRA_SECRET: a secret. Never print, log or commit it. */
   secret: string | undefined;
-  /** Nanoterra's site, the same as the connect's: nanoterra.party when left out, "https://nano133.com" (the site before), or a local stand-in on 127.0.0.1 or localhost for a test. */
+  /** Nanoterra's site, the same as the connect's: nanoterra.party when left out, or a local stand-in on 127.0.0.1 or localhost for a test. */
   site?: string;
   fetch?: typeof fetch;
 };

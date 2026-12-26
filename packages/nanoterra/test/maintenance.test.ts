@@ -52,7 +52,7 @@ test("the teller: null with no client id, a weak secret or a site that is not Na
   assert.equal(nanoterraTeller({ clientId: "none", secret }), null);
   assert.equal(nanoterraTeller({ clientId: CLIENT, secret: undefined }), null);
   assert.equal(nanoterraTeller({ clientId: CLIENT, secret: `ns_${"x".repeat(43)}` }), null);
-  for (const site of ["https://evil.example", "http://nanoterra.party", "http://nano133.com", "https://nanoterra.party.evil.example", "https://www.nano133.com", "https://nanoterra.party/x", ""]) assert.equal(nanoterraTeller({ clientId: CLIENT, secret, site }), null, site);
+  for (const site of ["https://evil.example", "http://nanoterra.party", "https://nano133.com", "http://nano133.com", "https://nanoterra.party.evil.example", "https://www.nano133.com", "https://nanoterra.party/x", ""]) assert.equal(nanoterraTeller({ clientId: CLIENT, secret, site }), null, site);
   const sent: { url: string; init: RequestInit }[] = [];
   const tell = nanoterraTeller({
     clientId: CLIENT,
@@ -76,10 +76,10 @@ test("the teller: null with no client id, a weak secret or a site that is not Na
   assert.equal(body.sig, expected(secret, true, NOW));
   // The secret never leaves the server: it is in no part of the request.
   assert.ok(!JSON.stringify(sent[0]).includes(secret));
-  // nanoterra.party is the default site; nano133.com, the site before, is told only by a game that names it, and then it alone.
+  // nanoterra.party is the default site and the only one.
   const live: string[] = [];
-  for (const site of [undefined, "https://nanoterra.party", "https://nano133.com"]) await nanoterraTeller({ clientId: CLIENT, secret, site, fetch: (async (url: string) => (live.push(url), new Response(null, { status: 200 }))) as typeof fetch })!({ on: false, at: NOW });
-  assert.deepEqual(live, [`https://nanoterra.party${MAINTENANCE_PATH}`, `https://nanoterra.party${MAINTENANCE_PATH}`, `https://nano133.com${MAINTENANCE_PATH}`]);
+  for (const site of [undefined, "https://nanoterra.party"]) await nanoterraTeller({ clientId: CLIENT, secret, site, fetch: (async (url: string) => (live.push(url), new Response(null, { status: 200 }))) as typeof fetch })!({ on: false, at: NOW });
+  assert.deepEqual(live, [`https://nanoterra.party${MAINTENANCE_PATH}`, `https://nanoterra.party${MAINTENANCE_PATH}`]);
 });
 
 test("the teller: every refusal and a dead network say why, in words with no secret", async () => {

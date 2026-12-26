@@ -130,7 +130,7 @@ export const MAINTENANCE_CARD = {
   off: "Off: your game is open to players.",
   told: "Nanoterra is told.",
   notTold: "Nanoterra not told yet.",
-  cannotTell: "Nanoterra not told: this game has no Nanoterra client id and secret (NANOTERRA_CLIENT_ID, NANOTERRA_SECRET). Your own site still shows “Back soon”.",
+  cannotTell: "Nanoterra not told: this game's Nanoterra settings are missing or wrong (NANOTERRA_CLIENT_ID, NANOTERRA_SECRET, NANOTERRA_ORIGIN). Your own site still shows “Back soon”.",
   retry: "Tell Nanoterra again",
   retrying: "Telling Nanoterra…",
   chip: "Under maintenance",

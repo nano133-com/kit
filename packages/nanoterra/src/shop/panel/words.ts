@@ -25,6 +25,8 @@ export type TryOnWords = {
   stageHint: string;
   /** The tray's line: how many looks are tried on that the player does not own, and their total ("$0.30"). */
   trayLine: (count: number, total: string) => string;
+  /** The price under one tried look ("$0.25"), for a game that writes a dollar its own way. */
+  trayPrice: (price: string) => string;
   zoomIn: string;
   zoomOut: string;
   whole: string;

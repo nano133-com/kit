@@ -25,8 +25,8 @@ const KEYS_PATH = "/api/nanoterra/keys";
 export const DEFAULT_KEYS_URL = `${NANOTERRA_SITE}${KEYS_PATH}`;
 /** The issuer (`iss`) that a ticket must name: nanoterra.party. */
 export const ISSUER = "nanoterra.party";
-/** The one issuer of a game that names its site: the site's own host. Null for a site that is not one of Nanoterra's two. */
-const issuerOf = (site: string | undefined): string | null => (site === undefined ? ISSUER : liveSite(site) ? site.slice("https://".length) : null);
+/** The issuer that a game's `site` asks for: nanoterra.party's. Null for any other site: no ticket of it is taken. */
+const issuerOf = (site: string | undefined): string | null => (site === undefined || liveSite(site) ? ISSUER : null);
 /** A ticket longer than this is not one. */
 export const MAX_LENGTH = 4096;
 /** A ticket lives this long (seconds). A longer life is refused. */
@@ -127,7 +127,7 @@ export type VerifyOptions = {
   /** The origin this page is on, e.g. "https://game.example". A ticket for another origin is refused. */
   audience: string;
   keys: Keys;
-  /** Nanoterra's site: nanoterra.party when left out, or "https://nano133.com" (the site before). Only a ticket that this one site issued is accepted. */
+  /** Nanoterra's site: leave it out (nanoterra.party). Any other site is refused ("wrong-kind"). */
   site?: string;
   /** Milliseconds since 1970 (for tests). */
   now?: number;
@@ -193,8 +193,8 @@ export async function verifyTicket(token: string, o: VerifyOptions): Promise<Res
 
 export type ReadOptions = {
   /**
-   * Nanoterra's site: nanoterra.party when left out, or "https://nano133.com" (the site before). The keys are read from it, and only a ticket that this
-   * one site issued is accepted. Any other site is refused ("wrong-kind") and asked for nothing.
+   * Nanoterra's site: leave it out (nanoterra.party). The keys are read from it, and only a ticket that it issued is accepted. Any other site is
+   * refused ("wrong-kind") and asked for nothing.
    */
   site?: string;
   /** Pin the keys (no fetch). Else they are read from `keysUrl` once, and again when a ticket names a key that is not in the list. */

@@ -40,8 +40,8 @@ import { liveSite, siteOf } from "../sites.js";
 import { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, TOKEN_PATH, b64url, connectSetupProblem, newState, randomHex, sameText, setupOf, sha256Hex, visitorIp, type ConnectSetup } from "./setup.js";
 import { errorHtml, pageHeaders, shortAddress, signInHtml, switchHtml, type ConnectErrorKey, type ConnectScreens } from "./screens.js";
 
-/** The site that a live game trades codes with: nanoterra.party, or nano133.com (Nanoterra's site before) for a game that names it (../sites.ts). */
-export { NANOTERRA_OLD_SITE, NANOTERRA_SITE, siteOf } from "../sites.js";
+/** The site that a live game trades codes with: nanoterra.party (../sites.ts). */
+export { NANOTERRA_SITE, siteOf } from "../sites.js";
 /** The paths, the shape of the settings, the state and the compare: shared with the admin's sign-in from Nanoterra (./setup.ts). */
 export { AUTHORIZE_PATH, CONNECT_PATHS, ConnectSetupError, SIGNING_KEY_MIN, TOKEN_PATH, connectSetupProblem, newState, sameText, setupOf, strongSecret, strongSigningKey, visitorIp } from "./setup.js";
 export type { ConnectSetup } from "./setup.js";
@@ -296,8 +296,8 @@ export type ConnectOptions = {
   /** The client secret that Nanoterra showed once (a secret: read it from the game's secret store, never from a file in the repository). */
   secret: string | undefined;
   /**
-   * Nanoterra's site. Leave it out: nanoterra.party. "https://nano133.com" is Nanoterra's site from before, to go back to it by a setting. Tests and
-   * a local dev server only: a stand-in on this computer. Anything else is "not set up".
+   * Nanoterra's site. Leave it out: nanoterra.party. Tests and a local dev server only: a stand-in on this computer. Anything else is "not set up",
+   * https://nano133.com (Nanoterra's site before) too.
    */
   site?: string;
   /** The game's "works once" store (`createD1Once`, `createFirestoreOnce`, `createMemoryOnce`). */
@@ -377,7 +377,7 @@ export function createConnect(o: ConnectOptions): Connect {
   if (problem && !o.localDevSecret) throw new ConnectSetupError(problem);
   if (problem && o.origins?.length && !o.origins.every(localOrigin)) throw new ConnectSetupError("connect: `localDevSecret` works only on a local dev server, and `origins` names another site.");
   // A weak secret can never trade with Nanoterra (it knows only the secrets it made), so a local dev server with one always trades with a stand-in
-  // on this computer: neither of Nanoterra's two sites. Needing that stand-in too means a deployed game cannot take the opt-in by one setting alone.
+  // on this computer: never Nanoterra's own site. Needing that stand-in too means a deployed game cannot take the opt-in by one setting alone.
   if (problem && (siteOf(o.site) === null || liveSite(siteOf(o.site)))) throw new ConnectSetupError("connect: `localDevSecret` needs a stand-in for nanoterra.party on this computer (`site`, or NANOTERRA_ORIGIN on a Worker).");
   const setup = setupOf(o.clientId, o.secret, o.site);
   const key = o.signingKey ?? setup?.secret ?? "";

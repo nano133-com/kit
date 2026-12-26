@@ -266,9 +266,7 @@ test("Nanoterra's sites are named in one file (src/sites.ts): no other code of t
   }
   assert.deepEqual(named.sort(), [
     "admin/switches.ts https://nanoterra.party/launch",
-    "connect/conformance.ts https://nano133.com",
     "connect/conformance.ts https://nanoterra.party",
-    "sites.ts https://nano133.com",
     "sites.ts https://nanoterra.party",
   ]);
 });

@@ -106,7 +106,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/connect/d1`, `/connect/firestore` | the "works once" store on D1 (`createD1Once`, the starter's `hits`) or Firestore (`createFirestoreOnce`, a small interface, no Firebase dependency) (since 0.17.0) | no | n/a |
 | `@nano133/nanoterra/connect/conformance` | the protocol's rules as test cases, run on a game's own mounted routes (since 0.17.0) | no | n/a |
 | `@nano133/nanoterra/connect/style.css` | the screens' stylesheet on the `--n133-*` tokens (since 0.17.0) | no | 8.4 kB of CSS (not minified) |
-| `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nano133.com, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
+| `@nano133/nanoterra/maintenance` | a game under maintenance: `maintenanceGate` (the "Back soon" page for a player's page load), `backSoonPage`, `nanoterraTeller` (tells nanoterra.party, signed with the game's Nanoterra secret); its stylesheet `@nano133/nanoterra/maintenance/style.css` (server code; since 0.19.0) | no | 1.9 kB; it imports nothing |
 | `@nano133/nanoterra/clock` | the clock Worker, for a Cloudflare account with more than 5 games: `createClock` (one cron trigger starts every game's timed job through service bindings, and "Run now" for the owner), `runClock`, `clockGames` (server code; since 0.22.0; see "The clock") | no | 1.0 kB (988 B; 1.7 kB minified); it imports nothing |
 | `@nano133/nanoterra/engine` | the page's half of the bridge to an Unreal Engine web game: `tellGame`, `stateLine`, `onGame`, `onWorn`, `onBody`, `whenGameIsThere`, `holdPointer`, `readLine` and the three readers of a word (since 0.22.0; see "An Unreal Engine web game") | no | 0.9 kB (896 B; 1.7 kB minified); it imports no other code |
 | `@nano133/nanoterra/engine/body` | the kit's character built in the page and drawn by the engine: `startBody`, and its bytes and pose (`bodyBytes`, `writePose`, `writeMatrix`) (since 0.22.0) | yes | 22.0 kB with the character's builder (which `/character` shares); 2.5 kB of it is the body's own |
@@ -498,7 +498,7 @@ A ticket without a record, or with one that is not whole, is still a good ticket
 ```ts
 readTicket({
   keys, // pin the public keys: no fetch at all
-  site, // Nanoterra's site: leave it out (nanoterra.party); "https://nano133.com" is the site before 0.20.0, and then only its tickets pass
+  site, // Nanoterra's site: leave it out (nanoterra.party); with any other site no ticket passes
   keysUrl, // another place for the keys (tests)
   keysTimeoutMs, // how long to wait for the keys; default 5,000 (a slow Nanoterra never holds your first screen)
   audience, // the origin to expect; default: this page's own
@@ -1452,9 +1452,8 @@ only a **listed** game's own address frame it. This is the contract between the 
 - **The frame:** `title="Friends"`, `referrerpolicy="origin"`, `allow="storage-access"`, and
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation"`: no top navigation,
   so the window can never move the game's page.
-- **The game's policy:** a game with a Content-Security-Policy allows the frame with `frame-src https://nanoterra.party`, that one origin (before 0.20.0 it was
-  `https://nano133.com`). `origin` (an option of `mountFriends`) is for a game that names Nanoterra's site before, `"https://nano133.com"`, and for a test's stand-in on
-  this computer; any other address draws nothing (since 0.20.0). The policy names the same site as `origin`, never both.
+- **The game's policy:** a game with a Content-Security-Policy allows the frame with `frame-src https://nanoterra.party`, that one origin. Leave
+  `origin` (an option of `mountFriends`) out: it is for a test's stand-in on this computer, and any other address draws nothing.
 - **Messages** are objects `{ source: "nanoterra-friends", v: 1, type, ... }`, both ways. The window sends with `parent.postMessage(msg, <the game's origin>)`; the kit
   sends with `iframe.contentWindow.postMessage(msg, <Nanoterra's origin>)`. Both sides check `event.origin` and `event.source`. A message with another `source`, another
   `v`, another type or a bad field is ignored. **No message carries an address, a pass or a player id.**
@@ -1630,7 +1629,7 @@ Two pad bindings with the same default button print one warning in the console.
 `options.add(optionSection("emotes", defs, "Emotes"))` puts `emotes.` before each key and the group "Emotes" on each def that has none. Its keys are namespaced
 (`emotes.show`), a key that is already there throws at once, a value kept before the section came is read when it comes, and a mounted panel draws the new rows.
 
-**The panel.** `mountOptions(el, store, { title?, key?, onOpen?, onClose?, onRangeDone?, confirm? })` puts a 44 px key (a gear and "Options") in `el`, and a panel: a
+**The panel.** `mountOptions(el, store, { title?, key?, onOpen?, onClose?, onRangeDone?, confirm? })` puts a 48 px key (a gear and "Options") in `el`, and a panel: a
 sheet from the bottom on a phone held upright, from the right on a wide or sideways screen, over a scrim (a press on it closes the panel), as tall as its rows on a phone. **One page, no tabs** (since 0.15.0): the Basic rows first,
 then one fold row that opens the Advanced rows under it (`aria-expanded`); it says the Advanced rows' group when they are one group (keyBinding's "Keys"), else
 `MORE_WORDS` ("More options"). With no Basic row there is no fold: the Advanced rows are the page. Each part draws its rows without a group first, then each
@@ -1643,7 +1642,7 @@ Escape answers the question first, then closes the panel. `key: false` draws no 
 **When it closes, the focus leaves the key and the panel** (to the page), so Space and the game's other keys reach the game again: a focused key would take
 Space and open the panel again. The friends panel and the emote wheel do the same. `focusAfterClose: "key"` gives the focus back to the key (or, with no
 key, to what had it before), for a page with no keys of its own. `onOpen` and `onClose` let a game pause under the panel; `onRangeDone(key, value)` hears a slider let go (play a sound at the new
-level). The panel holds the focus while it is open. Every key, switch, choice and slider is 44 px or more, and a row's label is 16 px.
+level). The panel holds the focus while it is open. Every key, switch, choice and slider is 48 px or more (the switch's whole row is its key), and a row's label is 16 px.
 
 **Light and dark.** The panel follows `data-n133-theme="light" | "dark"` on the page's `<html>` when the page sets it (the admin panel does), else the device's
 `prefers-color-scheme`. Every colour is a variable: `--n133-ink`, `--n133-ink-soft`, `--n133-paper`, `--n133-ground` (a choice's well and a key cap),
@@ -2442,7 +2441,7 @@ The controls (the stage is a focusable group named "Your character, wearing Clas
   Up close gives the focus back to the key (or the stage) that opened it. A game's walk keys never act behind the sheet.
 - Every key is 44 px or more; the colours are the `--n133-*` tokens (`--n133-stage` behind the character), dark and light.
 - Every word is the game's through `words`: `tryOn`, `tryOnLook`, `tryingOn`, `upClose`, `backToList`, `takeOff`, `stageLabel`, `stageHint`,
-  `trayLine`, `zoomIn`, `zoomOut`, `whole`, `turnAround`, `notShown`.
+  `trayLine`, `trayPrice`, `zoomIn`, `zoomOut`, `whole`, `turnAround`, `notShown`.
 - **Money is untouched.** A tried look is never worn (`wear` is not called), never saved and never sent: no request leaves the page for a try-on.
   The tray's Buy is the sheet's own Buy (the same order, the pay sheet), with no offer step (the stage showed the look).
 - A demo with a character of boxes and spheres (a hat, a scarf, a pack): `node test/tryon-demo/serve.mjs 18911`, then `http://127.0.0.1:18911/`
@@ -2871,17 +2870,14 @@ screen), its "works once" store (D1 and Firestore are in the package), and, if i
 | `localDevSecret` | false | a local dev server only: accept a weak secret or key (see below) |
 | `screens` | the starter's | `words`, `errors`, `stylesheets` (default `["/nanoterra.css"]`), `head`, `logoLabel`, `render`, `csp` |
 | `log(message, detail)` | `console.warn("Nanoterra sign-in: …")` | fixed messages, with at most a status or an error's name |
-| `site` | `https://nanoterra.party` | Nanoterra's site (see "The site" below; `NANOTERRA_ORIGIN` on a Worker): leave it out. `https://nano133.com` is the site before 0.20.0; tests and a local dev server only: a stand-in on localhost, 127.0.0.1 or [::1]; anything else is "not set up" |
+| `site` | `https://nanoterra.party` | Nanoterra's site (see "The site" below; `NANOTERRA_ORIGIN` on a Worker): leave it out. Tests and a local dev server only: a stand-in on localhost, 127.0.0.1 or [::1]; anything else is "not set up" |
 
 ### The site (since 0.20.0)
 
-Nanoterra is on `https://nanoterra.party` (`NANOTERRA_SITE`). Before 0.20.0 it was on `https://nano133.com` (`NANOTERRA_OLD_SITE`), and a game can go
-back to that one with no new version of the package: `NANOTERRA_ORIGIN=https://nano133.com` on a Worker, or `site` of `createConnect` and
-`createNodeConnect`. Set the same one in the other parts the game uses: `site` of `nanoterraTeller`, `origin` of `mountFriends` (and the game's
-`frame-src`), `site` of `readTicket`. Take the setting away to come forward again.
+Nanoterra is on `https://nanoterra.party` (`NANOTERRA_SITE`): set no site. Before 0.20.0 it was on `https://nano133.com`. That site no longer
+answers Nanoterra's addresses, and since 0.38.0 a game that names it is "not set up": take `NANOTERRA_ORIGIN`, `site` and `origin` out of such a game.
 
-- **One site at a time.** The browser goes to the site's authorize route, and the code and the secret go to the same site's token route, never to the other.
-- **No other site.** The two are compared letter for letter (no `http:`, no `www.`, no path): whoever answers there can say who a player is. Anything else,
+- **No other site.** The site is compared letter for letter (no `http:`, no `www.`, no path): whoever answers there can say who a player is. Anything else,
   but a stand-in on this computer, is "not set up" (503), and nothing is sent.
 
 ### The secret and the key
@@ -3067,7 +3063,7 @@ The owner puts the game under maintenance from `/admin` (since 0.21.0 the switch
 import { createAdminHandler, loadMaintenance } from "@nano133/nanoterra/admin";
 import { backSoonPage, maintenanceGate, nanoterraTeller } from "@nano133/nanoterra/maintenance";
 
-// The Maintenance switch, and nanoterra.party told at each press (`tell` is null while the game has no Nanoterra client id and secret).
+// The Maintenance switch, and nanoterra.party told at each press (`tell` is null while the game has no Nanoterra client id and secret, or names another `site`).
 // Give the option only with the gate below: without it there is no switch.
 const admin = createAdminHandler({ ...options, maintenance: { tell: nanoterraTeller({ clientId: env.NANOTERRA_CLIENT_ID, secret: env.NANOTERRA_SECRET }) } });
 

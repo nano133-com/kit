@@ -30,7 +30,7 @@ export type FriendsMountOptions = {
   /** The game's id on Nanoterra (its listing's id): the window shows the player as "Playing" it. */
   game: string;
   /**
-   * Nanoterra's site, for the "nanoterra" mode: "https://nanoterra.party" when left out, or "https://nano133.com" (the site before). Tests and a local dev
+   * Nanoterra's site, for the "nanoterra" mode: leave it out ("https://nanoterra.party"). Tests and a local dev
    * server only: a stand-in on this computer. Anything else draws nothing, and the console says so. The game's CSP (`frame-src`) must name the same one.
    */
   origin?: string;

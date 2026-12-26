@@ -114,15 +114,15 @@ describe("verifyTicket", () => {
     for (const [name, over, want] of cases) assert.equal(await reason(await sign({ ...good, ...over })), want, name);
   });
 
-  it("takes a ticket from one site only: nanoterra.party, or nano133.com for a game that names it; never both, and never another site", async () => {
+  it("takes a ticket from nanoterra.party only: a game that names another site, nano133.com (the site before) too, takes none", async () => {
     assert.equal(ISSUER, "nanoterra.party");
     assert.equal(DEFAULT_KEYS_URL, "https://nanoterra.party/api/nanoterra/keys");
     assert.equal(await sign({ ...good, iss: "nano133.com" }), PINNED_OLD, "the old pinned bytes");
     assert.equal(await reason(PINNED.token, { site: "https://nanoterra.party" }), "ok");
     assert.equal(await reason(PINNED_OLD), "wrong-kind", "the site before, with no setting");
     assert.equal(await reason(PINNED_OLD, { site: "https://nanoterra.party" }), "wrong-kind");
-    assert.equal(await reason(PINNED_OLD, { site: "https://nano133.com" }), "ok");
-    assert.equal(await reason(PINNED.token, { site: "https://nano133.com" }), "wrong-kind", "a game that names the site before takes no ticket of the new one");
+    assert.equal(await reason(PINNED_OLD, { site: "https://nano133.com" }), "wrong-kind", "the site before is refused");
+    assert.equal(await reason(PINNED.token, { site: "https://nano133.com" }), "wrong-kind");
     for (const site of ["https://evil.example", "http://nanoterra.party", "https://nanoterra.party/", "nanoterra.party", "nano133.com", "http://localhost:3000", ""]) {
       const iss = site.replace(/^https?:\/\//, "");
       for (const token of [PINNED.token, PINNED_OLD, await sign({ ...good, iss }), await sign({ ...good, iss: undefined }), await sign({ ...good, iss: null })]) assert.equal(await reason(token, { site }), "wrong-kind", site);
@@ -179,14 +179,17 @@ describe("readTicket", () => {
     assert.equal(fetched.length, 1);
   });
 
-  it("with `site`, reads that site's keys and takes that site's tickets alone; one site's keys never serve the other, and a foreign site is asked for nothing", async () => {
+  it("reads nanoterra.party's keys and takes its tickets alone; another site, the site before too, is asked for nothing", async () => {
     const fetched: string[] = [];
     const read = (token: string, site?: string) => readTicket({ ...page(`#nanoterra=${token}`), site, fetch: keysFetch(fetched), now: NOW });
     assert.equal((await read(PINNED.token)).ok, true);
-    assert.equal((await read(PINNED_OLD, "https://nano133.com")).ok, true);
-    assert.deepEqual(fetched.splice(0), ["https://nanoterra.party/api/nanoterra/keys", "https://nano133.com/api/nanoterra/keys"], "the keys of the first site were not used for the second");
+    assert.deepEqual(await read(PINNED_OLD, "https://nano133.com"), { ok: false, reason: "wrong-kind" });
+    assert.deepEqual(fetched.splice(0), ["https://nanoterra.party/api/nanoterra/keys"], "the site before is asked for nothing");
     assert.deepEqual(await read(PINNED_OLD), { ok: false, reason: "wrong-kind" });
     fetched.length = 0;
+    // The keys read so far serve their own address only.
+    assert.equal((await readTicket({ ...page(`#nanoterra=${PINNED.token}`), keysUrl: "https://keys.test/k", fetch: keysFetch(fetched), now: NOW })).ok, true);
+    assert.deepEqual(fetched.splice(0), ["https://keys.test/k"]);
     forgetKeys();
     const p = page(`#nanoterra=${PINNED.token}`);
     for (const keys of [undefined, KEYS]) assert.deepEqual(await readTicket({ ...p, site: "https://evil.example", keys, fetch: keysFetch(fetched), now: NOW }), { ok: false, reason: "wrong-kind" });

@@ -160,9 +160,9 @@ test("nanoterra: only the window itself, from Nanoterra's origin, is heard; the 
   f.destroy();
 });
 
-test("nanoterra: the window is Nanoterra's one site: nanoterra.party, or nano133.com or a local stand-in by `origin`; a message from the other site is not heard", () => {
+test("nanoterra: the window is Nanoterra's one site: nanoterra.party, or a local stand-in by `origin`; a message from another site is not heard", () => {
   const OLD = "https://nano133.com";
-  for (const [origin, site, foreign] of [[undefined, NANO, OLD], [NANO, NANO, OLD], [`${NANO}/`, NANO, OLD], [OLD, OLD, NANO], ["http://localhost:5173", "http://localhost:5173", NANO]] as const) {
+  for (const [origin, site, foreign] of [[undefined, NANO, OLD], [NANO, NANO, OLD], [`${NANO}/`, NANO, OLD], ["http://localhost:5173", "http://localhost:5173", NANO]] as const) {
     const { el, f, frame, sent, say } = nanoterra({ origin }, site);
     assert.equal(frame.getAttribute("src"), `${site}/embed/friends?game=echo-island&v=1`);
     const badge = el.querySelector(".n133f-badge") as HTMLElement;
@@ -183,7 +183,7 @@ test("nanoterra: an `origin` that is not Nanoterra's draws nothing, makes no fra
   const lines: string[] = [];
   console.warn = (...a: unknown[]) => void lines.push(a.join(" "));
   try {
-    const bad = ["https://evil.example", "https://nanoterra.party.evil.example", "http://nanoterra.party", "http://nano133.com", "https://www.nano133.com", "https://nanoterra.party/x", "javascript:alert(1)", "//nanoterra.party", "null", ""];
+    const bad = ["https://evil.example", "https://nanoterra.party.evil.example", "http://nanoterra.party", "https://nano133.com", "http://nano133.com", "https://www.nano133.com", "https://nanoterra.party/x", "javascript:alert(1)", "//nanoterra.party", "null", ""];
     for (const origin of bad) {
       const el = root();
       const f = mountFriends(el, { mode: "nanoterra", game: "echo-island", origin });

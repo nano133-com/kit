@@ -10,7 +10,7 @@ import { CONNECT_RULES, connectConformance, connectTestAddress, connectTestSecre
 import { ConnectSetupError, createConnect, PENDING_LABEL, PENDING_MAX, strongSecret, strongSigningKey, type ConnectOptions, type ConnectSession, type SignInPlayer } from "../src/connect/core.js";
 import { createD1Once } from "../src/connect/adapters/d1.js";
 import { createFirestoreOnce } from "../src/connect/adapters/firestore.js";
-import { CONNECT_CSP, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX, NANOTERRA_OLD_SITE, NANOTERRA_SITE } from "../src/connect/index.js";
+import { CONNECT_CSP, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX, NANOTERRA_SITE } from "../src/connect/index.js";
 import { connectMiddleware, createNodeConnect, webRequest } from "../src/connect/node.js";
 import { createWorkerConnect, setting } from "../src/connect/worker.js";
 import { d1Over, noSqlite, sqlite } from "./shop-helpers.js";
@@ -210,51 +210,51 @@ describe("connect: the setup and the switch", () => {
     assert.equal((await get(connect, "/nanoterra/start")).status, 302);
   });
 
-  it("trades only with nanoterra.party (the default) or nano133.com (the site before, by the setting), or with a stand-in on this computer: another site is 'not set up'", () => {
+  it("trades only with nanoterra.party, or with a stand-in on this computer: another site, nano133.com (the site before) too, is 'not set up'", () => {
     assert.equal(NANOTERRA_SITE, "https://nanoterra.party");
-    assert.equal(NANOTERRA_OLD_SITE, "https://nano133.com");
     assert.equal(siteOf(undefined), "https://nanoterra.party");
     assert.equal(siteOf("https://nanoterra.party"), "https://nanoterra.party");
-    assert.equal(siteOf("https://nano133.com"), "https://nano133.com");
+    assert.equal(siteOf("https://nano133.com"), null, "the site before is refused");
     for (const ok of ["http://127.0.0.1:8788", "http://localhost:9000", "https://localhost", "http://[::1]:8000"]) assert.equal(siteOf(ok), new URL(ok).origin, ok);
     const near = ["https://nanoterra.party", "https://nano133.com"].flatMap((s) => [s.replace("https:", "http:"), `${s}.evil.test`, `${s}/`, `${s}:8443`, `${s}/x`, `${s}@evil.test`, s.replace("//", "//www."), s.replace("//", "//evil."), ` ${s}`, s.toUpperCase()]);
     for (const bad of [...near, "", "https://nanoterra.party,https://nano133.com", "https://evil.test", "https://nanoterra.com", "https://xnanoterra.party", "https://127.0.0.1.nip.io", "javascript:alert(1)", "http://127.0.0.1:8788/api", "file:///tmp", "not a url"]) assert.equal(siteOf(bad), null, bad);
     assert.equal(setupOf(CLIENT_ID, SECRET, "https://evil.test"), null);
     assert.equal(setupOf(CLIENT_ID, SECRET)?.site, "https://nanoterra.party");
-    assert.equal(setupOf(CLIENT_ID, SECRET, "https://nano133.com")?.site, "https://nano133.com");
+    assert.equal(setupOf(CLIENT_ID, SECRET, "https://nano133.com"), null);
     assert.equal(createWorkerConnect({ NANOTERRA_CLIENT_ID: CLIENT_ID, NANOTERRA_SECRET: SECRET, NANOTERRA_ORIGIN: "https://evil.test", DB: d1Over(sqlite()) }, { signIn: async () => "" }).ready, false);
   });
 
-  it("the site is one at a time: the start and the token call go to the same site, the default or the one of the setting, and never to the other", async () => {
-    const other = { "https://nanoterra.party": "https://nano133.com", "https://nano133.com": "https://nanoterra.party" } as const;
-    for (const [setting, site] of [[undefined, "https://nanoterra.party"], ["https://nanoterra.party", "https://nanoterra.party"], ["https://nano133.com", "https://nano133.com"]] as const) {
+  it("the start and the token call go to nanoterra.party; a game that names another site, or the site before, signs nobody in and sends no secret", async () => {
+    for (const setting of [undefined, "https://nanoterra.party"]) {
       const { connect, urls } = harness({ site: setting }, tokenAnswer(connectTestAddress()));
       const to = new URL((await get(connect, "/nanoterra/start")).headers.get("Location")!);
-      assert.equal(`${to.origin}${to.pathname}`, `${site}/api/nanoterra/authorize`);
+      assert.equal(`${to.origin}${to.pathname}`, "https://nanoterra.party/api/nanoterra/authorize");
       assert.equal((await arrive(connect)).status, 200);
-      assert.deepEqual(urls, [`${site}/api/nanoterra/token`]);
-      assert.ok(!urls.some((u) => u.startsWith(other[site])));
+      assert.deepEqual(urls, ["https://nanoterra.party/api/nanoterra/token"]);
     }
-    // The Worker's setting: "none" is the default site, and a foreign site signs nobody in (503 on the start, no token call, no secret sent).
+    // The Worker's setting: "none" is the default site, and any other site signs nobody in (503 on the start, no token call, no secret sent).
     const env = { NANOTERRA_CLIENT_ID: CLIENT_ID, NANOTERRA_SECRET: SECRET, DB: d1Over(sqlite()) };
     const start = async (origin: string | undefined) => (await createWorkerConnect({ ...env, NANOTERRA_ORIGIN: origin }, { signIn: async () => "" }).start(new Request("https://game.test/nanoterra/start"))) as Response;
-    for (const [origin, want] of [[undefined, "https://nanoterra.party/"], ["none", "https://nanoterra.party/"], ["https://nano133.com", "https://nano133.com/"]] as const) assert.ok((await start(origin)).headers.get("Location")!.startsWith(`${want}api/nanoterra/authorize?`), String(origin));
-    const foreign = harness({ site: "https://evil.test" }, tokenAnswer(connectTestAddress()));
-    assert.equal((await start("https://evil.test")).status, 503);
-    assert.equal((await arrive(foreign.connect)).status, 503);
-    assert.equal(foreign.calls.length, 0);
+    for (const origin of [undefined, "none"]) assert.ok((await start(origin)).headers.get("Location")!.startsWith("https://nanoterra.party/api/nanoterra/authorize?"), String(origin));
+    for (const bad of ["https://evil.test", "https://nano133.com"]) {
+      const foreign = harness({ site: bad }, tokenAnswer(connectTestAddress()));
+      assert.equal((await start(bad)).status, 503, bad);
+      assert.equal((await arrive(foreign.connect)).status, 503, bad);
+      assert.equal(foreign.calls.length, 0, bad);
+    }
   });
 
-  it("the suite knows both sites: a game set to nano133.com passes when its harness says so and fails when it does not; a harness with a foreign site fails", async () => {
-    const cases = (connectSite: string | undefined, harnessSite: string | undefined) =>
+  it("the suite takes one site: a harness that names another site, the site before too, fails; so does a game that goes to another place", async () => {
+    const cases = (harnessSite: string | undefined, gameSite?: string) =>
       connectConformance(async (token) => {
-        const { connect } = harness({ site: connectSite, fetch: token, limit: undefined }, undefined);
+        const { connect } = harness({ site: gameSite, fetch: token, limit: undefined }, undefined);
         return { handle: async (req) => (await connect.handle(req)) ?? new Response(null, { status: 404 }), clientId: CLIENT_ID, secret: SECRET, signedIn: async () => null, site: harnessSite };
       }).filter((c) => c.rule === "S1" || c.rule === "C4");
-    assert.equal(cases(undefined, undefined).length, 2);
-    for (const c of [...cases(undefined, undefined), ...cases("https://nano133.com", "https://nano133.com")]) await c.run();
-    for (const c of [...cases("https://nano133.com", undefined), ...cases(undefined, "https://nano133.com")]) await assert.rejects(c.run(), /another (?:place|address)/);
-    for (const c of cases("http://127.0.0.1:9", "http://127.0.0.1:9")) await assert.rejects(c.run(), /not a site of Nanoterra/);
+    assert.equal(cases(undefined).length, 2);
+    for (const c of [...cases(undefined), ...cases("https://nanoterra.party")]) await c.run();
+    for (const bad of ["https://nano133.com", "http://127.0.0.1:9"]) for (const c of cases(bad)) await assert.rejects(c.run(), /not a site of Nanoterra/, bad);
+    // A game whose redirect and token call go to another place (a stand-in here) fails the two rules.
+    for (const c of cases(undefined, "http://127.0.0.1:9")) await assert.rejects(c.run(), /another (?:place|address)/);
   });
 
   it("`after` is a path on this site, fixed in the code: another site, //host, a backslash, a space or a control character throws", () => {
@@ -770,7 +770,7 @@ describe("connect: a weak client secret or signing key fails closed (F1)", () =>
       }
     }
     assert.ok(lines.includes("the setup is wrong: a weak setting is used away from a local dev server"));
-    // The opt-in needs a stand-in on this computer (a weak secret never trades with Nanoterra, on either of its two sites), and local origins when origins are named.
+    // The opt-in needs a stand-in on this computer (a weak secret never trades with Nanoterra), and local origins when origins are named.
     assert.throws(() => harness({ secret: weak, localDevSecret: true }), (e: unknown) => e instanceof ConnectSetupError && /stand-in/.test(e.message));
     for (const live of ["https://nanoterra.party", "https://nano133.com", "https://evil.test"]) assert.throws(() => harness({ secret: weak, localDevSecret: true, site: live }), (e: unknown) => e instanceof ConnectSetupError && /stand-in/.test(e.message), live);
     assert.throws(() => harness({ secret: weak, localDevSecret: true, site: local, origins: ["https://game.test"] }), (e: unknown) => e instanceof ConnectSetupError && /origins/.test(e.message));
