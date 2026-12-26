@@ -66,7 +66,8 @@ const PATHS: [string, string[], number, boolean][] = [
   // 0.30.0 (2026-12-18): 16,056 B here (+917 B): a pad's hints (input/glyph.js and the buttons' names of input/buttons.js), for the sheet's "Back" line.
   // 0.31.0: 16,217 B here: `buyMany` and its three words.
   // 0.33.0: 16,497 B here (+280 B): the pay sheet's state for a look that the player owns already, and its words.
-  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 16_650, false],
+  // 0.36.0 (2026-12-25): 17,068 B here: the pay sheet comes back after a new page (shop/panel/pending.js and the restore).
+  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 17_500, false],
   // 0.18.0: the try-on stage (Three.js, an optional peer): loaded by the game's `tryOn` when the sheet opens. The kit's character is a chunk of its own (below).
   // 7.0 kB here (6,977 B): the renderer, the pointer, the wheel, the keys and the framing (inspect.ts); since the fixes of 2026-11-16 (+0.57 kB) the keys'
   // fit in the stage, a look that does not dress, the game's faults said once in the console, and the stylesheet's check.

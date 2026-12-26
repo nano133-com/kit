@@ -23,6 +23,9 @@
 // success's key), `celebrate(item, calm)` (the game's own moment, a sound), `offer` (the offer step of the kit's own list) and the CSS tokens of
 // style.css. Everything about money is the kit's: the amount, the address, the QR code, the time, the price line, the test stamp and the trust line.
 //
+// The pay sheet comes back (since 0.36.0): the open order's id stays in the browser (./pending.ts) while its pay sheet is open. When the phone dropped the
+// page while the wallet app was in front, `mountShop` asks the server for that order and shows the sheet again: "paid", or the ways to pay.
+//
 // The open sheet is a sheet for the pad (`sheetOpened`, ../../input/sheets.ts): a pad moves through it, and B and Start do what Escape does (Up close
 // first, then the sheet).
 
@@ -36,6 +39,7 @@ import type { PayView } from "../handler.js";
 import type { PlayUse } from "../../looks/play.js";
 import { looksView, slotsOf, swatchOf, type SlotWords } from "./looks.js";
 import { itemPicture, payPanel, type PayNext } from "./pay.js";
+import { pendingOrder } from "./pending.js";
 import type { TryOnLoad, TryOnPanel } from "./tryon.js";
 import { playPrice, shopWords, type ShopWords, type TryOnWords } from "./words.js";
 
@@ -181,6 +185,11 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   const credits = new Map<string, PlayReady>();
   const playKeys: { play: PlayItem; key: HTMLButtonElement }[] = [];
   const bought = new Set<string>();
+  const pending = pendingOrder(options.base ?? "/api/orders");
+  /** The order of the pay sheet that the sheet shows now; `done`: it is paid (in time or late). */
+  let paying: { id: string; done: boolean } | null = null;
+  /** The server knew no player when the page asked for the kept order: `refresh()` asks again after the game's sign-in. */
+  let unasked = false;
   let tab: string | undefined;
   let stopPay: (() => void) | null = null;
   let destroyed = false;
@@ -234,6 +243,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   let unsheet = () => {};
   const show = (heading: string, content: Node) => {
     stopTimers();
+    paying = null;
     title.textContent = heading;
     // The try-on's layout (a large stage, beside the list on a wide screen) is the looks' only: Buy and the pay sheet keep the sheet's own size.
     dialog.classList.toggle("n133s-sheet-tryon", content instanceof HTMLElement && content.classList.contains("n133s-tryon"));
@@ -250,7 +260,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       else dialog.setAttribute("open", "");
       // The first focus is on the title (a screen reader reads it), not on the close key: a ring on Close at every open draws the eye from the looks.
       title.focus();
-      unsheet = sheetOpened({ root: dialog, back: () => void (tryOn?.leaveUpClose() || close()) });
+      unsheet = sheetOpened({ root: dialog, back: () => void (tryOn?.leaveUpClose() || dismiss()) });
       key?.setAttribute("aria-expanded", "true");
       options.onOpen?.();
       // On top again after the game's onOpen: a Paused card that the game shows there is under the sheet.
@@ -279,6 +289,8 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
   };
   const close = () => {
     if (!isOpen()) return;
+    // A paid order was on the screen: a new page need not show it again.
+    if (paying?.done) pending.drop(paying.id);
     if (typeof dialog.close === "function" && dialog.open) {
       dialog.close();
       // At once, not at the "close" event, which comes later: a game's sheetsOpen() in the same task would meet a shut dialog on the list, and the
@@ -288,6 +300,11 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       dialog.removeAttribute("open");
       closed();
     }
+  };
+  /** The player's own close (Close, Back, Escape, a tap outside): a pay sheet that they closed does not come back. */
+  const dismiss = () => {
+    if (paying) pending.drop(paying.id);
+    close();
   };
   dialog.addEventListener("close", closed);
   // Escape closes Up close first, and the sheet only at the next Escape (the focus goes back to the key that opened Up close).
@@ -306,13 +323,16 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     if (tryOn?.leaveUpClose()) e.preventDefault();
     // The browser's own cancel (Escape, Android's Back) shuts the dialog when nothing stops it, and the "close" event comes later: off the list at
     // once, as in close().
-    if (e.isTrusted && !e.defaultPrevented) unsheet();
+    if (e.isTrusted && !e.defaultPrevented) {
+      if (paying) pending.drop(paying.id);
+      unsheet();
+    }
   });
   dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) close();
+    if (e.target === dialog) dismiss();
   });
-  closeKey.addEventListener("click", close);
-  key?.addEventListener("click", () => (isOpen() ? close() : showLooks()));
+  closeKey.addEventListener("click", dismiss);
+  key?.addEventListener("click", () => (isOpen() ? dismiss() : showLooks()));
 
   const ownedNow = () => new Set([...options.owned(), ...bought]);
 
@@ -418,7 +438,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     return {
       label,
       run: () => {
-        close();
+        dismiss();
         own?.run?.();
       },
     };
@@ -475,13 +495,54 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       const turnstile = options.personCheck ? await options.personCheck(box) : null;
       const order = await api.post<PayView>("", all.length > 1 ? { lookIds: all.map((l) => l.id), turnstile } : { lookId: look.id, turnstile });
       if (destroyed) return;
-      const item: ShopItem = { kind: "look", look };
-      /** The looks of this order that the game heard of through `onOwnedAlready`. */
-      const told = new Set<string>();
-      const pay = payPanel(order, {
+      showLookPay(order, all);
+    } catch (e) {
+      const message = e instanceof ApiError ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(e.message, 0) : words.orderFailed;
+      const gone = e instanceof ApiError && e.status === 401;
+      if (gone) options.onSessionEnd?.();
+      const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buy(look, game, true, more) }, words.signIn) : null;
+      show(words.buyTitle(name), back(message, again));
+    }
+  }
+
+  const isPaid = (o: PayView) => o.status === "paid" || o.status === "paid_late";
+  /** A paid order is on a page that shows: no later page need show it again (`onOwned` and `onCredit` hear an order once from a page that came back). */
+  const seen = (id: string) => {
+    if (globalThis.document?.visibilityState !== "hidden") pending.drop(id);
+  };
+  /** The server's answer for an order, for its pay sheet: it also marks the sheet's order as paid. */
+  const checkOrder = async (id: string) => {
+    const o = await api.post<PayView>(`/${id}/check`);
+    if (paying?.id === id && isPaid(o)) {
+      paying.done = true;
+      seen(id);
+    }
+    return o;
+  };
+
+  /** Puts a pay sheet on the screen, and keeps its order for a page that comes back (nothing to keep in test mode: nothing can be paid). */
+  function showPay(order: PayView, heading: string, make: () => ReturnType<typeof payPanel>) {
+    const pay = make();
+    show(heading, pay.node);
+    stopPay = pay.stop;
+    paying = { id: order.id, done: isPaid(order) };
+    // Kept only while it waits: a sheet that came back does not start the entry's time again.
+    if (isPaid(order)) seen(order.id);
+    else if (!order.test) pending.keep(order.id);
+  }
+
+  /** The pay sheet of an order of looks (one, or several: `all`). */
+  function showLookPay(order: PayView, all: readonly Look[]) {
+    const look = all[0];
+    const name = all.length > 1 ? words.items(all.length) : look.name;
+    const item: ShopItem = { kind: "look", look };
+    /** The looks of this order that the game heard of through `onOwnedAlready`. */
+    const told = new Set<string>();
+    showPay(order, words.buyTitle(name), () =>
+      payPanel(order, {
         lookName: name,
         ...(all.length > 1 ? { paidText: words.paidMany(all.length), wearingText: words.wearingMany } : {}),
-        check: (id) => api.post<PayView>(`/${id}/check`),
+        check: checkOrder,
         errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
         words,
         preview: previewOf(item),
@@ -504,15 +565,62 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
             options.onOwned?.(l.id, l);
           }
         },
-      });
-      show(words.buyTitle(name), pay.node);
-      stopPay = pay.stop;
+      }),
+    );
+  }
+
+  /** The pay sheet of a play's order. `back`: the order came back with a new page, so the server's own count of credits is read. */
+  function showPlayPay(order: PayView, play: PlayItem, back = false) {
+    const item: ShopItem = { kind: "play", play };
+    showPay(order, words.playTitle(play.name), () =>
+      payPanel(order, {
+        lookName: play.name,
+        play: { use: play.use },
+        refund: order.refund?.text,
+        check: checkOrder,
+        errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
+        words,
+        preview: previewOf(item),
+        next: nextOf(item),
+        celebrate: (calm) => {
+          if (isOpen()) options.celebrate?.(item, calm);
+        },
+        onPaid: () => {
+          const r = credits.get(play.id);
+          if (back) void readReady().catch(() => null);
+          else {
+            credits.set(play.id, { playId: play.id, ready: (r?.ready ?? 0) + 1, forSale: r?.forSale ?? true });
+            drawPlayKeys();
+          }
+          options.onCredit?.(play.id, play);
+        },
+      }),
+    );
+  }
+
+  /** A new page after the phone dropped the old one: the kept order's pay sheet comes back, with "paid" when the payment arrived. */
+  async function restore() {
+    const id = pending.get();
+    if (!id || destroyed || isOpen()) return;
+    unasked = false;
+    try {
+      const order = await api.post<PayView>(`/${id}/check`);
+      // A press came first (a Buy, the looks): the player is busy with that.
+      if (destroyed || isOpen() || pending.get() !== id) return;
+      // Its time ended and the server saw no payment yet: say nothing. A later page asks again while the entry counts, for a payment seen late.
+      if (order.status === "expired") return;
+      if (order.playId !== undefined) {
+        const play = plays.find((p) => p.id === order.playId);
+        if (play) showPlayPay(order, play, true);
+        return;
+      }
+      const all = (order.lookIds ?? [order.lookId]).map((i) => looks.find((l) => l.id === i));
+      if (all.every((l) => !!l)) showLookPay(order, all as Look[]);
     } catch (e) {
-      const message = e instanceof ApiError ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(e.message, 0) : words.orderFailed;
-      const gone = e instanceof ApiError && e.status === 401;
-      if (gone) options.onSessionEnd?.();
-      const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buy(look, game, true, more) }, words.signIn) : null;
-      show(words.buyTitle(name), back(message, again));
+      if (!(e instanceof ApiError)) return;
+      if (e.status === 401) unasked = true;
+      // Another player's order, or one that is gone.
+      else if (e.status === 404) pending.drop(id);
     }
   }
 
@@ -568,28 +676,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       const turnstile = options.personCheck ? await options.personCheck(box) : null;
       const order = await api.post<PayView>("", { playId: play.id, turnstile });
       if (destroyed) return;
-      const item: ShopItem = { kind: "play", play };
-      const pay = payPanel(order, {
-        lookName: play.name,
-        play: { use: play.use },
-        refund: order.refund?.text,
-        check: (id) => api.post<PayView>(`/${id}/check`),
-        errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
-        words,
-        preview: previewOf(item),
-        next: nextOf(item),
-        celebrate: (calm) => {
-          if (isOpen()) options.celebrate?.(item, calm);
-        },
-        onPaid: () => {
-          const r = credits.get(play.id);
-          credits.set(play.id, { playId: play.id, ready: (r?.ready ?? 0) + 1, forSale: r?.forSale ?? true });
-          drawPlayKeys();
-          options.onCredit?.(play.id, play);
-        },
-      });
-      show(heading, pay.node);
-      stopPay = pay.stop;
+      showPlayPay(order, play);
     } catch (e) {
       if (destroyed) return;
       if (e instanceof ApiError && e.status === 403 && e.body.needs === "age") return showAge(play, heading);
@@ -614,6 +701,8 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     if (typeof requestAnimationFrame === "function" && !globalThis.document?.hidden) requestAnimationFrame(go);
     else setTimeout(go, 0);
   };
+
+  nextFrame(() => void restore());
 
   return {
     open: showLooks,
@@ -669,6 +758,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     refresh() {
       if (isOpen() && body.querySelector(".n133s-looks-view")) showLooks();
       else tryOn?.refresh();
+      if (unasked && options.signedIn()) void restore();
     },
     get isOpen() {
       return isOpen();

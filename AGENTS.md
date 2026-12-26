@@ -93,6 +93,8 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   give one-time actions to `onPress`. Name buttons by place ("South"), never by letter. Never read `navigator.getGamepads()` yourself and never send fake
   key events to a sheet. Each screen of the game's own over the game calls `sheetOpened({ root, back })` after it shows and the returned function when it
   goes; the kit's sheets do it themselves. A button the player can change is `padBinding` beside `keyBinding` (`/options`); Start is never one.
+  A game whose engine reads the controller itself (Unreal, Godot, Unity) tells the engine `gameWaits()` and follows `onGameWaits` (since 0.36.0), never
+  the count of sheets.
   A hint (since 0.30.0): `padHint(button, words?)` on a key that a button presses directly, with `/input/style.css` loaded once; never write a button's letter.
 - **The friends list** (`/friends`, `/friends/panel`): the admin's `friends` setting chooses it, `"nanoterra"`
   (the default: the Nanoterra window), `"own"` (the game's own players on the game's own database) or `"off"`. Mount
@@ -121,7 +123,9 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   copy it, and never write "no account". A store of the game's own passes `shopStoreConformance`. Merge
   `SHOP_CSP` into the game's policy; never replace it. "Delete my data" calls `store.forget(player, now)`. One receive address for each game: never
   give two games (or a game and another shop) the same `RECEIVE_ADDRESS`. A game with no cron trigger and no clock calls `shop.touch(ctx)` in its
-  `GET /api/me` (since 0.33.0). Never give the shop an `onError` that drops its message.
+  `GET /api/me` (since 0.33.0). Never give the shop an `onError` that drops its message. Since 0.36.0 the panel keeps the open order's id in
+  `localStorage` (`n133.shop.v1:<base>`), so a pay sheet comes back after the phone dropped the page: add it to the game's privacy page, and mount the
+  panel when the page starts.
 - **Plays: charge for a round** (`/shop`, `plays.json`; since 0.15.0; SPEC step 15): a play is a round, a level, a life or a continue that a player
   buys and uses ONCE. Pay to play only: a round never pays out money or a prize of value, nothing bought is random or changes the odds, and no
   bought round is converted or moved. Ask the owner what a player pays for; stop if the answer is money, a prize of value, tickets or anything random. Check

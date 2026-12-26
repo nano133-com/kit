@@ -427,6 +427,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     take(b);
     return true;
   };
+  const sheet = { root: panel, back, press: padPress, modal: true };
   const open = () => {
     if (destroyed || isOpen) return;
     isOpen = true;
@@ -435,7 +436,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     key?.setAttribute("aria-expanded", "true");
     // On the list before the game's onOpen, as in every kit sheet: sheetsOpen() there counts the panel. On top again after it: a Paused card that
     // the game shows in onOpen is under the panel.
-    unsheet = sheetOpened({ root: panel, back, press: padPress });
+    unsheet = sheetOpened(sheet);
     options.onOpen?.();
     onTop(panel);
     closeKey.focus();
@@ -477,7 +478,16 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     });
   yesKey.addEventListener("click", () => answer?.(true));
   noKey.addEventListener("click", () => answer?.(false));
-  const ask = (q: string, yesWord: string): Promise<boolean> => (options.confirm ? Promise.resolve(options.confirm(q)) : askInPanel(q, yesWord));
+  /** The game's own card is above the panel: while it asks, the panel does not hold the pad from it. */
+  const askGame = async (q: string, confirm: NonNullable<typeof options.confirm>) => {
+    sheet.modal = false;
+    try {
+      return await confirm(q);
+    } finally {
+      sheet.modal = true;
+    }
+  };
+  const ask = (q: string, yesWord: string): Promise<boolean> => (options.confirm ? askGame(q, options.confirm) : askInPanel(q, yesWord));
   /** Pad B and Start: what Escape does. An open question gets no; else a cap that waits stops; else the panel closes. */
   function back() {
     if (answer) answer(false);

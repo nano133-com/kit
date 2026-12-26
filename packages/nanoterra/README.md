@@ -72,7 +72,7 @@ Each path loads only what it needs. A page that reads a ticket loads no Three.js
 | `@nano133/nanoterra/looks` | the looks ladder, and the plays' check (`checkPlays`, `paidRoundsOn`; since 0.15.0) | no | 1.9 kB (all), 0.9 kB (`checkLooks` alone); 4.0 kB (all) with the plays |
 | `@nano133/nanoterra/character` | the builder and `createCharacter` (it includes the record), with the three sockets | yes | 21.8 kB (all, with the sockets and `createLookPreview` of 0.3.0; 20.4 kB on 0.2.0), 17.8 kB (`createCharacter` alone, measured on 0.2.0) |
 | `@nano133/nanoterra/model` | the 3D model check: a `.glb` against the island's limits or a cosmetic's (since 0.3.0) | no | 8.8 kB |
-| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); a hidden tab is silent: `quietWhenHidden` (since 0.23.0); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0); a game controller: `listenPad`, `sheetOpened`, `sheetsOpen`, `onSheets` (since 0.29.0; see "A game controller") | no | 0.5 kB, 0.3 kB more with `quietWhenHidden`, 1.0 kB more with the zoom, 4.4 kB more with the pad (`sheetOpened` alone: 0.4 kB) |
+| `@nano133/nanoterra/input` | let go of held keys and sticks when the player leaves the page, and pause: `releaseWhenLost`, `pauseWhenLeft`, `swallowsKeyup` (since 0.3.1); a hidden tab is silent: `quietWhenHidden` (since 0.23.0); the camera's distance on one curve: `createZoom`, `listenZoom` (since 0.13.0); a game controller: `listenPad`, `sheetOpened`, `sheetsOpen`, `onSheets` (since 0.29.0; see "A game controller"); for an engine that reads the controller itself, `gameWaits`, `onGameWaits` (since 0.36.0) | no | 0.5 kB, 0.3 kB more with `quietWhenHidden`, 1.0 kB more with the zoom, 4.4 kB more with the pad (`sheetOpened` alone: 0.4 kB) |
 | `@nano133/nanoterra/admin` | the admin of a game: the guard, the handler, the store type (server code; since 0.2.0) | no | 12.2 kB (9.9 kB on 0.20.1, 3.7 kB on 0.2.0) |
 | `@nano133/nanoterra/admin/d1`, `/admin/firestore` | the admin store for D1 (the starter's tables) or Firestore (a small interface, no Firebase dependency): `createD1Store`, `createFirestoreStore` (since 0.2.0) | no | 3.4 kB, 2.9 kB (1.5 kB each on 0.2.0) |
 | `@nano133/nanoterra/admin/panel` | the admin page, drawn in the browser into one element, and its stylesheet `@nano133/nanoterra/admin/style.css` (since 0.2.0; Nanoterra's look, the ten themes and the kit's fonts since 0.21.0) | no | 49.4 kB (29.3 kB on 0.20.1, 8.5 kB on 0.2.0) + 11.5 kB of CSS (gzip; 65.4 kB minified) + the font files (128 kB in all; a browser loads only the ones the page draws) |
@@ -395,6 +395,9 @@ const done = sheetOpened({ root: pausedCard, back: resume });
   pad: call the close. A root that has not shown yet (a fade-in with a `visibility` transition) stays for up to 1 s while the page shows: the time in
   a hidden tab does not count, so a Paused card that you show as the player leaves the tab stays until it shows after the return. `sheetsOpen()` and
   `onSheets(fn)` count every sheet, the kit's and yours.
+- **A sheet behind a modal waits** (since 0.36.0). The pad never drives a screen that a `<dialog>` from `showModal()` covers, however new it is: a
+  result card that comes on a timer under an open menu takes the pad when the menu closes. The kit's Options and sign-in panels cover the page the same
+  way. A panel of your own that covers the page and is not such a `<dialog>` says so: `sheetOpened({ root, back, modal: true })`.
 - **A game in a frame** reads the pad from its start, also before the player clicks into it. A page that calls `listenPad` reads nothing while the
   focus is in one of its frames that shows (a game that it frames, a video, an ad; also a frame inside a web component's open shadow root; a closed
   one hides its frame from the kit, so never put a game's frame in one): the pad goes where the keys go. A frame in its open sheet, like the friends
@@ -2339,6 +2342,12 @@ const shop = mountShop(el, {
 A game's display face with one weight (Lilita One) is never made bold by the browser (`font-synthesis: none`). A game's CSS that hides a part of the
 pay sheet hides a part of a payment: do not.
 
+**The pay sheet comes back** (since 0.36.0). A phone can drop the page while the wallet app is in front. While a pay sheet is open, the browser keeps the
+order's id in `localStorage["n133.shop.v1:<base>"]` (`base`: the shop's routes, `/api/orders`): the id and the time, nothing else. When the next page
+mounts the shop, it asks the server for that order and shows the sheet again: "paid" (and `onOwned` or `onCredit` hears it), or the ways to pay. The
+entry goes when the player closes the pay sheet or has seen it paid, and it counts for 75 minutes. **Add it to your privacy page's list of what the browser keeps.** A game
+that loads the shop's code late mounts it, with its stylesheet, when the page starts, or the sheet comes back only when the player opens the shop.
+
 ### The try-on stage (`/shop/viewer`; since 0.18.0)
 
 Wes, 2026-11-16: "when I'm trying on an item before I buy it, there's a way to see my character model up close with that item ... It should be larger
@@ -3771,8 +3780,16 @@ Tell the game too (`sheet=1` in the line), so that the game waits. The starter's
 Count every sheet. The starter's `sheetOpen` is true while the shop, the sign-in sheet or its account menu is open.
 
 `sheetsOpen()` from `/input` counts them for you (since 0.29.0): the kit's sheets and the page's own, each with `sheetOpened`.
-`onSheets((n) => { holdPointer(n > 0); tellGame(stateLine(look, n > 0)); })`. Call `listenPad()` once on the page, and the kit's sheets move with a pad
-while the engine reads the pad in play.
+Call `listenPad()` once on the page, and the kit's sheets move with a pad while the engine reads the pad in play. The engine hears a controller press a
+few frames after the page does, so the press that closes a sheet must not reach the game: tell the game `gameWaits()`, not the count (since 0.36.0).
+
+```ts
+import { gameWaits, onGameWaits, onSheets, sheetsOpen } from "@nano133/nanoterra/input";
+
+onSheets((n) => holdPointer(n > 0));                              // the page's pointer: the true count
+onGameWaits((waits) => tellGame(stateLine(wornLook(), waits)));   // the game: true until the button that closed the sheet is up, and 100 ms more
+// and at every change of the look: tellGame(stateLine(wornLook(), gameWaits()))
+```
 
 ### The player's character (`/engine/body`)
 

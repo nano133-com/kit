@@ -19,6 +19,11 @@ export type OpenSheet = {
    * it used the button. The options panel takes the next button for a binding with it; a title screen can make Start press its Play key.
    */
   press?(button: PadButton): boolean;
+  /**
+   * Optional (since 0.36.0): the sheet covers the page and is no `<dialog>` from `showModal()` (the kit's Options and sign-in panels). A screen that
+   * opens behind it takes the pad only when it closes.
+   */
+  modal?: boolean;
 };
 
 /**
@@ -116,7 +121,8 @@ function heal(hub: Hub): void {
 
 /**
  * Says that a sheet is open now. Call it AFTER the sheet shows, and call the returned function when it closes (a second call does nothing). The
- * newest open sheet is on top; a kit sheet goes back on top after its `onOpen`, so a Paused card that the game shows there is under it. A call with
+ * newest open sheet is on top, but never one behind a modal (since 0.36.0: a `<dialog>` from `showModal()`, or a sheet with `modal`); a kit sheet
+ * goes back on top after its `onOpen`, so a Paused card that the game shows there is under it. A call with
  * a `root` that is open already replaces the old entry (a sheet that opens again is one sheet).
  *
  * While any sheet is open, every `listenPad` reads nothing, and the pad moves through the top sheet: the D-pad or the left stick move the focus,
@@ -156,7 +162,10 @@ export function onTop(root: HTMLElement): void {
   tell(hub);
 }
 
-/** How many sheets are open now, the kit's and the game's own: for `holdPointer(sheetsOpen() > 0)`, `stateLine(look, sheetsOpen() > 0)` and a game's own keys. */
+/**
+ * How many sheets are open now, the kit's and the game's own: for `holdPointer(sheetsOpen() > 0)` and a game's own keys. A game whose engine reads the
+ * controller itself asks `gameWaits()` instead (./waits.ts): the press that closed the last sheet must not reach the game.
+ */
 export function sheetsOpen(): number {
   const hub = padHub();
   heal(hub);
@@ -175,9 +184,27 @@ export function onSheets(fn: (open: number) => void): () => void {
   return () => void hub.heard.delete(heard);
 }
 
-/** (internal) The newest open sheet, or null. Every read drops the sheets that the heal drops first (a root on its way in stays). */
+/** The element is in a `<dialog>` from `showModal()`: all of the page outside such a dialog is inert. */
+function inDialog(root: HTMLElement): boolean {
+  try {
+    return !!root.closest?.("dialog:modal");
+  } catch {
+    // A browser that does not know ":modal" (Safari before 15.6).
+    return false;
+  }
+}
+
+/**
+ * (internal) The sheet that the pad moves through, or null: the newest open one that no modal covers. A screen that opens behind a modal (a result
+ * card on a timer, under an open menu) cannot take the focus, so the pad stays in the modal. Every read drops the sheets that the heal drops first
+ * (a root on its way in stays).
+ */
 export function topSheet(): OpenSheet | null {
   const hub = padHub();
   heal(hub);
-  return hub.sheets[hub.sheets.length - 1]?.sheet ?? null;
+  const newest = hub.sheets.map((e) => e.sheet).reverse();
+  const dialog = newest.find((s) => inDialog(s.root));
+  if (dialog) return dialog;
+  const covers = newest.filter((s) => s.modal);
+  return (covers.length ? newest.find((s) => s.modal || covers.some((c) => c.root.contains(s.root))) : newest[0]) ?? null;
 }

@@ -30,6 +30,7 @@ export { listenPad } from "./pad.js";
 export type { Pad, PadOptions } from "./pad.js";
 export { onSheets, sheetOpened, sheetsOpen } from "./sheets.js";
 export type { OpenSheet } from "./sheets.js";
+export { gameWaits, onGameWaits } from "./waits.js";
 export type { PadButton } from "./buttons.js";
 export { padGlyph, padHint } from "./glyph.js";
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.0 (2026-12-25)
+
+- **The pay sheet comes back** (`/shop/panel`). A phone can drop the page while the wallet app is in front, and the new page showed nothing about the
+  payment. Now the next page shows the sheet again: "paid" (`onOwned` or `onCredit` hears it), or the ways to pay while the order waits. The player's
+  own close of a pay sheet ends it, and so does "paid" on the screen. **The browser keeps one new entry**, `localStorage["n133.shop.v1:<base>"]` (the open order's id and the time): add
+  it to your privacy page. Nothing to change on the server. A game that loads the shop's code late mounts it at the start.
+- **A screen behind a modal no longer takes the controller** (`/input`). A result card that came on a timer under an open menu got the pad, could not
+  take the focus, and left a player with only a controller stuck. The pad now stays in the `<dialog>` (or the kit's Options or sign-in panel) until it
+  closes. `sheetOpened` takes `modal: true` for a covering panel of your own. The Options panel lets the pad go to your own `confirm` card.
+- **Engine games: the press that closes a sheet no longer acts in the game** (`/input`). New `gameWaits()` and `onGameWaits(fn)`: true while a sheet is
+  open and until the controller button that closed it is up, then 100 ms. Unreal, Godot and Unity pages use them in place of `sheetsOpen() > 0`.
+
 ## 0.35.0 (2026-12-24)
 
 - **A Mac can open Berry Wallet from the QR screen** (`/player-signin/panel`). With a mouse on a Mac, the first screen has "Open on this Mac" next to

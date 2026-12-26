@@ -493,8 +493,9 @@ copy the plugin's folder into the project, and never copy kit code into the C++.
    sale, a prize or a score on a line alone, and never send a line to the server as proof. Show a word as text, never as HTML.
 5. **A sheet of the page:** `holdPointer(true)` and `sheet=1` in the line when it opens; `holdPointer(false)` and `sheet=0` when the last one closes.
    The actor that calls `NanoPage::Poll` must tick while the game is paused, or the game never hears that the sheet closed.
-   - With a pad (since 0.29.0): call `listenPad()` once on the page, so the kit's sheets move with the pad while the engine reads it in play, and tell
-     the game `stateLine(look, sheetsOpen() > 0)`; `onSheets` says when the count changes.
+   - With a pad (since 0.29.0): call `listenPad()` once on the page, so the kit's sheets move with the pad while the engine reads it in play. Tell the
+     game `stateLine(look, gameWaits())` and again at each `onGameWaits` (both from `/input`, since 0.36.0): the engine hears a press a few frames after
+     the page, so the press that closes a sheet must not reach the game. `holdPointer` keeps the true count (`onSheets`).
 6. **The body** (`startBody`) is a drawing only: keep the actor's collider, weight, speed and jump the same for every body. `startBody` and `set`
    check a record themselves (`recordProblem`) and answer null or false. A hat is the game's own mesh on the plugin's `Head()` frame.
 7. **Hold the two halves together with a test** that reads the game's C++ as text, as the starter's `web/test/page.test.ts` and `body.test.ts` do: the

@@ -102,7 +102,7 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
     wrap.dataset.open = "true";
     (panel.querySelector<HTMLElement>(".n133s-area button, .n133s-area a[href]") ?? closeKey).focus({ preventScroll: true });
     // An open() while "Signed in as …" still shows is the same sheet: the list keeps one entry for it.
-    unsheet = sheetOpened({ root: panel, back: close });
+    unsheet = sheetOpened({ root: panel, back: close, modal: true });
     return promise;
   }
 

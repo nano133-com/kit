@@ -36,9 +36,10 @@ const root = () => {
 };
 
 /** A game: the real handler, a player that signs in when asked, and what it wears. */
-function game(o: { payee?: string | null; signedIn?: boolean; catalogue?: Look[] } = {}) {
+function game(o: { payee?: string | null; signedIn?: boolean; catalogue?: Look[]; player?: string } = {}) {
   const store: ShopStore = createMemoryShop();
-  let player: string | null = o.signedIn === false ? null : "p1";
+  const who = o.player ?? "p1";
+  let player: string | null = o.signedIn === false ? null : who;
   const handler = createShopHandler({
     store,
     catalogue: o.catalogue ?? LOOKS,
@@ -63,7 +64,7 @@ function game(o: { payee?: string | null; signedIn?: boolean; catalogue?: Look[]
     signedIn: () => player !== null,
     signIn: async () => {
       events.push("signIn");
-      player = "p1";
+      player = who;
       return true;
     },
     worn: (l: Look) => worn.get(l.wear ?? "outfit") === l.id,
@@ -244,6 +245,57 @@ test("live: the QR code of the exact nano: link, the wallet key, the address by 
   shop.open();
   assert.deepEqual(texts(el, ".n133s-look .n133s-btn").slice(0, 3), ["Wearing", "Buy $0.25", "Wear"], "Blue Cap is the player's now");
   shop.destroy();
+});
+
+test("a new page after the payment: the pay sheet comes back with no way to pay a paid order again; a pay sheet that the player closed stays closed", async () => {
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  win.localStorage.clear();
+  // A player of its own: the order limit is shared by all the games of this process.
+  const g = game({ player: "reload" });
+  // The pages of this test: each mount is one page of the same browser.
+  const page = () => {
+    const el = root();
+    const shop = mountShop(el, g.opts);
+    mounted.push(shop);
+    return { el, shop };
+  };
+  // A frame and the check.
+  const later = async () => {
+    await new Promise((r) => setTimeout(r, 30));
+    await settle();
+  };
+  const first = page();
+  first.shop.buy("blue-cap");
+  await later();
+  assert.ok(first.el.querySelector(".n133s-pay .n133s-foot a"), "the first page offers the wallet");
+  const id = (await g.store.held())[0];
+  // The phone drops the page (no close), the payment arrives, and the wallet goes back to a new page.
+  first.el.remove();
+  await g.store.settle(id, { hash: hash64(), payer: testAddress(), seenMs: Date.now() }, Date.now());
+  const second = page();
+  await later();
+  assert.ok(second.shop.isOpen);
+  assert.equal(second.el.querySelector(".n133s-success-title")!.textContent, "Blue Cap is yours");
+  assert.equal(second.el.querySelector(".n133s-foot a[href]"), null, "no wallet link for a paid order");
+  assert.deepEqual(g.events, ["owned:blue-cap"]);
+  // The player saw it: the next page says nothing, also with no close.
+  (second.el.querySelector(".n133s-close") as HTMLButtonElement).click();
+  assert.equal(win.localStorage.getItem("n133.shop.v1:/api/orders"), null);
+  const third = page();
+  await later();
+  assert.equal(third.shop.isOpen, false);
+  // An order that still waits comes back with its ways to pay, and a close by the player ends that too.
+  third.shop.buy("red-coat");
+  await later();
+  const fourth = page();
+  await later();
+  assert.ok(fourth.el.querySelector(".n133s-pay .n133s-foot a[href]"), "the waiting order comes back");
+  (fourth.el.querySelector(".n133s-close") as HTMLButtonElement).click();
+  const fifth = page();
+  await later();
+  assert.equal(fifth.shop.isOpen, false);
+  for (const p of [first, second, third, fourth, fifth]) p.shop.destroy();
+  Reflect.deleteProperty(globalThis, "localStorage");
 });
 
 test("a refusal shows the server's words and the way back to the looks", async () => {

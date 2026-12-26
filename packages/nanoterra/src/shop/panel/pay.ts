@@ -431,8 +431,13 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
   again.addEventListener("click", startChecking);
   // Test mode makes no checks: nothing can be paid, so nothing is waited for.
   if (!test) {
-    setStatus("wait", w.waiting);
-    startChecking();
+    // An order that has ended already (a page that came back after its payment): no way to pay shows, not even for one frame. After a microtask, so
+    // that the sheet is on the screen for the game's `celebrate`.
+    if (start.status !== "open") queueMicrotask(() => void (stopped || show(start)));
+    else {
+      setStatus("wait", w.waiting);
+      startChecking();
+    }
   }
 
   return { node, stop };
