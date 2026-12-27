@@ -13,7 +13,6 @@ that can insert a row with a unique key and update a row in a transaction.
 | Passkey purse | a Nano account made from the person's passkey | `@nano133/signin/passkey`, `@nano133/signin/purse` | `checkSignatureSignin` |
 | Any key the browser holds | a wallet in the page that signs a message | `@nano133/signin/purse` (or your own) | `checkSignatureSignin` |
 | Nautilus | the Nautilus app (its `nanoauth:` request) | a link or a QR code | `startNautilus`, `answerNautilus`, `checkNautilus` |
-| NanChat | the NanChat app (its `nanauth` request) | a link or a QR code | `startNanchat`, `answerNanchat`, `checkNanchat` |
 | Berry Wallet | Berry Wallet, or any wallet that reads `nano-signin-v1` | a link or a QR code | `startNanoSignin`, `readNanoSignin`, `answerNanoSignin`, `checkNanoSignin` |
 
 ## 0. Decide (ask)
@@ -40,7 +39,7 @@ npm install @nano133/signin
   exists. Firestore: `firestoreOnce(db, collection)` from
   `@nano133/signin/firestore`. Tests: `memoryOnce()` from
   `@nano133/signin/memory`.
-- **A request store** for Nautilus, NanChat and Berry Wallet (`RequestStore`): `create`,
+- **A request store** for Nautilus and Berry Wallet (`RequestStore`): `create`,
   `get`, `find` (by the browser's id) and `finish` (waiting → signed,
   atomically; false when it was not waiting). Firestore:
   `firestoreRequests(db, collection)`, one collection for each app. Tests:
@@ -52,7 +51,7 @@ npm install @nano133/signin
 **Check:** the same once-only key twice: the second answers false; two
 `finish` calls at the same moment: one answers true.
 
-## 3. The starter cookie (Nautilus, NanChat, Berry Wallet)
+## 3. The starter cookie (Nautilus, Berry Wallet)
 
 A wallet app answers on another device, so only the browser that started a
 request may be signed in by it. At each start, set an httpOnly, SameSite=Lax
@@ -124,22 +123,13 @@ another domain is refused; one older than 5 minutes is refused.
 text's bytes, see the package's tests) signs in once; another label, another
 site address or an old time is refused.
 
-## 7. NanChat routes
+## 7. NanChat: do not offer it
 
-- `POST /signin/nanchat/start`: `startNanchat({ host, store }, { starter,
-  answerUrl: "https://<domain>/signin/nanchat" })` → `{ id, link }`. Show the
-  link (it opens nanchat.com in a new tab, or the app) or its QR code, and:
-  "Only approve a sign-in that you started on <host>."
-- `POST /signin/nanchat` (NanChat's relay posts here): `answerNanchat(options,
-  body)`. Reply with `nanchatReply(host)` or `nanchatReply(host,
-  error.message)`: NanChat shows the text under "Success" whatever it says.
-- `POST /signin/nanchat/check { id }`: `checkNanchat(options, id, starter)`.
-- **Required:** every answer comes from one relay, so limit the answers in
-  total (not per IP address) and per nonce (`nanchatNonce(host, message)`).
+Do not add a NanChat sign-in. When the site already has one, take the option
+and its routes off. `@nano133/signin/nanchat` stays in the package only so that
+such a site still builds.
 
-**Check:** a signature made as NanChat signs (`tools.sign(key, "Signed
-Message: " + text)`) signs in once; a `ban_` account, another host or another
-nonce is refused.
+**Check:** the sign-in panel shows no NanChat choice.
 
 ## 7b. Berry Wallet routes (`nano-signin-v1`)
 
@@ -171,7 +161,7 @@ before the sign-in), and show "Signed in as nano_…" with the account
 (required). Refuse a sign-in route call that another site sent (login CSRF):
 check that `Origin` is exactly your site, or `Sec-Fetch-Site` is
 `same-origin`, except on the routes the apps call. A sign-in from a
-wallet app's request (Nautilus, NanChat, Berry Wallet) can be approved by someone who was
+wallet app's request (Nautilus, Berry Wallet) can be approved by someone who was
 sent the link: do not take it as proof for an action that cannot be undone
 (deleting an account); ask for a new signature from the browser instead.
 
@@ -184,7 +174,7 @@ sent the link: do not take it as proof for an action that cannot be undone
 
 ## Done when
 
-- [ ] Every route is rate-limited (required); NanChat's answer by total and nonce.
+- [ ] Every route is rate-limited (required).
 - [ ] Only the browser that started a request is signed in by it (`mine`).
 - [ ] A new session id at each sign-in, and "Signed in as nano_…" on screen.
 - [ ] The messages use the site's real domain or host.

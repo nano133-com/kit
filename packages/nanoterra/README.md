@@ -12,7 +12,7 @@ themselves. This package gives your game these things:
 - **Held input that does not stick** (`/input`, since 0.3.1): lets go of the keys and the stick when the player leaves the page, so the character never walks on by itself, and pauses a free round; and a game controller (since 0.29.0): both sticks, the buttons, and the kit's sheets by pad.
 - **A friends list** (`/friends`, since 0.6.0): a Friends key that holds the player's Nanoterra friends (a Nanoterra window), or a full friends list of the game's own players on the game's own database, as the admin's Game switches choose.
 - **An options menu** (`/options`, since 0.8.0): the game's settings as data, with defaults for each device, kept in the player's browser, and a ready Options key and panel (one page: the Advanced rows behind one row that opens them); common settings to opt into, and a section another module adds.
-- **The player's sign-in** (`/player-signin`, since 0.9.0): a passkey (Face ID, Touch ID or the device PIN) or a wallet app (Berry Wallet, NanChat, Nautilus), the sessions and a ready sign-in sheet, for a game with a server. It needs `@nano133/signin` (an optional peer).
+- **The player's sign-in** (`/player-signin`, since 0.9.0): a passkey (Face ID, Touch ID or the device PIN) or a wallet app (Berry Wallet, Nautilus), the sessions and a ready sign-in sheet, for a game with a server. It needs `@nano133/signin` (an optional peer).
 - **Emotes** (`/emotes`, since 0.8.0): Nano Island's eleven emotes on the player's character (the Wave, Cheer, Clap, Dance and seven more, made in Blender), and the emote wheel of eight that the player picks, which also plays a game's own animations.
 - **Nanoterra connect** (`/connect`, since 0.17.0): a player signed in at nanoterra.party arrives at a game with a server signed in: the start and callback routes, the state cookie, the code exchange, "Sign in as <name>?", the press and "Switch to <name>?", for a Worker and for Node, with a conformance suite. Server code: a game's page loads none of it.
 - **A shop** (`/shop`, since 0.9.0): sells looks for Nano (XNO) straight to the creator's address, with no key on the server: the routes, the payment check, D1 and Firestore stores, and the Looks and pay sheets (QR code, test mode stamp). Since 0.15.0 it also sells **plays**, one-time purchases (a round, a level, a life or a continue), pay to play only, with the creator's rules for paid rounds in /admin.
@@ -1224,7 +1224,6 @@ mountAdmin(el, { looks, signIn: adminSignIn({ personCheck }), signOut: adminSign
 | `POST {base}/start` `{ way, turnstile? }` | the admin page | starts an admin request (`way` "berry", the default, or "nautilus"): `{ way, id, link, walletLink?, code?, expiresAt }` and the starter cookie `starter-admin` (30 minutes) |
 | `GET`, `POST {base}/nano/:id` | Berry Wallet | reads the request; posts its signature (204 and no body when accepted, 401 and the words when refused) |
 | `POST {base}/nautilus?id=` | Nautilus | its signature (always 200: Nautilus shows only a 200's words) |
-| `POST {base}/nanchat` | NanChat's relay server | only with `nanchat: true` (else no route): its signature (always 200; a refusal starts "NOT signed in") |
 | `POST {base}/check` `{ id, way }` | the admin page, every 2 s | `{ status }`: `waiting`, `expired`, `elsewhere`, `used`, `not_owner` (with `address`: another wallet signed; no login, the request stays unused), or `signedin` with `address` and the admin cookie |
 | `POST {base}/signout` | the admin page | ends this browser's ADMIN login only: `{ ok: true }` |
 
@@ -1233,9 +1232,8 @@ mountAdmin(el, { looks, signIn: adminSignIn({ personCheck }), signOut: adminSign
 <host>. Started <time> UTC from <country>. If you did not start this, do not sign." It names the owner's address (no key, no payment). An admin request **lives 2
 minutes**, is delivered for **one more minute**, and works **once**; only the browser that started it gets the login.
 
-**NanChat is OFF by default.** Its text must start "Login to <host>" and **cannot name the ADMIN**, so the owner who is asked to sign cannot tell an admin sign-in from a game
-sign-in. A start with `way: "nanchat"` is refused: "NanChat cannot open the admin yet. Use Berry Wallet or Nautilus." A game may turn it on with `nanchat: true` (and the
-panel's `nanchat: true`): it then signs "Login to <host>" as a player's NanChat sign-in does, with the same admin checks, and the panel says that its text cannot say ADMIN.
+**NanChat never opens the admin** (since 0.39.0). A start with `way: "nanchat"` is refused, whatever `nanchat` says: the option stays so that a game's code
+still compiles, and does nothing.
 **Berry Wallet is first** in every list of wallets. A passkey opens /admin only when the owner linked it (`passkeys: true`, see "A passkey for the owner" below), and Nanoterra only for a game that turns it
 on (`nanoterra`, see "The owner's Nanoterra account" below).
 
@@ -1270,13 +1268,13 @@ passkey opens /admin only after a wallet login linked it. So:
   adapter keeps its own documents in the first two with `scope: "play"`). Each document carries `deleteAt`: set a TTL policy on it.
 - **Your own database:** an `AdminSigninStore` that passes `adminSigninStoreConformance` from `@nano133/nanoterra/admin-signin/conformance`. The whole chain (the
   player's sign-in and the admin's, side by side) passes `adminSigninConformance` from `@nano133/nanoterra/admin/conformance`: the package runs it on the memory store and on D1,
-  with Berry Wallet, Nautilus and NanChat turned on.
+  with Berry Wallet and Nautilus.
 
 **The rest:** `base` (keep the default), `page` (default `/admin`), `domain` (the host every text names; a call to another host is refused), `cookies`
 (default `{ session: "admin", starter: "starter-admin" }`), `now`, `onError`. Starts: 20 in 10 minutes per visitor (the player's key: one count for both);
 checks 90 a minute and the wallets' calls 30 a minute per IP address. **The panel** (`adminSignIn(options)`, `adminSigninView(options)`, `adminSignOut(options)`): the
 wallets as tiles (Berry Wallet first), on a phone one key that opens the app, on a computer a QR code (the package's own; since 0.17.1 it holds Nautilus's link too; a `qr` hook that throws shows the link), since 0.26.0 a small key under the step that swaps the two ("Show a QR code", "Open on this device": the wallet of an owner at a tablet is often on their phone), the
-check every 2 seconds, and `done()` once the owner has signed in. Options: `base`, `nanchat`, `personCheck(box)`, `qr(text)`, `touch`, `fetch`. **Since 0.21.0** it is drawn in the
+check every 2 seconds, and `done()` once the owner has signed in. Options: `base`, `personCheck(box)`, `qr(text)`, `touch`, `fetch`. **Since 0.21.0** it is drawn in the
 admin's gate (the "Sign in" panel) with Nanoterra's block keys, 44 px or more: "Use my passkey" first when passkeys are on, the divider "or a wallet", the tiles and the foot
 line (`ADMIN_SIGNIN_INTRO`, new words: "No password and no payment: your wallet signs a short message. Sign only what you started here."). The admin's sheet
 (`/admin/style.css`) styles it. Its root has no `.n133-signin` now, so `/admin-signin/style.css` (the player sheet's) and a game's own `.n133-signin .n133s-*` rules
@@ -1378,7 +1376,7 @@ owner's wallet, and /admin never holds it.
 
 1. **Nanoterra answers only for the game's creator there**, and only about the one address the game's server asks about (its receive address): the account's
    own, or a wallet the account linked with its key. The game must be listed and take sign-ins from Nanoterra (`"signin": "exchange"`). A Nanoterra sign-in
-   that was agreed to in NanChat, Nautilus or Berry Wallet opens no admin: anyone can send such a request, and it says nothing about an admin. The creator
+   that was agreed to in Nautilus or Berry Wallet opens no admin: anyone can send such a request, and it says nothing about an admin. The creator
    signs in there with a passkey; a creator with one of those wallets uses it on /admin itself.
 2. **Only the game's own /admin page starts it** (a POST that another site's page cannot send), with a state in a cookie of its own
    (`__Host-admin-nanoterra-state`, 10 minutes, once). A callback link that someone else made has a state that is not in this browser's cookie, and nothing is
@@ -1769,8 +1767,8 @@ does not know an id drops it, and nothing breaks.
 
 ## The player's sign-in (`/player-signin`; since 0.9.0)
 
-The PLAYER's sign-in for a game with a server, in one path: **a passkey** (Face ID, Touch ID or the device PIN: no app to install) and the three
-**wallet apps** (Berry Wallet, NanChat, Nautilus). No password, no email and no payment, and **the server holds no key**: every way is a signature from a
+The PLAYER's sign-in for a game with a server, in one path: **a passkey** (Face ID, Touch ID or the device PIN: no app to install) and the
+**wallet apps** (Berry Wallet, Nautilus). No password, no email and no payment, and **the server holds no key**: every way is a signature from a
 key the player holds, and the server checks it with [`@nano133/signin`](../signin), an optional peer of this package:
 
 ```sh
@@ -1829,6 +1827,7 @@ import { createD1PlayerSignin } from "@nano133/nanoterra/player-signin/d1";
 const signin = createPlayerSignin({
   store: createD1PlayerSignin(env.DB),         // or createFirestorePlayerSignin(getFirestore()), or createMemoryPlayerSignin() for a test
   siteAddress: env.RECEIVE_ADDRESS,             // Nautilus only NAMES it in its request; no key, no payment
+  // ways: ["berry", "nautilus"],                // the default (since 0.39.0); give the sheet the same list
   limit: (key, n, ms, now) => d1Limit(key, n, ms, now),   // your limiter (default: this copy's memory)
   visitor: (req) => visitorKey(req),            // a keyed hash of the IP address (default: the CF-Connecting-IP header)
   personCheck: (token, req) => turnstileOk(token, req),   // optional (Turnstile)
@@ -1843,7 +1842,6 @@ const player = await signin.player(request);    // the signed-in player's addres
 | `POST {base}/start` `{ way, turnstile? }` | the page | starts a wallet request: `{ way, id, link, walletLink?, code?, expiresAt }` and the starter cookie (30 minutes) |
 | `GET`, `POST {base}/nano/:id` | Berry Wallet | reads the request; posts its signature (204 and no body when accepted, 401 and the words when refused) |
 | `POST {base}/nautilus?id=` | Nautilus | its signature (always 200: Nautilus shows only a 200's words) |
-| `POST {base}/nanchat` | NanChat's relay server | its signature (always 200; a refusal starts "NOT signed in"); limited in total and per nonce, never per visitor |
 | `POST {base}/check` `{ id, way }` | the page, every 2 s | `{ status }`: `waiting`, `expired`, `elsewhere` (another browser started it), `used`, or `signedin` with `address` and the session cookie |
 | `POST {base}/passkey` `{ address, at, signature, turnstile? }` | the page | the passkey purse's signature: `{ status: "signedin", address }` and the session cookie |
 | `POST /api/signout` | the page | ends this browser's session: `{ ok: true }` (since 0.34.0 it also drops the starter cookie) |
@@ -1864,7 +1862,7 @@ These are the game starter's own routes and answers, so its page works unchanged
 - **`sharedPaths: true`** for a game whose own admin signs in on the same paths (the starter's `scope: "admin"`): the admin's calls, and a wallet's call for a
   request this store does not hold, answer null, and the game's admin code answers them. A game that uses the package's admin sign-in (`/admin-signin`, on its own
   route) does not need it.
-- `ways` (default all three), `passkey: false`, `base`, `signOutPath`, `cookies`, `sessionDays` change the rest.
+- `ways` (default Berry Wallet and Nautilus), `passkey: false`, `base`, `signOutPath`, `cookies`, `sessionDays` change the rest.
 
 **The stores** read and write only their three tables or collections, and only the player's rows:
 
@@ -1909,9 +1907,9 @@ const player = await signin.open();              // the shop's "sign in first": 
 - **A reload during the wallet visit** (since 0.34.0): a phone can drop the page while the wallet app is in front. The page remembers the request that
   was opened and `mountPlayerSignin` finishes it when it is mounted: it calls `onSignedIn`, else it loads the page once more (the game's own reads are
   from before the sign-in). Mount the sheet when the page starts. While an opened request waits, the sheet offers that one again.
-- **Other ways:** "Use a passkey" ("Face ID, Touch ID or your device PIN"), NanChat, Nautilus and "Another wallet" (Berry's request as a `nano:`
+- **Other ways:** "Use a passkey" ("Face ID, Touch ID or your device PIN"), Nautilus and "Another wallet" (Berry's request as a `nano:`
   link). The passkey step has "Use my passkey" and
-  "Make a passkey". "Use my passkey" is the main key in every browser (since 0.37.0), and a browser that remembers no passkey says that a new one starts
+  "Make a passkey" (on a phone held sideways they share a row, so both show: since 0.39.0). "Use my passkey" is the main key in every browser (since 0.37.0), and a browser that remembers no passkey says that a new one starts
   a new account (`words.firstPasskey`). The device refuses a second passkey here ("This device has your
   passkey already. Use it."). A new passkey is used at once (its seed comes from a USE, never from the answer at create); a browser that allows one prompt
   per press shows one key, "Open my passkey".
@@ -1922,7 +1920,7 @@ const player = await signin.open();              // the shop's "sign in first": 
   player at a tablet is often on their phone. It draws the same request's link, and "Open on this device" brings the key back.
 - **The QR code** (since 0.17.1). `qrSvg` (from `@nano133/nanoterra/shop/panel`) holds every wallet's sign-in link: versions 1 to 40, level M up to
   213 bytes (every `nano:` link: the same code as before), level L above (up to 2,953 bytes). The links, measured with the package's handlers on a host of
-  28 characters: Berry Wallet 129 bytes, NanChat 207, Nautilus 540 (the admin's: 135, 213, 612); Nautilus's is a code of 81 to 85 modules. The sheet
+  28 characters: Berry Wallet 129 bytes, Nautilus 540 (the admin's: 135 and 612); Nautilus's is a code of 81 to 85 modules. The sheet
   gives the code a size of about 336 px with crisp edges, each module a whole number of CSS pixels (the nearest, never wider than the sheet): Nautilus's
   player link is 356 px at 4 px a module, the admin's 372 px, which a phone's camera reads from a laptop's screen. Set `--n133-qr-size` to change it,
   or a rule of your own (the kit's has the weight of one class). A `qr` hook that throws (a text
@@ -2189,6 +2187,9 @@ A test like this one may run with a payee and test mode off, because nothing in 
   migrations; **a game made from the starter needs no migration** (its `migrations/0001_init.sql` made them). The names can be changed
   (`{ tables: { orders, owned, meta } }`), but the admin's D1 store reads the starter's names. The rules are in the statements:
   `amount_lock` and `hash` are UNIQUE, a payment and its grant are one batch, the scan's claim is one upsert.
+- **No code made from an IP address stays on an order** (since 0.39.0). The handler uses the code for its limit and writes none, and `tidy` takes an
+  older order's off after a day, in every store here (a store of your own does the same: the conformance suite checks it). A game that did this in its
+  own timed job can drop that step. The limits' counts are in `hits`, under salted hashes, and go with the game's clean-up of old windows.
 - **Firestore** (`createFirestoreShop(db, { orders, owned, meta, amounts, hashes })`): `orders/{id}`, `owned/{player__lookId}` and `meta/rate`
   are what the admin's Firestore store reads; `shop_amounts/{amount}` holds each held amount and `shop_hashes/{hash}` each recorded payment, so a
   transaction can keep the two unique rules. The indexes Firestore makes by itself are enough.

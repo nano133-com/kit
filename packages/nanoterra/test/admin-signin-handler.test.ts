@@ -125,8 +125,9 @@ for (const kind of KINDS) {
     assert.equal(nanoauthItem((await none.call(new Browser(), START, { way: "nautilus" })).body!.link).account, "nano_1111111111111111111111111111111111111111111111111111hifc8npp");
   });
 
-  test(`[${kind}] NanChat is OFF by default: a start is refused with the starter's words, its answer route is not a route, a check finds nothing`, async () => {
-    const g = makeGame(kind);
+  for (const nanchat of [false, true]) {
+  test(`[${kind}] NanChat never opens the admin (nanchat: ${nanchat}): a start is refused, its answer route is not a route, a check finds nothing`, async () => {
+    const g = makeGame(kind, { admin: { nanchat } });
     const s = await g.call(new Browser(), START, { way: "nanchat" });
     assert.equal(s.status, 400);
     assert.equal(s.body!.error, NANCHAT_REFUSAL);
@@ -141,38 +142,7 @@ for (const kind of KINDS) {
     assert.deepEqual((await g.call(p, CHECK, { id: ps.body!.id, way: "nanchat" })).body, { status: "expired" });
     assert.equal(p.jar.has("admin"), false);
   });
-
-  test(`[${kind}] NanChat ON (nanchat: true): "Login to <host>" (it cannot name the admin), the owner only, once, its own browser`, async () => {
-    const g = makeGame(kind, { admin: { nanchat: true } });
-    const b = new Browser();
-    const s = await g.call(b, START, { way: "nanchat" });
-    assert.equal(s.status, 200, JSON.stringify(s.body));
-    assert.deepEqual(Object.keys(s.body!).sort(), ["expiresAt", "id", "link", "way"]);
-    const message = decodeURIComponent(/message=([^&]+)&/.exec(s.body!.link)![1]);
-    assert.match(message, /^Login to game\.test nonce: [0-9a-f]{32}$/);
-    assert.ok(s.body!.link.endsWith(`&url=${encodeURIComponent(`${ORIGIN}/api/admin-signin/nanchat`)}`));
-    assert.equal(s.body!.expiresAt - g.clock.now, 120_000);
-    // A stranger's signature: accepted by NanChat's route, but no admin login.
-    const other = new Browser();
-    const so = await g.call(other, START, { way: "nanchat" });
-    assert.ok(g.accepted("nanchat", await g.answer("nanchat", so.body!, STRANGER)));
-    assert.deepEqual((await g.call(other, CHECK, { id: so.body!.id, way: "nanchat" })).body, { status: "not_owner", address: STRANGER.address });
-    const bad = await g.answer("nanchat", s.body!, OWNER, (body) => ({ ...body, signature: "0".repeat(128) }));
-    assert.equal(bad.body.ok, false);
-    assert.match(bad.body.error, /^NOT signed in/);
-    assert.ok(g.accepted("nanchat", await g.answer("nanchat", s.body!)));
-    assert.deepEqual((await g.call(new Browser(), CHECK, { id: s.body!.id, way: "nanchat" })).body, { status: "elsewhere" });
-    assert.deepEqual((await g.call(b, CHECK, { id: s.body!.id, way: "nanchat" })).body, { status: "signedin", address: OWNER.address });
-    assert.deepEqual((await g.call(b, CHECK, { id: s.body!.id, way: "nanchat" })).body, { status: "used" });
-    assert.equal((await g.call(b, "/api/admin/summary")).status, 200);
-    // Turned on, it is still not a player's sign-in: the admin's NanChat request is unknown to the player's check, with the cookie retyped too.
-    const c = new Browser();
-    const sc = await g.call(c, START, { way: "nanchat" });
-    assert.ok(g.accepted("nanchat", await g.answer("nanchat", sc.body!)));
-    c.jar.set("starter", `admin:${c.jar.get("starter-admin")}`);
-    assert.deepEqual((await g.call(c, "/api/signin/check", { id: sc.body!.id, way: "nanchat" })).body, { status: "expired" });
-    assert.equal(c.jar.has("session"), false);
-  });
+  }
 
   test(`[${kind}] the scopes stay apart: a player's login, its token in the admin cookie, and a player's starter copied to the admin's name open nothing`, async () => {
     const g = makeGame(kind);

@@ -1,7 +1,7 @@
 // The ADMIN's sign-in of a game: the fixed route, the times, the limits and the store contract. (The player's sign-in is another thing:
 // "@nano133/nanoterra/player-signin".) No package and no DOM: the stores, the adapters and the browser panel read this file.
 //
-// The admin signs in with a wallet app: Berry Wallet or Nautilus (and NanChat only when the game turns it on: its text cannot name the ADMIN). What Berry
+// The admin signs in with a wallet app: Berry Wallet or Nautilus. What Berry
 // Wallet and Nautilus sign names the ADMIN, so a link that a stranger sends to the owner does not look like any sign-in. Only the game's own address makes a
 // wallet admin login, and only from a request that was started on the admin's route; the guard (`adminAccess`) decides again on every call of /admin.
 //
@@ -23,14 +23,13 @@ export const ADMIN_SIGNIN_BASE = "/api/admin-signin";
 export const ADMIN_PAGE = "/admin";
 
 /**
- * The wallet apps a store keeps admin requests for, in every list's order: Berry Wallet first. NanChat is OFF unless the game turns it on
- * (`createAdminSignin({ nanchat: true })`): its text must start "Login to <host>" and cannot name the ADMIN, so the owner who is asked to sign sees a
- * text that looks like any sign-in to the game. Berry Wallet and Nautilus sign a text that says "ADMIN".
+ * The wallet apps a store keeps admin requests for, in every list's order: Berry Wallet first. "nanchat" is here for the stores and so that a start that
+ * names it gets its own words: it never opens the admin (since 0.39.0).
  */
 export const ADMIN_WAYS = ["berry", "nautilus", "nanchat"] as const;
 export type AdminWay = (typeof ADMIN_WAYS)[number];
 
-/** What a NanChat start is told while NanChat is off (the default): the starter's words. */
+/** What a NanChat start is told: the starter's words. */
 export const NANCHAT_REFUSAL = "NanChat cannot open the admin yet. Use Berry Wallet or Nautilus.";
 
 /** An admin sign-in REQUEST lives 2 minutes (a player's lives 5), and a signature is delivered for one more minute after it ends. It works once. */
@@ -58,10 +57,6 @@ export const ADMIN_SIGNIN_LIMITS = {
   poll: { limit: 90, windowMs: 60_000 },
   /** Berry Wallet's GET and POST and Nautilus's answer, per IP address (memory): the wallet's own phone sends them. */
   wallet: { limit: 30, windowMs: 60_000 },
-  /** NanChat's answers (when it is on) all come from its one relay server: the whole route (memory), the answers of the right shape (hook) and each nonce (hook). */
-  nanchatRoute: { limit: 120, windowMs: 60_000 },
-  nanchatAll: { limit: 600, windowMs: 10 * 60_000 },
-  nanchatNonce: { limit: 5, windowMs: 10 * 60_000 },
   /** The owner's passkeys: the list, a link and a removal, per IP address (memory). A passkey's sign-in counts with the starts (`signin`, hook). */
   passkeys: { limit: 30, windowMs: 60_000 },
   /** The way back from Nanoterra, per IP address (memory). */

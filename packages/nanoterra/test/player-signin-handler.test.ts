@@ -152,8 +152,8 @@ test("Berry Wallet: a valid answer signs in the browser that started it, once; a
   assert.equal([...store.sessionRows.values()][0].via, "wallet");
 });
 
-test("Nautilus and NanChat: a valid answer signs in the browser that started it", async () => {
-  const { call, wallet } = setup();
+test("Nautilus, and NanChat for a game that names it: a valid answer signs in the browser that started it", async () => {
+  const { call, wallet } = setup({ ways: ["berry", "nanchat", "nautilus"] });
   const player = account("nautilus player");
   const b = new Browser();
   const start = await call(b, "/api/signin/start", { way: "nautilus" });
@@ -174,6 +174,14 @@ test("Nautilus and NanChat: a valid answer signs in the browser that started it"
   const a2 = await wallet("/api/signin/nanchat", { account: chat.address, signature: signText(chat.privateKey, `Signed Message: ${text}`), message: text });
   assert.equal(a2?.body.ok, true, JSON.stringify(a2?.body));
   assert.deepEqual((await call(c, "/api/signin/check", { id: s2.body.id, way: "nanchat" })).body, { status: "signedin", address: chat.address });
+});
+
+test("a game that names no wallet app offers Berry Wallet and Nautilus: NanChat is refused and its answer route is no route", async () => {
+  const { call, wallet } = setup();
+  for (const way of ["berry", "nautilus"]) assert.equal((await call(new Browser(), "/api/signin/start", { way })).status, 200, way);
+  assert.equal((await call(new Browser(), "/api/signin/start", { way: "nanchat" })).status, 400);
+  assert.equal((await call(new Browser(), "/api/signin/check", { id: "AbCdEfGhIjKlMnOpQrStUvWx", way: "nanchat" })).status, 400);
+  assert.equal(await wallet("/api/signin/nanchat", {}), null);
 });
 
 test("a way the game does not offer is refused; the passkey route can be off", async () => {

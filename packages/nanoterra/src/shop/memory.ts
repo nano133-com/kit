@@ -2,7 +2,7 @@
 // never sell with it. It keeps the same rules as the real adapters (the conformance suite runs on it), so it is the reference for what a store does.
 
 import { paidStatus } from "./orders.js";
-import { checkRef, creditEnd } from "./plays.js";
+import { checkRef, creditEnd, DAY_MS } from "./plays.js";
 import { FORGOTTEN, kindOf, looksOf, type Credit, type ForgetResult, type KeptRate, type Settled, type ShopOrder, type ShopStore } from "./store.js";
 
 export type MemoryShop = ShopStore & {
@@ -32,6 +32,7 @@ export function createMemoryShop(): MemoryShop {
     for (const o of orders.values()) {
       if (o.status === "open" && o.expiresAt < now) o.status = "expired";
       if (o.amountLock !== null && o.holdUntil < now) o.amountLock = null;
+      if (o.visitor !== null && o.createdAt <= now - DAY_MS) o.visitor = null;
     }
   };
 

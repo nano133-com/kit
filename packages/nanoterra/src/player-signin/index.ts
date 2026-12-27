@@ -1,5 +1,5 @@
 // "@nano133/nanoterra/player-signin": the PLAYER sign-in of a game, in one path: a passkey (the passkey purse: a Nano account made in the browser
-// from the player's passkey) and the three wallet apps (Berry Wallet, NanChat, Nautilus). No password, no email, no payment, and the server holds no
+// from the player's passkey) and the wallet apps (Berry Wallet, Nautilus). No password, no email, no payment, and the server holds no
 // key: every way is a signature, checked by @nano133/signin (an optional peer: install it with this package).
 //
 //   createPlayerSignin          the routes (start, check, the wallets' answers, the passkey, sign-out), sessions, `player(request)` for the shop
@@ -16,5 +16,5 @@ export type { MemoryPlayerSignin } from "./memory.js";
 export { checkScheme, schemeVector } from "./scheme.js";
 export { PASSKEY_PREVIEW_NOTE, previewHost } from "./host.js";
 export type { PasskeyScheme } from "./scheme.js";
-export { PLAYER_SIGNIN_LIMITS, SESSION_DAYS, STARTER_MAX_AGE_S, VIAS, WAYS, viaOf } from "./types.js";
+export { DEFAULT_WAYS, PLAYER_SIGNIN_LIMITS, SESSION_DAYS, STARTER_MAX_AGE_S, VIAS, WAYS, viaOf } from "./types.js";
 export type { PlayerSession, PlayerSigninStore, RequestStoreLike, SessionRecord, SigninRequest, Via, Way } from "./types.js";

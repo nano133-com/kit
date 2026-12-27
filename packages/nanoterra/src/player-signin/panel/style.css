@@ -298,6 +298,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+
 .n133-signin .n133s-tile {
   position: relative;
   display: flex;
@@ -314,6 +315,17 @@
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* One wallet alone: a low row across the sheet, the mark beside the name. */
+.n133-signin .n133s-tiles[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.n133-signin .n133s-tiles[data-count="1"] .n133s-tile {
+  flex-direction: row;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
 }
 
 .n133-signin .n133s-tile:hover,
@@ -357,6 +369,19 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* A phone held sideways has little height. The passkey's step is wider there and its two keys share a row, so both show with no scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .n133-signin .n133s-panel:has(.n133s-pair) {
+    width: min(580px, 100%);
+  }
+  .n133-signin .n133s-area:has(.n133s-pair) {
+    gap: 8px;
+  }
+  .n133-signin .n133s-pair {
+    flex-direction: row;
+  }
 }
 
 .n133-signin .n133s-btn {

@@ -98,7 +98,8 @@ export function makeGame(kind: Kind, o: { owner?: string | null; admin?: Partial
   const owner = o.owner === undefined ? OWNER.address : o.owner;
   const now = () => clock.now;
   const allow = () => true;
-  const player: PlayerSignin = createPlayerSignin({ store: playerStore, siteAddress: owner, now, limit: allow });
+  // A game that names NanChat for its PLAYERS: the cases below show that such a request never opens the admin.
+  const player: PlayerSignin = createPlayerSignin({ store: playerStore, siteAddress: owner, now, limit: allow, ways: ["berry", "nanchat", "nautilus"] });
   const admin: AdminSignin = createAdminSignin({ store: adminStore, owner, now, limit: allow, ...o.admin });
   if (kind === "memory") {
     // A memory admin store has no sign-in list of its own: the sign-in's.

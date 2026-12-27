@@ -1,4 +1,4 @@
-// The ADMIN's sign-in in the browser (/admin), with Berry Wallet or Nautilus (and NanChat only when the game turned it on), and the owner's linked passkey.
+// The ADMIN's sign-in in the browser (/admin), with Berry Wallet or Nautilus, and the owner's linked passkey.
 // It draws into the admin's gate (mountAdmin's `signIn(into, done)`: the "Sign in" panel of ../../admin/panel/views/gate.ts) as the design's gate draws it
 // (nano133-notes/kit-admin-facelift/final/gate.html): the main key "Use my passkey" (it opens the device's prompt at once) with its "?", the divider "or a
 // wallet", the wallet tiles (Berry Wallet first), and the foot line. For the chosen wallet: one key that opens it (a touch screen) or a QR code to scan
@@ -29,10 +29,7 @@ import { passkeyAdminSignIn, passkeyFaultText } from "./passkeys.js";
 export type AdminSigninViewOptions = {
   /** Where the sign-in's routes are. Default "/api/admin-signin" (ADMIN_SIGNIN_BASE). */
   base?: string;
-  /**
-   * Offer NanChat too (the server's `nanchat: true`). Default false. NanChat's text cannot name the ADMIN ("Login to <host>"), so the owner cannot tell an
-   * admin sign-in from a game sign-in in it: it is off unless the game turns it on on the server and here.
-   */
+  /** @deprecated Ignored since 0.39.0: NanChat never opens the admin. */
   nanchat?: boolean;
   /**
    * Offer the owner's linked passkeys (the server's `passkeys: true`): the main key "Use my passkey" before the wallets. Default false. Needs `scheme` and
@@ -76,14 +73,11 @@ type Start = { way: AdminWay; id: string; link: string; walletLink?: string; cod
 const WALLETS: { way: AdminWay; name: string; mark: string; tag: string }[] = [
   { way: "berry", name: "Berry Wallet", mark: "B", tag: "sun" },
   { way: "nautilus", name: "Nautilus", mark: "N", tag: "info" },
-  { way: "nanchat", name: "NanChat", mark: "NC", tag: "ok" },
 ];
 const nameOf = (way: AdminWay) => WALLETS.find((w) => w.way === way)!.name;
 
 /** The gate's foot line, under every step: what a wallet signs, and the warning. */
 export const ADMIN_SIGNIN_INTRO = "No password and no payment: your wallet signs a short message. Sign only what you started here.";
-/** What NanChat's sign-in says, when it is on (the "?" of its step): its text cannot say "admin". */
-export const ADMIN_NANCHAT_NOTE = "NanChat shows a plain sign-in to this game: its text cannot say ADMIN. Sign only a request that you started here, just now.";
 
 /** What the gate says when the owner comes back from Nanoterra with no sign-in ("#nanoterra=<fault>"). */
 const NANOTERRA_FAULTS: Record<string, string> = {
@@ -109,7 +103,6 @@ function tip(about: string, words: string): Node[] {
 export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSigninView {
   const base = options.base ?? ADMIN_SIGNIN_BASE;
   const api = createApi(base, options.fetch ?? ((...a) => fetch(...a)));
-  const wallets = WALLETS.filter((w) => w.way !== "nanchat" || options.nanchat === true);
   const passkeysOn = options.passkeys === true;
   if (passkeysOn) {
     checkScheme(options.scheme as PasskeyScheme);
@@ -171,7 +164,7 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
     stopWaiting();
     side = null;
     nanoterra.querySelectorAll("button").forEach((b) => (b.disabled = false));
-    const tiles = wallets.map((w) =>
+    const tiles = WALLETS.map((w) =>
       h("button", { class: "bk bk--tile adm-wallet n133s-tile", type: "button", "data-way": w.way, strip: w.name, onclick: () => void choose(w.way) }, h("span", { class: `bk-tag nt-tag--${w.tag} adm-mark`, "aria-hidden": "true" }, w.mark), h("b", {}, w.name)),
     );
     area.replaceChildren(
@@ -267,13 +260,12 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
   function showWallet(s: Start) {
     const name = nameOf(s.way);
     area.replaceChildren(
-      // Back and the wallet's name on one line; NanChat's warning sits behind the "?" after its name.
+      // Back and the wallet's name on one line.
       h(
         "div",
         { class: "adm-sumline" },
         h("button", { class: "bk bk--s", type: "button", strip: "Back", onclick: back }, icon("back", 18), "Back"),
         h("h3", { class: "n133s-step", tabindex: "-1" }, name),
-        ...(s.way === "nanchat" ? tip("NanChat's sign-in", ADMIN_NANCHAT_NOTE) : []),
       ),
       ...walletSteps(s, name),
     );
@@ -297,10 +289,9 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
    * key first and a computer the QR code; the small key under the step swaps them, and the same request goes on.
    */
   function walletSteps(s: Start, name: string): Node[] {
-    // NanChat opens in a new tab: a browser gives a target="_blank" link no opener (rel="noopener" is the default since 2021; this bundle has no room).
-    const open = (href: string, newTab?: boolean, other?: boolean) => {
+    const open = (href: string, other?: boolean) => {
       const text = other ? "Another wallet" : `Open ${name}`;
-      return h("a", { class: other ? "bk" : "bk bk--main", href, strip: text, target: newTab ? "_blank" : undefined }, text);
+      return h("a", { class: other ? "bk" : "bk bk--main", href, strip: text }, text);
     };
     const onTouch = touch();
     const qrSide = side ? side === "qr" : !onTouch;
@@ -308,12 +299,12 @@ export function adminSigninView(options: AdminSigninViewOptions = {}): AdminSign
     const swap = h("div", { class: "nt-row adm-swap" }, h("button", { class: "bk bk--s n133s-swap", type: "button", strip: swapText, onclick: () => swapSide(s, qrSide ? "key" : "qr") }, swapText));
     const code = s.way === "nautilus" ? [h("p", {}, "Check that Nautilus shows the code ", h("strong", {}, s.code ?? ""), ".")] : [];
     if (qrSide) {
-      // The scanner is a phone's camera for NanChat's link, and the wallet's own scanner for the two others. At a touch screen the wallet is on another device.
-      const how = s.way === "nanchat" ? "your phone's camera" : `${name} on ${onTouch ? "another device" : "your phone"}`;
-      return [qrOf(s.link, name), h("p", {}, `Scan this with ${how}, then approve the sign-in${s.way === "nanchat" ? " in NanChat" : ""}.`), ...code, swap];
+      // The wallet's own scanner reads the code. At a touch screen the wallet is on another device.
+      const how = `${name} on ${onTouch ? "another device" : "your phone"}`;
+      return [qrOf(s.link, name), h("p", {}, `Scan this with ${how}, then approve the sign-in.`), ...code, swap];
     }
     const comeBack = h("p", { class: "nt-note" }, `Approve the sign-in in ${s.way === "berry" ? "your wallet" : name}, then come back to this page.`);
-    const keys = s.way === "berry" ? [open(s.link), open(s.walletLink ?? s.link, false, true)] : [open(s.link, s.way === "nanchat")];
+    const keys = s.way === "berry" ? [open(s.link), open(s.walletLink ?? s.link, true)] : [open(s.link)];
     return [...code, h("div", { class: "nt-row" }, ...keys), comeBack, swap];
   }
 

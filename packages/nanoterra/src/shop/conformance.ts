@@ -196,6 +196,16 @@ export function shopStoreConformance(make: () => Promise<ShopHarness>, options: 
     check((await store.owned(ANN)).length === 0, "no look");
   });
 
+  add("a tidy a day after an order takes the code made from an IP address off it, a paid one too, and leaves the sale as it was", async ({ store }) => {
+    const paid = await order(store, ANN);
+    check((await pay(store, paid, T0 + 1)) === "paid", "paid in time");
+    const open = await order(store, BOB, T0, PRICE, "look-b");
+    await store.tidy(T0 + 25 * 3_600_000);
+    const [a, b] = [await store.order(paid.id), await store.order(open.id)];
+    check(a !== null && b !== null && a.visitor === null && b.visitor === null, `no code after a day: ${JSON.stringify([a, b])}`);
+    check(a!.status === "paid" && a!.player === ANN && a!.payer === ANN && a!.hash !== null && a!.amount === paid.amount, `the sale: ${JSON.stringify(a)}`);
+  });
+
   add("the open orders of a player: the same look's newest, and the count", async ({ store }) => {
     const a = await order(store, ANN, T0, PRICE, "look-a");
     await order(store, ANN, T0 + 10, PRICE, "look-b");

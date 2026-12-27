@@ -114,7 +114,7 @@ export type ShopHandlerOptions = {
    * does: `limitKey` in "/shop/d1").
    */
   limit?: (key: string, limit: number, windowMs: number, now: number) => boolean | Promise<boolean>;
-  /** A keyed hash of the visitor's IP address (never the address), kept on the order and used as the limit's key; null or no hook: the player's id. */
+  /** A keyed hash of the visitor's IP address (never the address), used as the limit's key and kept nowhere else; null or no hook: the player's id. */
   visitor?: (request: Request) => Promise<string | null>;
   /** The person check (Turnstile): true when `token` passes. No hook: no check. The starter's checks `body.turnstile` with Cloudflare. */
   personCheck?: (token: unknown, request: Request) => Promise<boolean>;
@@ -252,9 +252,12 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
 
   function touch(ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     const at = now();
-    if (testMode || !payee || at - (touched.get(payee) ?? -Infinity) < TOUCH_GAP_MS) return Promise.resolve();
-    touched.set(payee, at);
-    const run = scan(at).then(
+    const sells = !testMode && payee !== null;
+    const key = payee ?? "";
+    if (at - (touched.get(key) ?? -Infinity) < TOUCH_GAP_MS) return Promise.resolve();
+    touched.set(key, at);
+    // With no payment to look for (test mode), the old orders are still cleaned up.
+    const run = (sells ? scan(at) : store.tidy(at)).then(
       () => undefined,
       (e) => report(e),
     );
@@ -399,7 +402,7 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
     const price = priceRaw(item.priceUsd, rate.usd);
     if (!price) return fail(503, "Prices are not available now. Try again later.");
     try {
-      const order = await reserveOrder(store, { player, lookId: item.id, ...(item.play ? { kind: "play" as const, useDays: item.play.useWithinDays ?? PLAY_WAIT_DAYS } : {}), usd: usdDecimals(item.priceUsd), rate: rate.usd, price, visitor, now: at });
+      const order = await reserveOrder(store, { player, lookId: item.id, ...(item.play ? { kind: "play" as const, useDays: item.play.useWithinDays ?? PLAY_WAIT_DAYS } : {}), usd: usdDecimals(item.priceUsd), rate: rate.usd, price, visitor: null, now: at });
       return json({ ...payView(order, at), ...refund }, 201);
     } catch (e) {
       if (e instanceof ShopBusy) {
@@ -412,6 +415,8 @@ export function createShopHandler(options: ShopHandlerOptions): ShopHandler {
   }
 
   async function usePlay(req: Request, player: string, at: number): Promise<Response> {
+    // A game with no plays counts nothing.
+    if (!plays.length) return fail(400, "That play does not exist.");
     if (!(await limit(`use|${player}`, SHOP_LIMITS.use.limit, SHOP_LIMITS.use.windowMs, at))) return fail(429, "Too many tries. Wait a minute.");
     const body = await readBody(req);
     if (!body) return fail(400, "That request is not readable.");

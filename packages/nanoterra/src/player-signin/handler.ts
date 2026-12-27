@@ -41,7 +41,7 @@ import {
   type RequestCheck,
 } from "@nano133/signin";
 import { fail, json, memoryLimiter, readLimited, sameOrigin } from "../admin/http.js";
-import { PLAYER_SIGNIN_LIMITS, SESSION_DAYS, STARTER_MAX_AGE_S, TOKEN_PATTERN, viaOf, WAYS, type PlayerSession, type PlayerSigninStore, type Via, type Way } from "./types.js";
+import { DEFAULT_WAYS, PLAYER_SIGNIN_LIMITS, SESSION_DAYS, STARTER_MAX_AGE_S, TOKEN_PATTERN, viaOf, WAYS, type PlayerSession, type PlayerSigninStore, type Via, type Way } from "./types.js";
 
 /** The address that belongs to nobody (its key is all zeros): Nautilus names it while the game has no address of its own. */
 export const EXAMPLE_ADDRESS = "nano_1111111111111111111111111111111111111111111111111111hifc8npp";
@@ -57,7 +57,7 @@ export type PlayerSigninOptions = {
   base?: string;
   /** The sign-out route. Default "/api/signout". */
   signOutPath?: string;
-  /** The wallet apps the game offers, in the sheet's order. Default all three: ["berry", "nanchat", "nautilus"]. An empty list offers none. */
+  /** The wallet apps the game offers, in the sheet's order. Default ["berry", "nautilus"]. An empty list offers none. */
   ways?: readonly Way[];
   /** The passkey route. Default true. */
   passkey?: boolean;
@@ -147,7 +147,7 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
   const base = options.base ?? "/api/signin";
   const signOutPath = options.signOutPath ?? "/api/signout";
   for (const p of [base, signOutPath]) if (!p.startsWith("/") || p.length < 2 || p.endsWith("/")) throw new Error('a path must start with "/" and not end with "/", like "/api/signin"');
-  const ways: readonly Way[] = options.ways ?? WAYS;
+  const ways: readonly Way[] = options.ways ?? DEFAULT_WAYS;
   for (const w of ways) if (!WAYS.includes(w)) throw new Error(`no such wallet app: ${String(w)} (the ways are ${WAYS.join(", ")})`);
   const passkeyOn = options.passkey !== false;
   const store = options.store;

@@ -428,7 +428,7 @@ if (!noSqlite) {
     assert.equal((await call(shopped, "/api/orders", { body: { playId: "extra-round" }, player: who }))!.status, 201);
     const rows = db.prepare("SELECT key, count FROM hits ORDER BY key").all() as { key: string; count: number }[];
     assert.ok(rows.every((r) => !r.key.includes(who)), JSON.stringify(rows));
-    assert.deepEqual(rows.map((r) => [r.key.split("|")[0], /^[a-z]+\|[0-9a-f]{32}$/.test(r.key), r.count]), [["adult", true, 1], ["order", true, 1], ["use", true, 3]]);
+    assert.deepEqual(rows.map((r) => [r.key.split("|")[0], /^[a-z]+\|[0-9a-f]{32}(\|[0-9]+)?$/.test(r.key), r.count]), [["adult", true, 1], ["order", true, 1], ["use", true, 3]]);
   });
 
   test("the Worker (createShop): plays sold, then plays.json emptied: the held play order, paid, gives a credit and never a look, and forget deletes it", async () => {

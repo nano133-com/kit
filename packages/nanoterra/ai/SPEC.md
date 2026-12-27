@@ -19,7 +19,7 @@ looks ladder (`/looks`), held input that does not stick, and a game controller (
 7. The options menu (step 10): which settings the game can really honour (a game with no music offers no Music slider), and whether the game opens it from its own
    pause menu or shows the kit's gear key.
 
-8. The player's sign-in (step 12), for a game with a server: which ways (a passkey and the three wallet apps by default), the game's DOMAIN for good (a
+8. The player's sign-in (step 12), for a game with a server: which ways (a passkey, Berry Wallet and Nautilus by default), the game's DOMAIN for good (a
    passkey belongs to one domain), the game's frozen passkey SCHEME (the owner approves its texts: they can never change), and whether the sheet offers the
    spare key (yes by default; "no" for a game for small children).
 9. Does the game charge for a round (step 15)? Only for a game with a server, the shop and /admin. Ask what a player pays for: a round, a level, a
@@ -317,8 +317,7 @@ do not change what the wallet signs.
    out"), so the page draws no heading and no back link of its own (take out a 0.20 `<header class="admin-head">`). The stylesheet's fonts (Bungee, Inter)
    are files in the package that it links with `url()`, and the game serves them from its own origin (`font-src 'self'`): Vite copies them by itself, plain
    esbuild needs a file loader for `.woff2`, and a page that links `style.css` by hand serves the package's `src/admin/fonts/` at `../fonts/` from it.
-5. **NanChat stays off** unless the owner asks for it: its text cannot name the ADMIN, so the owner cannot tell an admin sign-in from a game sign-in. To turn it on, pass
-   `nanchat: true` to `createAdminSignin` AND to `adminSignIn`.
+5. **NanChat never opens the admin** (since 0.39.0). Pass no `nanchat` option: it does nothing.
 6. **The owner's passkeys (only if the owner asks; since 0.12.0).** A passkey is only a key to /admin: the money stays in the owner's wallet. Pass `passkeys: true` to
    `createAdminSignin`; give `adminSignIn` the same `passkeys: true` with the game's frozen `scheme` (the player sheet's) and `name`, and give `mountAdmin`
    `cards: [ownerPasskeys({ scheme, name })]`. D1: add the two tables at the end of `@nano133/nanoterra/admin-signin/d1.sql` as a new migration (the starter:
@@ -349,8 +348,7 @@ do not change what the wallet signs.
     `tester` is true. Never give money, a prize or a look for it. The two new routes are `GET` and `POST /api/admin/testers` (README "Testers").
 
 **Check:** on the game's public https address, Berry Wallet shows "URI: https://<host>/admin" and Nautilus "ADMIN of <host>"; the owner's wallet opens /admin; another
-wallet gets "That wallet is not this game's address"; the player's login (the owner's own address too) does not open /admin; a NanChat start says "NanChat cannot open the
-admin yet." With passkeys on: the owner's wallet adds a passkey in Settings, Passkeys; that passkey then opens /admin with "Use my passkey" and cannot add
+wallet gets "That wallet is not this game's address"; the player's login (the owner's own address too) does not open /admin. With passkeys on: the owner's wallet adds a passkey in Settings, Passkeys; that passkey then opens /admin with "Use my passkey" and cannot add
 or remove a passkey; after Remove it opens nothing. /admin shows one header (the game's name on a sign and "Back to the game"), the network tab loads the font
 files from the game's own origin, and the console shows no refusal of the page's Content-Security-Policy.
 

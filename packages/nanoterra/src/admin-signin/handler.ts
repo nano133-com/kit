@@ -6,7 +6,6 @@
 //   GET  {base}/nano/:id       Berry Wallet reads the request (no cookie, no Origin)
 //   POST {base}/nano/:id       Berry Wallet posts its signature: 204 with no body when accepted, 401 and the words when refused
 //   POST {base}/nautilus?id=   Nautilus posts its signature: always 200 (Nautilus shows only a 200's words)
-//   POST {base}/nanchat        NanChat's relay server posts the signature (only with `nanchat: true`): always 200, a refusal starts "NOT signed in"
 //   POST {base}/check          the browser asks every 2 seconds: { id, way } → { status: "waiting" | "expired" | "elsewhere" | "used" | "not_owner" | "signedin", address? }
 //   POST {base}/signout        ends this browser's admin login only: { ok: true }
 //
@@ -37,9 +36,7 @@
 // `base` is "/api/admin-signin" (ADMIN_SIGNIN_BASE). Berry Wallet and Nautilus sign a text that names the ADMIN: Berry signs the page `${origin}/admin`
 // with NO query (Berry refused "/admin?from=US" with "Sign-in requires a public HTTPS website", device test 2026-10-27), Nautilus signs the label "ADMIN of
 // <host> sign-in ABCD-EFGH from <country>" and shows "Sign in to the ADMIN of <host>. Started <time> UTC from <country>. If you did not start this, do not
-// sign." NanChat is OFF by default and refused with the starter's words: its text must start "Login to <host>" and CANNOT name the ADMIN, so the owner
-// who is asked to sign sees what looks like any sign-in to the game. A game may turn it on (`nanchat: true`); it then signs "Login to <host>" as a
-// player's NanChat sign-in does, and the admin's own checks (the starter cookie, the owner, once) are the same. A request lives 2 minutes, is
+// sign." NanChat never opens the admin (since 0.39.0, whatever `nanchat` says): a start that names it is refused. A request lives 2 minutes, is
 // delivered for one more minute, and works once.
 //
 // Two logins, two cookies: the game's (`session`, the player sign-in's) and the admin's (`admin`; `__Host-admin` on https, HttpOnly, SameSite=Lax, one
@@ -49,26 +46,20 @@
 // admin page the creator's.
 
 import {
-  answerNanchat,
   answerNanoSignin,
   answerNautilus,
-  checkNanchat,
   checkSignatureSignin,
   checkNanoSignin,
   checkNautilus,
-  nanchatNonce,
-  nanchatReply,
   NANO_SIGNIN_ACCEPTED,
   nanoSigninRefusal,
   nautilusReply,
   readNanoSignin,
   SigninError,
-  startNanchat,
   startNanoSignin,
   startNautilus,
   validAddress,
   WalletRefused,
-  type NanchatOptions,
   type NanoSigninOptions,
   type NautilusOptions,
   type RequestCheck,
@@ -118,11 +109,7 @@ export type AdminSigninOptions = {
   page?: string;
   /** The game's host exactly as people see it ("mygame.com"). Every signed text names it. Default: the host of each request. When it is set, a call to any other host is refused (403). */
   domain?: string;
-  /**
-   * Offer NanChat for the admin. Default false: a NanChat start is refused ("NanChat cannot open the admin yet. Use Berry Wallet or Nautilus."). NanChat's
-   * text must start "Login to <host>" and cannot name the ADMIN, which is why it is off: the owner who is asked to sign cannot tell an admin sign-in from a
-   * game sign-in. Turn it on only when the owner accepts that; give the panel the same `nanchat: true`.
-   */
+  /** @deprecated Ignored since 0.39.0: NanChat never opens the admin. */
   nanchat?: boolean;
   /**
    * The owner's linked passkeys (since 0.12.0). Default false: no passkey route, and no passkey session opens /admin. With true, a live WALLET admin
@@ -234,7 +221,6 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
   const now = options.now ?? (() => Date.now());
   const limit = options.limit ?? fallbackLimit;
   const siteAddress = owner && validAddress(owner) ? owner : EXAMPLE_ADDRESS;
-  const nanchatOn = options.nanchat === true;
   const passkeysOn = options.passkeys === true;
   const pk = store as Required<AdminSigninStore>;
   // Only a game with a real owner address can have it: the address is what Nanoterra is asked about.
@@ -280,9 +266,6 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
         ...life,
         ...clock,
       } satisfies NautilusOptions,
-      // NanChat's text is "Login to <host> nonce: <nonce>": it has no place for the admin's name.
-      nanchat: { host, store: store.requests("nanchat"), ...life, ...clock } satisfies NanchatOptions,
-      nanchatUrl: `${origin}${base}/nanchat`,
       requestUrl: (id: string) => `${origin}${base}/nano/${id}`,
       nautilusUrl: (id: string) => `${origin}${base}/nautilus?id=${id}`,
     };
@@ -301,7 +284,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     }
   }
 
-  /** The way a call names; Berry Wallet when it names none. Null for anything else. NanChat is a way even when it is off, so that it is refused with its own words. */
+  /** The way a call names; Berry Wallet when it names none. Null for anything else. NanChat is still a name, so that it is refused with its own words. */
   const wayOf = (v: unknown): AdminWay | null => (v === undefined ? "berry" : (ADMIN_WAYS.find((w) => w === v) ?? null));
 
   async function start(req: Request, b: Record<string, unknown>, at: number): Promise<Response> {
@@ -310,9 +293,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     if (!(await limit(`signin|${await visitorOf(req)}`, ADMIN_SIGNIN_LIMITS.signin.limit, ADMIN_SIGNIN_LIMITS.signin.windowMs, at))) return fail(429, "Too many sign-ins. Wait a few minutes.");
     if (!(await person(b.turnstile, req))) return fail(403, "The person check failed. Try again.");
     const admin = { country: countryOf(req) };
-    // NanChat cannot name the admin in what it signs (its text must start "Login to <host>"): an admin request through it would look like any sign-in to
-    // the owner who is asked to sign. So it is refused unless the game turned it on.
-    if (way === "nanchat" && !nanchatOn) return fail(400, NANCHAT_REFUSAL);
+    if (way === "nanchat") return fail(400, NANCHAT_REFUSAL);
     const starter = randomHex(32);
     const hash = await adminKey(starter);
     const w = wallets(req, at, admin);
@@ -320,9 +301,6 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     if (way === "nautilus") {
       const s = await startNautilus(w.nautilus, { starter: hash, answerUrl: w.nautilusUrl });
       out = { way, id: s.id, link: s.link, code: s.code, expiresAt: s.expiresAt };
-    } else if (way === "nanchat") {
-      const s = await startNanchat(w.nanchat, { starter: hash, answerUrl: w.nanchatUrl });
-      out = { way, id: s.id, link: s.link, expiresAt: s.expiresAt };
     } else {
       // `label` keeps where the request started ("admin:US"), as the starter wrote it: a starter that reads these rows sees an admin request it knows.
       const s = await startNanoSignin(w.berry, { starter: hash, requestUrl: w.requestUrl, label: admin.country ? `admin:${admin.country}` : "admin" });
@@ -342,11 +320,11 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     const cookie = readCookie(req, starterName);
     // The starter cookie is what this sign-in made: 32 random bytes as 64 hex characters. A value of any other shape (one with a prefix of the other scope's hashing, for example) is no starter.
     const starter = cookie && TOKEN_PATTERN.test(cookie) ? await adminKey(cookie) : undefined;
-    // While NanChat is off the admin starts no NanChat request: there is none to deliver.
-    if (way === "nanchat" && !nanchatOn) return json({ status: "expired" });
+    // The admin starts no NanChat request: there is none to deliver.
+    if (way === "nanchat") return json({ status: "expired" });
     // An admin request is delivered for a minute after it ends.
     const o = { store: store.requests(way), now: () => at, deliverMs: ADMIN_DELIVER_MS };
-    const r: RequestCheck = way === "nautilus" ? await checkNautilus(o, b.id, starter) : way === "nanchat" ? await checkNanchat(o, b.id, starter) : await checkNanoSignin(o, b.id, starter);
+    const r: RequestCheck = way === "nautilus" ? await checkNautilus(o, b.id, starter) : await checkNanoSignin(o, b.id, starter);
     if (r.status !== "signedin") return json({ status: r.status });
     if (!r.mine || !r.account) return json({ status: "elsewhere" });
     // An admin login is for the game's own address only. A wallet that is not it makes no admin login (and does not end the owner's, which is in a cookie
@@ -392,27 +370,6 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
       return json(nautilusReply(w.host));
     } catch (e) {
       if (e instanceof WalletRefused) return json(nautilusReply(w.host, e.message));
-      throw e;
-    }
-  }
-
-  /** NanChat's answer (only while it is on): its relay server posts every one, so the limits are totals and per nonce, never per visitor. Always 200: NanChat shows the words. */
-  async function nanchat(req: Request, at: number): Promise<Response> {
-    const w = wallets(req, at);
-    const refuse = (words: string) => json(nanchatReply(w.host, words));
-    if (!memory(`${base}|nanchat`, ADMIN_SIGNIN_LIMITS.nanchatRoute.limit, ADMIN_SIGNIN_LIMITS.nanchatRoute.windowMs, at)) return refuse("too many sign-ins at once. Wait a minute.");
-    const b = await body(req);
-    if (!b) return refuse("that answer could not be read.");
-    const nonce = nanchatNonce(w.host, b.message);
-    if (nonce && typeof b.account === "string" && typeof b.signature === "string" && /^[0-9A-Fa-f]{128}$/.test(b.signature)) {
-      if (!(await limit("admin-nanchat|all", ADMIN_SIGNIN_LIMITS.nanchatAll.limit, ADMIN_SIGNIN_LIMITS.nanchatAll.windowMs, at))) return refuse("too many sign-ins at once. Wait a few minutes.");
-      if (!(await limit(`admin-nanchat|${nonce}`, ADMIN_SIGNIN_LIMITS.nanchatNonce.limit, ADMIN_SIGNIN_LIMITS.nanchatNonce.windowMs, at))) return refuse(`too many tries for this sign-in. Start again on ${w.host}.`);
-    }
-    try {
-      await answerNanchat(w.nanchat, b);
-      return json(nanchatReply(w.host));
-    } catch (e) {
-      if (e instanceof WalletRefused) return refuse(e.message);
       throw e;
     }
   }
@@ -556,7 +513,7 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
     const berryId = path.startsWith(`${base}/nano/`) ? /^[0-9a-f]{32}$/.exec(path.slice(base.length + 6))?.[0] : undefined;
     const passkeyPaths = [`${base}/passkey`, `${base}/passkey/link`, `${base}/passkey/unlink`, `${base}/passkeys`];
     const mine =
-      berryId !== undefined || [`${base}/start`, `${base}/check`, `${base}/signout`, `${base}/nautilus`].includes(path) || (nanchatOn && path === `${base}/nanchat`) || (passkeysOn && passkeyPaths.includes(path)) || (nt !== null && path === `${base}/nanoterra`);
+      berryId !== undefined || [`${base}/start`, `${base}/check`, `${base}/signout`, `${base}/nautilus`].includes(path) || (passkeysOn && passkeyPaths.includes(path)) || (nt !== null && path === `${base}/nanoterra`);
     // The way back from Nanoterra has one address for the player's sign-in and the admin's: this one takes only its own.
     if (nt && path === CONNECT_PATHS.callback && (!options.domain || url.host === options.domain)) return nanoterraCallback(req, url, now());
     if (!mine) return null;
@@ -576,10 +533,6 @@ export function createAdminSignin(options: AdminSigninOptions): AdminSignin {
         // Nautilus shows the words of a refusal only with HTTP 200.
         if (!memory(`${base}|wallet|${ip}`, ADMIN_SIGNIN_LIMITS.wallet.limit, ADMIN_SIGNIN_LIMITS.wallet.windowMs, at)) return json(nautilusReply(wallets(req, at).host, "Too many requests. Wait a minute."));
         return await nautilus(req, at);
-      }
-      if (path === `${base}/nanchat`) {
-        if (req.method !== "POST") return fail(405, "Not allowed.", {}, { Allow: "POST" });
-        return await nanchat(req, at);
       }
 
       // The browser's own calls: a POST from the game's own page.

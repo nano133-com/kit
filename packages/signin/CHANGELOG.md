@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3 (2026-12-27)
+
+- **Do not offer NanChat.** The guide, the spec and the prompt no longer name it as a way to sign in. If your site offers it, take the option off.
+- `@nano133/signin/nanchat` stays in the package, so a site that has it still builds. `startNanchat` is marked deprecated. No code changed.
+
 ## 0.5.2 (2026-12-15)
 
 - **New: a passkey's copy mark** (`@nano133/signin/passkey`). A passkey can live in a place that copies it to the person's other devices (Apple

@@ -94,7 +94,7 @@ export function fakeFirestore() {
     limit: (n) => query(name, filters, n),
     async get(): Promise<ShopQuerySnap> {
       await Promise.resolve();
-      let docs = [...col(name)].filter(([, d]) => filters.every(([f, op, v]) => (op === "==" ? d.data[f] === v : typeof d.data[f] === "number" && (d.data[f] as number) < (v as number))));
+      let docs = [...col(name)].filter(([, d]) => filters.every(([f, op, v]) => (op === "==" ? d.data[f] === v : op === "!=" ? d.data[f] !== undefined && d.data[f] !== v : typeof d.data[f] === "number" && (d.data[f] as number) < (v as number))));
       if (max) docs = docs.slice(0, max);
       return { docs: docs.map(([id, d]) => ({ id, ref: ref(name, id), data: () => structuredClone(d.data) })) };
     },

@@ -236,7 +236,7 @@ describe("the QR code's modules", () => {
 });
 
 describe("the wallets' sign-in links (the package's own handlers, local test values only)", () => {
-  test("Berry Wallet, NanChat and Nautilus, for the player and the admin, on short and long hosts and a long path base: each fits, and jsQR reads it back", async () => {
+  test("Berry Wallet, NanChat (a player's, when the game names it) and Nautilus, for the player and the admin, on short and long hosts and a long path base: each fits, and jsQR reads it back", async () => {
     const HOSTS = ["game.test", "a-long-game-name.example.org", "a-very-long-game-name-for-a-test.example-studio.co.uk:8443"];
     const rows: string[] = [];
     let longest = 0;
@@ -255,12 +255,12 @@ describe("the wallets' sign-in links (the package's own handlers, local test val
     };
     for (const host of HOSTS)
       for (const base of ["/api/signin", "/games/a-long-game-name/api/signin"]) {
-        const s = createPlayerSignin({ store: createMemoryPlayerSignin(), siteAddress: account("the game").address, base });
+        const s = createPlayerSignin({ store: createMemoryPlayerSignin(), siteAddress: account("the game").address, base, ways: ["berry", "nanchat", "nautilus"] });
         for (const way of ["berry", "nanchat", "nautilus"]) check(`player ${base}`, host, way, await start((r) => s.handle(r), host, base, way));
       }
     for (const host of HOSTS) {
-      const s = createAdminSignin({ store: createMemoryAdminSignin(), owner: account("the owner").address, nanchat: true });
-      for (const way of ["berry", "nanchat", "nautilus"]) check("admin /api/admin-signin", host, way, await start((r) => s.handle(r), host, "/api/admin-signin", way));
+      const s = createAdminSignin({ store: createMemoryAdminSignin(), owner: account("the owner").address });
+      for (const way of ["berry", "nautilus"]) check("admin /api/admin-signin", host, way, await start((r) => s.handle(r), host, "/api/admin-signin", way));
     }
     assert.ok(longest > 700 && longest < QR_MAX_BYTES / 2, `the longest link (${longest} bytes) has room to spare`);
     console.log(`\n${rows.join("\n")}`);

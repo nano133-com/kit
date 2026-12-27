@@ -1,6 +1,6 @@
 ---
 name: add-player-signin
-description: Add the PLAYER sign-in to a game made with the Nanoterra kit or the game starter, with @nano133/nanoterra/player-signin - a passkey (Face ID, Touch ID or the device PIN, made into a Nano account in the browser) or a wallet app (Berry Wallet, NanChat, Nautilus), with sessions, a ready sign-in sheet and the shop's player hook. Use when the user asks for player login, passkey sign-in for players, "players without a wallet cannot buy", or sign-in for a game's shop.
+description: Add the PLAYER sign-in to a game made with the Nanoterra kit or the game starter, with @nano133/nanoterra/player-signin - a passkey (Face ID, Touch ID or the device PIN, made into a Nano account in the browser) or a wallet app (Berry Wallet, Nautilus), with sessions, a ready sign-in sheet and the shop's player hook. Use when the user asks for player login, passkey sign-in for players, "players without a wallet cannot buy", or sign-in for a game's shop.
 ---
 
 # Add the player's sign-in
@@ -8,7 +8,7 @@ description: Add the PLAYER sign-in to a game made with the Nanoterra kit or the
 Follow step 12 of the package's `ai/SPEC.md` (https://nano133.com/build/nanoterra, or
 `node_modules/@nano133/nanoterra/ai/SPEC.md`) and the README section "The player's sign-in".
 
-1. **Ask** the owner: which ways (the passkey and the three wallet apps by default), the game's
+1. **Ask** the owner: which ways (the passkey, Berry Wallet and Nautilus by default), the game's
    domain for good (a passkey belongs to one domain), and whether to offer the spare key.
 2. `npm install @nano133/nanoterra @nano133/signin`.
 3. **Write the frozen scheme once** in one file, with the game's domain in its texts:

@@ -37,11 +37,11 @@ Use it when a site wants to take Nano (XNO) payments. Follow
 ## Sign in with Nano (`@nano133/signin`)
 
 Use it when a site wants Nano (XNO) sign-in: a passkey purse, Nautilus,
-NanChat or any key in the page. Follow `packages/signin/ai/SPEC.md` step by step.
+Berry Wallet or any key in the page. Follow `packages/signin/ai/SPEC.md` step by step. Do not offer NanChat.
 
 - Every way is a signature: no payment, and the server holds no key.
-- Rate-limit every sign-in route (required); NanChat's answer by total and nonce.
-- Only the browser that started a Nautilus or NanChat request gets the session.
+- Rate-limit every sign-in route (required).
+- Only the browser that started a Nautilus or Berry Wallet request gets the session.
 - The messages name the site's domain.
 - A passkey scheme is frozen in the site's code, with a vector test.
 - Never print, log or commit a key or secret.
@@ -136,7 +136,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   them. The listing file carries `"paidRounds": paidRoundsOn(plays)`. Say "ask a lawyer before you turn test mode off"; give no legal advice.
 
 - **The player's sign-in** (`/player-signin`, `/player-signin/d1`, `/player-signin/firestore`, `/player-signin/panel`): a passkey (the passkey purse:
-  a Nano account made in the browser from the passkey's PRF) or a wallet app (Berry Wallet, NanChat, Nautilus), for a game with a server. It needs
+  a Nano account made in the browser from the passkey's PRF) or a wallet app (Berry Wallet, Nautilus), for a game with a server. It needs
   `@nano133/signin` too. The game's passkey SCHEME is its own and FROZEN: write it once, test it with fixed vectors (`schemeVector`), never edit it, never take a
   default. Choose the game's domain before the first player (a passkey belongs to one domain). `player(request)` is the shop's and the friends' player hook,
   never the admin's login; call `forget(player)` from "Delete my data". A store the game writes itself passes `playerSigninStoreConformance` first. Never
@@ -144,7 +144,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
 
 - **The admin's sign-in** (`/admin-signin`, `/admin-signin/d1`, `/admin-signin/firestore`, `/admin-signin/panel`): the wallet sign-in of /admin, on ONE fixed
   route in every game, `/api/admin-signin`. Never write an admin sign-in of your own or move it to another path. Berry Wallet and Nautilus sign a text that names
-  the ADMIN; NanChat stays off (`nanchat: false`) unless the owner asks: its text cannot name the admin. Only the owner's address makes an admin login; give
+  the ADMIN; NanChat never opens the admin. Only the owner's address makes an admin login; give
   `adminSignin.session` to `createAdminHandler`. Do not change its checks or its signed texts. The owner's linked passkeys (`passkeys: true`, since 0.12.0) only if
   the owner asks: only a wallet admin session links one, and a passkey opens /admin only while its link to the current owner exists. Never set `linkedTo` on a
   session yourself, and never loosen `adminAccess` beyond its two approved rules (the linked passkey, and `"nanoterra-admin"`).

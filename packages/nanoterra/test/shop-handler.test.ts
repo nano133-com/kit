@@ -127,7 +127,7 @@ describe("the routes", () => {
     assert.equal(b!.body.xno, "0.2502");
   });
 
-  test("the limit counts new orders per visitor, then the person check; the visitor hash is kept on the order", async () => {
+  test("the limit counts new orders per visitor, then the person check; the visitor hash is not kept on the order", async () => {
     const seen: string[] = [];
     const { h, store } = shop({
       visitor: async () => "vhash",
@@ -138,7 +138,7 @@ describe("the routes", () => {
     assert.deepEqual([bad!.status, bad!.body], [403, { error: "The person check failed. Try again." }]);
     const ok = await call(h, "/api/orders", { body: { lookId: "red-coat", turnstile: "good" }, player: "p1" });
     assert.equal(ok!.status, 201);
-    assert.equal((await store.order(ok!.body.id))!.visitor, "vhash");
+    assert.equal((await store.order(ok!.body.id))!.visitor, null);
     const many = await call(h, "/api/orders", { body: { lookId: "blue-cap", turnstile: "good" }, player: "p1" });
     assert.deepEqual([many!.status, many!.body], [429, { error: "Too many orders. Wait a few minutes." }]);
     assert.deepEqual(seen, ["order|vhash", "order|vhash", "order|vhash"]);

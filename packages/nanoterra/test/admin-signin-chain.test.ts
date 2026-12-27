@@ -14,8 +14,8 @@ const START = { admin: "/api/admin-signin/start", game: "/api/signin/start" } as
 const CHECK = { admin: "/api/admin-signin/check", game: "/api/signin/check" } as const;
 
 /** The game's own sign-in chain for the contract: `way` started for the game or for the admin, signed by the owner, finished by a browser. */
-function signinHost(kind: Kind, way: "berry" | "nautilus" | "nanchat"): SigninHost {
-  const g = makeGame(kind, { admin: { nanchat: way === "nanchat" } });
+function signinHost(kind: Kind, way: "berry" | "nautilus"): SigninHost {
+  const g = makeGame(kind);
   type Handle = { browser: Browser; start: Record<string, any>; scope: "game" | "admin" };
   return {
     async start(scope) {
@@ -53,8 +53,8 @@ function signinHost(kind: Kind, way: "berry" | "nautilus" | "nanchat"): SigninHo
 }
 
 for (const kind of KINDS) {
-  for (const way of ["berry", "nautilus", "nanchat"] as const) {
-    for (const c of adminSigninConformance(signinHost(kind, way), { signOutEverywhere: true, advance: true })) test(`[${kind}, ${way}${way === "nanchat" ? " on" : ""}] ${c.name}`, c.run);
+  for (const way of ["berry", "nautilus"] as const) {
+    for (const c of adminSigninConformance(signinHost(kind, way), { signOutEverywhere: true, advance: true })) test(`[${kind}, ${way}] ${c.name}`, c.run);
   }
 }
 

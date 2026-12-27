@@ -30,7 +30,7 @@ import { icon } from "../../admin/panel/icons.js";
 import { berryGet } from "../../wallet-get.js";
 import { checkScheme } from "../scheme-check.js";
 import { previewHost } from "../host.js";
-import { WAYS, type Way } from "../types.js";
+import { DEFAULT_WAYS, WAYS, type Way } from "../types.js";
 import { readMemo, rememberLast, rememberMade, rememberOpened, rememberPending } from "./memo.js";
 import { faultWords, playerSigninWords, type PlayerSigninWordsOption } from "./words.js";
 
@@ -46,7 +46,7 @@ export type PlayerSigninViewOptions = {
   passkey?: boolean;
   /** The passkeys' relying party id: the game's domain. Default: the page's host name. The passkey is offered on this host and its subdomains only. */
   rpId?: string;
-  /** The wallet apps, in the sheet's order. Default: Berry Wallet, NanChat, Nautilus. */
+  /** The wallet apps, in the sheet's order. Default: Berry Wallet, Nautilus. */
   ways?: readonly Way[];
   /** Where the handler's routes are. Default "/api/signin". */
   base?: string;
@@ -131,7 +131,7 @@ export const passkeyName = (game: string, now = new Date()) => `${game} · ${now
 export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   const base = options.base ?? "/api/signin";
   const api = createApi("", options.fetch ?? ((...a) => fetch(...a)));
-  const ways = (options.ways ?? WAYS).filter((w) => WAYS.includes(w));
+  const ways = (options.ways ?? DEFAULT_WAYS).filter((w) => WAYS.includes(w));
   const rpId = options.rpId ?? location.hostname;
   const passkeyOn = options.passkey ?? !previewHost(rpId);
   const scheme = passkeyOn ? checkScheme(options.scheme as PasskeyScheme) : null;
@@ -486,7 +486,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
       title(w.passkeyTitle),
       h("p", { class: "n133s-text" }, w.passkeyText),
       known ? null : h("p", { class: "n133s-text n133s-first" }, w.firstPasskey),
-      h("div", { class: "n133s-keys" }, key(w.useMine, () => void usePasskey(), "primary"), key(w.makeOne, () => void makeNew())),
+      h("div", { class: "n133s-keys n133s-pair" }, key(w.useMine, () => void usePasskey(), "primary"), key(w.makeOne, () => void makeNew())),
     );
     say(note ?? "");
     focusFirst();

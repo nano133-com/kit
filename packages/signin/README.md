@@ -11,14 +11,16 @@ Your server holds no key. nano133.com runs this package for its own sign-in.
 | **Passkey purse** | A Nano account made from the person's passkey (Face ID, Touch ID, a PIN), in the browser | `/passkey`, `/purse` (browser), `checkSignatureSignin` |
 | **A key in the page** | Any wallet in the page that signs a message | `/purse` (browser), `checkSignatureSignin` |
 | **Nautilus** | The Nautilus app, by its `nanoauth:` request | `startNautilus`, `answerNautilus`, `checkNautilus` |
-| **NanChat** | The NanChat app, by its `nanauth` request | `startNanchat`, `answerNanchat`, `checkNanchat` |
 | **Berry Wallet** | Berry Wallet (or any wallet that reads the same request), by `nano-signin-v1` | `startNanoSignin`, `readNanoSignin`, `answerNanoSignin`, `checkNanoSignin` |
 
 Nautilus publishes no guide for its request: the format here was read in the
-app's source. NanChat's is on its developer page. Both have worked with the
-real apps on nano133.com. Berry Wallet's `nano-signin-v1` has no guide either:
-it was read from the real app against a test site, and the package's tests
-check the exact text the app signs.
+app's source, and it has worked with the real app on nano133.com. Berry
+Wallet's `nano-signin-v1` has no guide either: it was read from the real app
+against a test site, and the package's tests check the exact text the app signs.
+
+**Do not offer NanChat** (since 0.5.3). If your site offers it, take the option
+off. `@nano133/signin/nanchat` stays in the package so that such a site still
+builds.
 
 ## A passkey purse (browser)
 
@@ -61,20 +63,18 @@ once (by the hash of the signed message, not the signature, which can have two
 forms). Small-order keys (the burn address) and an address with a wrong
 checksum are refused.
 
-## Nautilus and NanChat (server)
+## Nautilus (server)
 
 ```ts
-import { answerNanchat, answerNautilus, checkNanchat, checkNautilus, nanchatReply, nautilusReply, startNanchat, startNautilus, WalletRefused } from "@nano133/signin";
+import { answerNautilus, checkNautilus, nautilusReply, startNautilus, WalletRefused } from "@nano133/signin";
 import { firestoreRequests } from "@nano133/signin/firestore";
 
 const nautilus = { site: "example.com", siteAddress: SITE_ADDRESS, store: firestoreRequests(db, "signin_nautilus") };
-const nanchat = { host: "example.com", store: firestoreRequests(db, "signin_nanchat") };
 
 // start (rate-limited): set the starter cookie, pass its sha256
 const n = await startNautilus(nautilus, { starter, answerUrl: (id) => `https://example.com/signin/nautilus?id=${id}` });
-const c = await startNanchat(nanchat, { starter, answerUrl: "https://example.com/signin/nanchat" });
 
-// the apps post here (no Origin check); always HTTP 200
+// the app posts here (no Origin check); always HTTP 200
 try { await answerNautilus(nautilus, id, body); reply(nautilusReply("example.com")); }
 catch (e) { if (e instanceof WalletRefused) reply(nautilusReply("example.com", e.message)); else throw e; }
 
@@ -84,9 +84,6 @@ if (r.status === "signedin" && r.mine) createYourSession(r.account!);
 ```
 
 - Only the browser that started a request is signed in by it (`mine`).
-- NanChat's answers all come from its relay: limit them by total and per nonce
-  (`nanchatNonce`), not per IP address. NanChat shows your reply's text
-  whatever it says: `nanchatReply` starts a refusal with "NOT signed in".
 - A wallet app's request can be sent to someone else: do not take such a
   sign-in as proof for an action that cannot be undone.
 

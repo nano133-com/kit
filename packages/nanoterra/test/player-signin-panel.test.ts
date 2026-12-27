@@ -164,7 +164,8 @@ test("a young request is kept over a close; another wallet's request takes its c
   assert.equal(mainKey(v).getAttribute("href"), first);
   assert.deepEqual(calls, ["start"], "one request for two looks at the screen");
   other(v);
-  click(v.node.querySelector('[data-way="nanchat"]'));
+  assert.equal(v.node.querySelector('[data-way="nanchat"]'), null, "no NanChat tile for a game that names no wallet app");
+  click(v.node.querySelector('[data-way="nautilus"]'));
   await settle(30);
   click(v.node.querySelector(".n133s-back"));
   click(v.node.querySelector(".n133s-back"));
@@ -222,7 +223,7 @@ test("no PRF: the passkey goes last, 'Not on this browser'; its press says so in
   await settle();
   assert.equal(v.node.querySelector(".n133s-step")?.textContent, "Not on this device yet");
   assert.equal(v.node.querySelector(".n133s-fault")?.getAttribute("data-fault"), "no-prf");
-  assert.equal(v.node.querySelectorAll(".n133s-tile").length, 3, "all three wallet apps after a passkey's fault");
+  assert.equal(v.node.querySelectorAll(".n133s-tile").length, 2, "both wallet apps after a passkey's fault");
   assert.equal(device.gets + device.created.length, 0, "the device was never asked");
 });
 
@@ -357,9 +358,11 @@ test("the first screen with a mouse is the QR code of Berry's link; Nautilus und
 test("a wallet on a computer: Nautilus's sign-in link (about 480 bytes) is a QR code that jsQR reads back; a qr hook that throws gives the sheet's own words, never its message", async () => {
   const { qrModules, qrSvg } = await import("../src/shop/panel/qr.js");
   const { default: jsQR } = await import("jsqr");
+  // A game that names all three, on the server and on the panel: NanChat's link is read back too.
+  signin = createPlayerSignin({ store: createMemoryPlayerSignin(), limit: () => true, ways: ["berry", "nanchat", "nautilus"] });
   for (const way of ["berry", "nanchat", "nautilus"] as const) {
     const links: string[] = [];
-    const { v } = await shown({ touch: false, qr: (text) => (links.push(text), qrSvg(text, "QR") as unknown as HTMLElement) });
+    const { v } = await shown({ ways: ["berry", "nanchat", "nautilus"], touch: false, qr: (text) => (links.push(text), qrSvg(text, "QR") as unknown as HTMLElement) });
     if (way !== "berry") {
       links.length = 0;
       other(v);

@@ -55,7 +55,10 @@ export function nanchatNonce(host: string, message: unknown): string | null {
 
 export type NanchatStart = { id: string; link: string; expiresAt: number };
 
-/** Starts a request for the browser whose starter hash is `starter`. `answerUrl`: your public route for NanChat's answer (no id, no secret in it). */
+/**
+ * Starts a request for the browser whose starter hash is `starter`. `answerUrl`: your public route for NanChat's answer (no id, no secret in it).
+ * @deprecated Do not offer NanChat. Kept so that a site that has it still builds.
+ */
 export async function startNanchat(o: NanchatOptions, p: { starter: string; answerUrl: string }): Promise<NanchatStart> {
   if (typeof o.host !== "string" || !o.host.trim()) throw new Error("set the site's host");
   const now = o.now?.() ?? Date.now();

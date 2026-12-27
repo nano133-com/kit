@@ -77,14 +77,6 @@ export function adminSigninStoreConformance(make: () => Promise<AdminSigninHarne
     check((await store.requests("nautilus").get(hex(12345, 32))) === null, "an unknown key is null");
   });
 
-  add("NanChat's request (when the game turns NanChat on) is kept under the hash of its nonce and found by the browser's id, for NanChat only", async ({ store }, now) => {
-    const { r } = request(now);
-    const key = hex(424242);
-    await store.requests("nanchat").create(key, { ...r, id: "AbCdEfGhIjKlMnOpQrStUvWx" });
-    check((await store.requests("nanchat").find("AbCdEfGhIjKlMnOpQrStUvWx"))?.key === key, "found by the browser's id");
-    check((await store.requests("berry").find("AbCdEfGhIjKlMnOpQrStUvWx")) === null, "Berry Wallet does not find a NanChat request");
-  });
-
   add("a second request with the same key is refused", async ({ store }, now) => {
     const { key, r } = request(now);
     await store.requests("berry").create(key, r);

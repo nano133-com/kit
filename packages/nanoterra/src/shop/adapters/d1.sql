@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS orders (
   hash TEXT UNIQUE,                  -- the paying send block: one payment pays one order, once
   payer TEXT,                        -- the account that sent it
   paid_at INTEGER,                   -- when the node first saw that send
-  visitor TEXT                       -- a keyed hash of the buyer's IP address (limits, never the address)
+  visitor TEXT                       -- NULL: the shop writes none since 0.39.0, and takes an older order's off after a day
 );
 CREATE INDEX IF NOT EXISTS orders_by_status ON orders (status, expires_at);
 CREATE INDEX IF NOT EXISTS orders_by_player ON orders (player, look_id, status);

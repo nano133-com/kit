@@ -4,7 +4,7 @@
 // styles it under .n133-admin; "@nano133/nanoterra/admin-signin/style.css" (the player sheet's stylesheet) no longer reaches it. No Three.js; the passkey
 // code (@nano133/signin/passkey and /purse) is loaded only when a passkey is used; the server part is "@nano133/nanoterra/admin-signin".
 
-export { ADMIN_NANCHAT_NOTE, ADMIN_SIGNIN_INTRO, adminSignIn, adminSignOut, adminSigninView } from "./view.js";
+export { ADMIN_SIGNIN_INTRO, adminSignIn, adminSignOut, adminSigninView } from "./view.js";
 export { ownerPasskeys, passkeyAdminSignIn, passkeyFaultText } from "./passkeys.js";
 export type { AdminPasskeyOptions, PasskeyList } from "./passkeys.js";
 export type { AdminCard } from "../../admin/panel/card.js";

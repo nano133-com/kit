@@ -1,5 +1,5 @@
 // "@nano133/nanoterra/admin-signin": the ADMIN's sign-in of a game (/admin), on ONE fixed route, "/api/admin-signin", in every game. Berry Wallet or
-// Nautilus signs a text that names the ADMIN; NanChat is off unless the game turns it on (its text cannot name the admin); the owner's linked passkeys
+// Nautilus signs a text that names the ADMIN; NanChat never opens the admin; the owner's linked passkeys
 // only with `passkeys: true` (since 0.12.0; a wallet session of the owner links them, each with its own signature); the owner's sign-in from Nanoterra
 // only with `nanoterra: { clientId, secret }` (since 0.27.0). The game starter's
 // admin sign-in, moved into the package with every check and every signed text unchanged. The checks are @nano133/signin's (an optional peer: install it

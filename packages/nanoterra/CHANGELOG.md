@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.39.0 (2026-12-27)
+
+**For a game maker: the sign-in no longer offers NanChat.** A game that names no wallet apps now offers Berry Wallet and Nautilus. If your game
+passes its own `ways` with `"nanchat"` in it, take it out. A player who signed in with NanChat before keeps the account: the same Nano address signs
+in with a wallet app that holds its key.
+
+- **Sign-in** (`/player-signin`): the default wallet apps are Berry Wallet and Nautilus, on the server and in the panel (`DEFAULT_WAYS`). `ways` still
+  takes `"nanchat"`, so a game that names it keeps building and working until you take it out.
+- **Admin sign-in** (`/admin-signin`): NanChat never opens the admin. The `nanchat` option is ignored, a start with it is refused and there is no
+  `/nanchat` route. `ADMIN_NANCHAT_NOTE` is gone from `/admin-signin/panel`, and `ADMIN_SIGNIN_LIMITS` has no `nanchatRoute`, `nanchatAll` or
+  `nanchatNonce`: a game that uses one of these has to drop it.
+- **No code made from an IP address stays on an order** (`/shop`). The shop writes none on a new order, and its `tidy` takes an older order's off
+  after a day, in D1 and in Firestore. An order and its sale stay as they were. A game that has its own job for this can drop it. **Change your privacy
+  page** if it says an order keeps such a code. A game with its own shop store has to do the same in its `tidy`: `shopStoreConformance` asks for it.
+  A game in test mode now runs this clean-up on `shop.touch()` too.
+- **Fewer rows that nothing removes** (`/shop`). A game with no plays counts nothing at `/api/plays/use`. D1's short counts (under 10 minutes) are
+  now kept under keys that the games' 10-minute clean-up of `hits` deletes. Rows that are already there under `use|...` stay: delete them in your clean-up.
+- **Both passkey keys show on a phone held sideways** (`/player-signin/panel`). Since 0.37.0, **Make a passkey** could be below the edge of the
+  screen. The step is wider there and the two keys share a row.
+
 ## 0.38.0 (2026-12-26)
 
 - **A game can no longer name `https://nano133.com` as Nanoterra's site** (`/connect`, `/maintenance`, `/friends/panel`, `/ticket`, the admin's

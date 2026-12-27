@@ -47,7 +47,10 @@ export type ShopOrder = {
   payer: string | null;
   /** When the node first saw that send. */
   paidAt: number | null;
-  /** A keyed hash of the buyer's IP address, for limits (never the address), or null. */
+  /**
+   * A keyed hash of the buyer's IP address (never the address), or null. Nothing reads it from an order: the shop's handler writes null (since 0.39.0),
+   * and `tidy` takes an older order's off after a day.
+   */
   visitor: string | null;
   /**
    * A paid play's order only: when its player's "Delete my data" deleted its credit while the credit was still UNUSED (the order then keeps its payer:
@@ -122,7 +125,10 @@ export const FORGOTTEN = "deleted";
  * locks). Each call is ONE step: a transaction, a batch, or a statement that holds its own check.
  */
 export interface ShopStore {
-  /** Marks the open orders past `expiresAt` "expired", and frees the amounts whose `holdUntil` is past (the amount lock goes, the order stays). */
+  /**
+   * Marks the open orders past `expiresAt` "expired", frees the amounts whose `holdUntil` is past (the amount lock goes, the order stays), and sets
+   * `visitor` to null on the orders made a day ago or more.
+   */
   tidy(now: number): Promise<void>;
   /** Which of `amounts` an order holds now. */
   heldAmounts(amounts: readonly string[]): Promise<Set<string>>;

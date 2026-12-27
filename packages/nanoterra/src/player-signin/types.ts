@@ -9,6 +9,8 @@
 /** The wallet apps a player can sign in with, in the order the sheet shows them. */
 export const WAYS = ["berry", "nanchat", "nautilus"] as const;
 export type Way = (typeof WAYS)[number];
+/** The wallet apps of a game that names none, in the handler and in the sheet (since 0.39.0; before that, all of `WAYS`). */
+export const DEFAULT_WAYS: readonly Way[] = ["berry", "nautilus"];
 
 /** How a session was made. "wallet": a wallet app's signature. "passkey": a signature by a key in the page (the passkey purse). "nanoterra": the game's own code exchange. */
 export type Via = "wallet" | "passkey" | "nanoterra";

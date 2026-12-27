@@ -94,6 +94,9 @@ const isUnique = (e: unknown) => /UNIQUE/i.test(String((e as Error)?.message ?? 
 /** D1 takes at most 100 bound values in one statement. */
 const CHUNK = 90;
 
+/** When each database's orders were last cleared of old visitor codes, in this copy of the server (a Worker makes a new store for each request). */
+const cleared = new WeakMap<D1Like, Map<string, number>>();
+
 async function sha256Hex(text: string): Promise<string> {
   const bytes = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -182,6 +185,12 @@ export function createD1Shop(db: D1Like, options: D1ShopOptions = {}): ShopStore
       db.prepare(`UPDATE ${T.orders} SET status = 'expired' WHERE status = 'open' AND expires_at < ?`).bind(now),
       db.prepare(`UPDATE ${T.orders} SET amount_lock = NULL WHERE amount_lock IS NOT NULL AND hold_until < ?`).bind(now),
     ]);
+    // A code made from a buyer's IP address is not kept: an order made before 0.39.0 loses it after a day. No index holds `visitor`, so this reads every
+    // order: at most once an hour.
+    const done = cleared.get(db) ?? new Map<string, number>();
+    if (now - (done.get(T.orders) ?? -Infinity) < 3_600_000) return;
+    await db.prepare(`UPDATE ${T.orders} SET visitor = NULL WHERE visitor IS NOT NULL AND created_at <= ?`).bind(now - DAY_MS).run();
+    cleared.set(db, done.set(T.orders, now));
   };
 
   const waiting = async (player: string) =>

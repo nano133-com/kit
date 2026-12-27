@@ -17,14 +17,14 @@
 //                             player's id with encodeURIComponent, which writes "|" as %7C, and a ref never holds "|": two players' ids never meet)
 //   play_adults/{player}      { player, at }           the player said "I am 18 or older" (the admin's Legal card), once: "Delete my data" deletes it
 // Every write that a rule depends on is a transaction that reads what it checks. Indexes: the single-field indexes Firestore makes by itself are enough
-// (the queries are equalities, and one `<` on shop_amounts.holdUntil).
+// (the queries are equalities, one `<` on shop_amounts.holdUntil and one `!=` on orders.visitor).
 //
 // A use: a query outside a transaction lists the player's unused credits of the play, oldest first; then one transaction for each candidate reads the
 // ref's document and the credit, and takes the credit only while it is unused (and the ref is new). A transaction that loses on every attempt (ABORTED)
 // goes on to the next candidate; after the last, the candidates are read again (at most three times), then "none".
 
 import { paidStatus } from "../orders.js";
-import { checkRef, creditEnd } from "../plays.js";
+import { checkRef, creditEnd, DAY_MS } from "../plays.js";
 import { FORGOTTEN, kindOf, looksOf, type Credit, type ForgetResult, type UseResult, type OrderStatus, type Settled, type ShopOrder, type ShopStore } from "../store.js";
 
 export type ShopDocSnap = { exists: boolean; data(): Record<string, unknown> | undefined };
@@ -33,7 +33,7 @@ export interface ShopDocRef {
 }
 export type ShopQuerySnap = { docs: { id: string; ref: ShopDocRef; data(): Record<string, unknown> }[] };
 export interface ShopQuery {
-  where(field: string, op: "==" | "<", value: unknown): ShopQuery;
+  where(field: string, op: "==" | "<" | "!=", value: unknown): ShopQuery;
   limit(n: number): ShopQuery;
   get(): Promise<ShopQuerySnap>;
 }
@@ -174,6 +174,16 @@ export function createFirestoreShop(db: FirestoreShopLike, collections: ShopColl
         const order = await tx.get(orderRef);
         tx.delete(d.ref);
         if (order.exists && order.data()?.amountLock === d.id) tx.set(orderRef, { amountLock: null }, { merge: true });
+      });
+    }
+    // A code made from a buyer's IP address is not kept: an order made before 0.39.0 loses it after a day. The query finds only the orders that hold one.
+    // Each is its own transaction, so one call takes 100 at most: the next call takes the rest.
+    const coded = (await col("orders").where("visitor", "!=", null).limit(FIRESTORE_SHOP_SCAN).get()).docs.filter((d) => num(d.data().createdAt) <= now - DAY_MS);
+    for (const d of coded.slice(0, 100)) {
+      await db.runTransaction(async (tx) => {
+        // Read again: an order deleted meanwhile must not come back as a row with this field only.
+        const snap = await tx.get(d.ref);
+        if (snap.exists) tx.set(d.ref, { visitor: null }, { merge: true });
       });
     }
   };

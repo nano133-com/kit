@@ -5,7 +5,6 @@
 import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { Window } from "happy-dom";
-import { NANCHAT_REFUSAL } from "../src/admin-signin/index.js";
 import type { Look } from "../src/looks/index.js";
 import { stripOf } from "../src/keys/strip.js";
 import { ORIGIN, OWNER, STRANGER, makeGame, type Account } from "./admin-signin-helpers.js";
@@ -227,61 +226,14 @@ test("a wallet that signs: \"Signed in\" for the moment before the admin draws, 
   v.stop();
 });
 
-test("NanChat ON (server and panel): three tiles, Berry Wallet first; its step's \"?\" says that its text cannot say ADMIN; it signs in", async () => {
-  const p = page({ nanchat: true });
-  let done = 0;
-  const signIn = panel.adminSignIn({ fetch: p.send, touch: true, nanchat: true });
-  signIn(p.root, () => done++);
-  const tiles = Array.from(p.root.querySelectorAll(".n133s-tile"));
-  assert.deepEqual(tiles.map((t) => t.getAttribute("data-way")), ["berry", "nautilus", "nanchat"]);
-  assert.equal(p.root.querySelector(".n133s-tiles")!.getAttribute("data-count"), "3");
-  assert.equal(text(tiles[2].querySelector(".adm-mark")), "NC");
-  (p.root.querySelector('[data-way="nanchat"]') as HTMLElement).click();
-  await settle();
-  assert.equal(done, 1, JSON.stringify(text(p.root)));
-  assert.ok(p.jar.has("admin"));
-  // While it waits: the warning sits behind the "?" beside NanChat's name (the decision record: signin-nanchat-note MOVED to a tip).
-  const q = page({ nanchat: true, signAs: null });
-  const v = panel.adminSigninView({ fetch: q.send, touch: false, nanchat: true });
-  q.root.append(v.node);
-  (v.node.querySelector('[data-way="nanchat"]') as HTMLElement).click();
-  await settle();
-  const head = area(v.node).querySelector(".adm-sumline")!;
-  assert.deepEqual(parts(head), ["button.bk bk--s", "h3.n133s-step", "button.adm-q", "p.adm-tip"]);
-  const ask = head.querySelector("button.adm-q") as HTMLButtonElement;
-  const note = head.querySelector("p.adm-tip")!;
-  assert.equal(ask.getAttribute("type"), "button");
-  assert.equal(ask.getAttribute("aria-label"), "About NanChat's sign-in");
-  assert.equal(ask.getAttribute("aria-controls"), note.id);
-  assert.equal(text(note), panel.ADMIN_NANCHAT_NOTE);
-  assert.equal(ask.getAttribute("aria-expanded"), "false");
-  ask.click();
-  assert.equal(ask.getAttribute("aria-expanded"), "true");
-  ask.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as unknown as Event);
-  assert.equal(ask.getAttribute("aria-expanded"), "false", "Escape closes it");
-  assert.ok(text(v.node).includes("Scan this with your phone's camera, then approve the sign-in in NanChat."));
-  v.stop();
-  // On a phone NanChat opens in a new tab.
-  const r = page({ nanchat: true, signAs: null });
-  const phone = panel.adminSigninView({ fetch: r.send, touch: true, nanchat: true });
-  r.root.append(phone.node);
-  (phone.node.querySelector('[data-way="nanchat"]') as HTMLElement).click();
-  await settle();
-  const open = byText(phone.node, "Open NanChat") as HTMLAnchorElement;
-  assert.equal(open.className, "bk bk--main");
-  assert.equal(open.getAttribute("target"), "_blank");
-  phone.stop();
-});
-
-test("NanChat off on the server: a panel that offers it shows the server's refusal and the tiles again", async () => {
-  const p = page({ nanchat: false, panelNanchat: true, signAs: null });
+test("a panel and a server that still pass nanchat: true offer Berry Wallet and Nautilus, with no NanChat tile", async () => {
+  const p = page({ nanchat: true, signAs: null });
   const v = panel.adminSigninView({ fetch: p.send, touch: true, nanchat: true });
   p.root.append(v.node);
-  (v.node.querySelector('[data-way="nanchat"]') as HTMLElement).click();
-  await settle();
-  assert.equal(text(v.node.querySelector(".n133s-status")), NANCHAT_REFUSAL);
-  assert.equal(v.node.querySelectorAll(".n133s-tile").length, 3);
-  assert.ok([...v.node.querySelectorAll<HTMLButtonElement>(".n133s-tile")].every((b) => !b.disabled), "the tiles work again");
+  const tiles = Array.from(v.node.querySelectorAll(".n133s-tile"));
+  assert.deepEqual(tiles.map((t) => t.getAttribute("data-way")), ["berry", "nautilus"]);
+  assert.equal(v.node.querySelector(".n133s-tiles")!.getAttribute("data-count"), "2");
+  assert.doesNotMatch(text(v.node), /NanChat/);
   v.stop();
 });
 

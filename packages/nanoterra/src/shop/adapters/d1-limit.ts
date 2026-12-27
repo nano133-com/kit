@@ -15,13 +15,21 @@ export const tableName = (v: string | undefined, fallback: string): string => {
   return name;
 };
 
+/** The window in which the games' clean-up of `hits` counts: it deletes the rows whose `win`, a number of such windows, is older than a day. */
+const SWEEP_WINDOW_MS = 10 * 60_000;
+
 /**
  * True while `key` has made at most `limit` calls in this fixed window, counted in D1 (the table `hits`: one count for the whole game, every location).
- * The game starter's `d1Limit`. Old windows stay until the game deletes them (the starter's cron deletes those older than a day).
+ * The game starter's `d1Limit`. Old windows stay until the game deletes them (the starter's cron deletes those older than a day). A window shorter than
+ * 10 minutes that divides them (1 minute, 5 minutes) is written in the 10-minute window that holds it, under a key that ends in its place there, so
+ * that the same clean-up reaches it.
  */
 export async function d1Limit(db: D1CounterLike, key: string, limit: number, windowMs: number, now = Date.now(), tables: { hits?: string } = {}): Promise<boolean> {
   const hits = tableName(tables.hits, "hits");
-  const win = Math.floor(now / windowMs);
-  const row = await db.prepare(`INSERT INTO ${hits} (key, win, count) VALUES (?, ?, 1) ON CONFLICT (key, win) DO UPDATE SET count = count + 1 RETURNING count`).bind(key, win).first<{ count: number }>();
+  // Only a window that divides 10 minutes moves: another one would be cut short at each tenth minute and let more calls through.
+  const short = windowMs < SWEEP_WINDOW_MS && SWEEP_WINDOW_MS % windowMs === 0;
+  const at = short ? `${key}|${Math.floor((now % SWEEP_WINDOW_MS) / windowMs)}` : key;
+  const win = Math.floor(now / (short ? SWEEP_WINDOW_MS : windowMs));
+  const row = await db.prepare(`INSERT INTO ${hits} (key, win, count) VALUES (?, ?, 1) ON CONFLICT (key, win) DO UPDATE SET count = count + 1 RETURNING count`).bind(at, win).first<{ count: number }>();
   return Number(row?.count ?? 1) <= limit;
 }
