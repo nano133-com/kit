@@ -13,6 +13,9 @@ Use it when a game wants the player's Nanoterra identity: a sign-in ticket (a ga
 that sells looks, a friends list, an options menu, emotes, the player's sign-in, or a shop for its looks. One package; the main paths: `/ticket`, `/character` (and `/character/record`
 with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`, `/admin-signin`, `/shop`, `/connect`, `/maintenance`, `/clock` and `/engine` (with `/engine/body`). Follow `ai/SPEC.md` step by step.
 
+- **Another language** (since 0.40.0): the Options, Friends, emote wheel, shop and sign-in panels take `words`; give the shop `lang` too, and the kit
+  translates the stamp and the trust line. Never rewrite a kit panel's text in the page, and never add CSS for a long word: report it instead.
+
 - **The ticket** (`/ticket`): a game with a server uses the code exchange, not this. A ticket
   proves nothing to a server: never give a sale, a prize or a score on it. Ask "Sign in as
   <name>? Continue / Not me" before treating the player as that name. Show the name as text,
@@ -110,7 +113,8 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   `connectTestSecret()`), `signIn` (its own session, `via: "nanoterra"`,
   never an admin login), `session`, and a "works once" store. Its own rules go in `arrived`, `same` and `signIn`; never change a check, a cookie,
   a form or the order of the screens. `after` is a fixed path on the game's site. Run `connectConformance` on the game's mounted routes with test
-  values only; never sign in to a live site to test it.
+  values only; never sign in to a live site to test it. Since 0.40.0 the `?lang=` of Nanoterra's link waits in a `__Host-nanoterra-lang` cookie
+  (15 minutes at most) and comes back on `after`: name that cookie on the game's privacy page.
 
 - **Maintenance** (`/maintenance`; since 0.19.0): the owner's Maintenance switch in /admin (Settings). Give the admin handler `maintenance: { tell:
   nanoterraTeller({ clientId, secret }) }` with the SAME client id and secret as the connect (never a second key; never print, log or send the secret).

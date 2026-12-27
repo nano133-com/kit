@@ -70,6 +70,20 @@ const STATE = /^[A-Za-z0-9_-]{16,128}$/;
 /** The cookie that waits for the player's Continue, and how long it lives (the player has 5 minutes to press it). */
 export const PENDING_COOKIE = "nanoterra-pending";
 export const PENDING_SECONDS = 300;
+/**
+ * The page's language (since 0.40.0): Nanoterra puts `?lang=` on its link to the start route, and the way back to the game carries it again. It waits in
+ * a cookie of its own, for as long as a sign-in can last. It is a value of this one shape, used for that query and nothing else: no check reads it.
+ */
+export const LANG_COOKIE = "nanoterra-lang";
+const LANG = /^[a-z]{2}(-[A-Za-z0-9]{2,4})?$/;
+const langOf = (v: string | null) => (v !== null && LANG.test(v) ? v : null);
+/** `after` with the language on its query (before its "#"), in place of a `lang` of its own. Written by hand, so `after` keeps its own text. */
+const withLang = (after: string, lang: string) => {
+  const at = after.indexOf("#");
+  const [path, ...query] = (at < 0 ? after : after.slice(0, at)).split("?");
+  const kept = query.join("?").split("&").filter((p) => p && p !== "lang" && !p.startsWith("lang="));
+  return `${path}?${[...kept, `lang=${lang}`].join("&")}${at < 0 ? "" : after.slice(at)}`;
+};
 /** A pending cookie is used once: its id is counted in the game's "once" store in the window of its own deadline (D1: `hits`, 10-minute windows). */
 export const ONCE_WINDOW_MS = 10 * 60_000;
 /** Put in front of what is signed, so a signature made here is good for nothing else. (Exported for the package's own tests; not in the index.) */
@@ -406,10 +420,13 @@ export function createConnect(o: ConnectOptions): Connect {
     return page(500, "setupWrong");
   };
   const notAllowed = (allow: string) => new Response(JSON.stringify({ error: "Not allowed." }), { status: 405, headers: { "Content-Type": "application/json; charset=utf-8", Allow: allow, "Cache-Control": "no-store" } });
-  /** To the game (`after`), with these cookies. */
-  const go = (cookies: string[]): Response => {
-    const headers = new Headers({ Location: after, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  /** To the game (`after`), with these cookies, and in the language that this sign-in started in. */
+  const go = (req: Request, cookies: string[]): Response => {
+    const kept = readCookie(req, LANG_COOKIE, origins);
+    const lang = langOf(kept);
+    const headers = new Headers({ Location: lang ? withLang(after, lang) : after, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     for (const c of cookies) headers.append("Set-Cookie", c);
+    if (kept !== null) headers.append("Set-Cookie", cookieOut(req, LANG_COOKIE, "", 0));
     return new Response(null, { status: 303, headers });
   };
   /** The game's own answer (a rule said no), with this flow's cookies dropped, never kept by a cache. */
@@ -446,9 +463,9 @@ export function createConnect(o: ConnectOptions): Connect {
     try {
       const here = await o.session(req);
       if (here && !(await (o.same ? o.same(here, player) : here.address === player.address))) return await pendingPage(req, player, clear, here.name ?? shortAddress(here.address));
-      if (here) return go(clear);
+      if (here) return go(req, clear);
       const made = await o.signIn(req, player, { via: "press", id: randomHex(12) });
-      return made instanceof Response ? withCookies(made, clear) : go([...cookiesOf(made), ...clear]);
+      return made instanceof Response ? withCookies(made, clear) : go(req, [...cookiesOf(made), ...clear]);
     } catch (e) {
       log("the press could not be used", { error: errorName(e) });
       return null;
@@ -472,6 +489,10 @@ export function createConnect(o: ConnectOptions): Connect {
     to.searchParams.set("state", state);
     const headers = new Headers({ Location: to.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     headers.append("Set-Cookie", cookieOut(req, STATE_COOKIE, state, STATE_SECONDS));
+    // A start with no language forgets an older one, so a sign-in never comes back in another visit's language.
+    const lang = langOf(new URL(req.url).searchParams.get("lang"));
+    if (lang) headers.append("Set-Cookie", cookieOut(req, LANG_COOKIE, lang, STATE_SECONDS + PENDING_SECONDS));
+    else if (readCookie(req, LANG_COOKIE, origins) !== null) headers.append("Set-Cookie", cookieOut(req, LANG_COOKIE, "", 0));
     return new Response(null, { status: 302, headers });
   }
 
@@ -540,7 +561,7 @@ export function createConnect(o: ConnectOptions): Connect {
     if (!(await sameText(await bindField(req), await bindOf(pending.token)))) return page(400, "changed", clear);
     if (!(await o.once(pending.id, pending.exp, "confirm"))) return page(400, "used", clear);
     const made = await o.signIn(req, pending.player, { via: "confirm", id: pending.id });
-    return made instanceof Response ? withCookies(made, clear) : go([...cookiesOf(made), ...clear]);
+    return made instanceof Response ? withCookies(made, clear) : go(req, [...cookiesOf(made), ...clear]);
   }
 
   /** POST /nanoterra/cancel: the player pressed "Not me" (or Stay). Uses the pending token up, drops the cookie, makes no session, and goes to the game. */
@@ -551,7 +572,7 @@ export function createConnect(o: ConnectOptions): Connect {
     if (!ownOrigin(req, o.origins)) return page(403, "notOwnPage");
     const pending = keyNow() ? await readPending(keyNow(), req, now(), origins) : null;
     if (pending) await o.once(pending.id, pending.exp, "cancel");
-    return go([cookieOut(req, PENDING_COOKIE, "", 0)]);
+    return go(req, [cookieOut(req, PENDING_COOKIE, "", 0)]);
   }
 
   async function handle(req: Request): Promise<Response | null> {

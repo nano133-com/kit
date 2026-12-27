@@ -28,7 +28,8 @@ import { usdText } from "../../looks/look.js";
 import { berryGet } from "../../wallet-get.js";
 import type { PayView } from "../handler.js";
 import { qrSvg } from "./qr.js";
-import { TRUST_LINE, priceLine, shopWords, type ShopWords } from "./words.js";
+import { moneyLines } from "./money.js";
+import { priceLine, shopWords, type ShopWords } from "./words.js";
 
 export const PAY_TIMING = { pollMs: 5000, checkForMs: 2 * 60_000 } as const;
 
@@ -57,6 +58,8 @@ export type PayOptions = {
   now?: () => number;
   /** The game's words (./words.ts): the keys it leaves out keep the defaults. */
   words?: Partial<ShopWords>;
+  /** The page's language ("es-419"): the kit's own translation of the trust line and the test stamp (./money.ts). Left out: English. */
+  lang?: string;
   /** The item's picture at a size in CSS px (the game's look on the player's own character, a round's day), or null for the kit's own (since 0.16.0). */
   preview?: (size: number) => HTMLElement | null;
   /** The success's key (since 0.16.0). With none, the success has no key (mountShop always gives one: "Keep playing"). */
@@ -121,6 +124,7 @@ export function itemPicture(name: string, size: number, preview?: (size: number)
 type State = "waiting" | "still" | "offline" | "ended" | "late" | "paid" | "test";
 
 export function payPanel(start: PayView, options: PayOptions): PayPanel {
+  const money = moneyLines(options.lang);
   let order = start;
   const now = options.now ?? (() => Date.now());
   let stopped = false;
@@ -206,7 +210,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
       "div",
       { class: "n133s-test-pay" },
       h("div", { class: "n133s-qr n133s-qr-blocked", "aria-hidden": "true" }, h("div", { class: "n133s-qr-fake" })),
-      h("div", { class: "n133s-stamp", role: "alert" }, h("span", {}, "TEST MODE:"), " ", h("span", {}, "DO NOT PAY")),
+      h("div", { class: "n133s-stamp", role: "alert" }, h("span", {}, money.stamp[0]), " ", h("span", {}, money.stamp[1])),
       w.testNote ? h("p", { class: "n133s-fine" }, w.testNote) : null,
     );
     wallet = h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", disabled: true }, w.walletOff);
@@ -231,7 +235,7 @@ export function payPanel(start: PayView, options: PayOptions): PayPanel {
       : h("div", { class: "n133s-pay-act" }, foot, state, again, payArea);
   const success = h("div", { class: "n133s-success n133s-paid", hidden: true });
   /** The trust line: a claim about a payment, so it shows only while the sheet offers a way to pay (`payable`), and only on a live order (`trustShown`). */
-  const trust = trustShown(order) ? h("p", { class: "n133s-trust" }, icon("lock", 16), h("span", {}, TRUST_LINE)) : null;
+  const trust = trustShown(order) ? h("p", { class: "n133s-trust" }, icon("lock", 16), h("span", {}, money.trust)) : null;
   /** What a payment needs, for a player with no wallet app (since 0.37.0). In a new tab: the order stays on this page. */
   const getWallet = test
     ? null

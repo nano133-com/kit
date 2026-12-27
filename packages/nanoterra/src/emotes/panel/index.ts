@@ -8,4 +8,6 @@
 
 export { EMOTE_THEME_VARS, SLIDE_PX, mountEmotes, placeAt } from "./mount.js";
 export type { EmotesMountOptions, MountedEmotes, OwnEmote, WheelEmote } from "./mount.js";
+export { EMOTES_WORDS } from "./words.js";
+export type { EmotesWords } from "./words.js";
 export { EMOTE_ICONS_URL } from "../icons.js";

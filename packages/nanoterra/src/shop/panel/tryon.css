@@ -181,10 +181,10 @@
 
 .n133-shop .n133s-try {
   display: flex;
-  flex: 1;
+  flex: 1 1 9em;
   align-items: center;
   gap: 12px;
-  min-width: 0;
+  min-width: min-content;
   min-height: 56px;
   margin: -6px 0;
   padding: 6px 8px;

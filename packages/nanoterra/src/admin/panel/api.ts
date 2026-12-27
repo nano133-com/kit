@@ -12,6 +12,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The words of a call that got no answer in the server's words: no connection ("Failed to fetch", "Load failed"), or an error page that is not the
+ * server's JSON (a proxy's 502). One sentence of the kit's, with status 0: a game that translates has one thing to translate.
+ */
+export const NO_ANSWER = "The server did not answer. Try again.";
+/** An error with the server's own words in it: they, and their status, are what a sheet's `refusal` word gets. */
+export const saidByServer = (e: unknown): e is ApiError => e instanceof ApiError && typeof e.body.error === "string";
+/** The words of any other fault: NO_ANSWER for a call with no answer; an error of the game's own (its person check) keeps its words. */
+export const faultText = (e: Error): string => (e instanceof ApiError || ["TypeError", "AbortError", "TimeoutError"].includes(e.name) ? NO_ANSWER : e.message);
+
 export type Api = {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;

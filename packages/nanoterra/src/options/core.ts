@@ -187,22 +187,26 @@ const HELP_KEY_RE = /\{key:([A-Za-z0-9_.-]+)(?:\|([A-Za-z0-9]+))?\}/g;
 /** The key bindings a help line names with "{key:...}", each once. */
 export const helpKeys = (help: string): string[] => [...new Set(Array.from(help.matchAll(HELP_KEY_RE), (m) => m[1]))];
 
+/** The names a help line writes, for another language. */
+export type HelpNames = { keyName?: (code: string) => string; padName?: (button: PadButton) => string; itsKey?: string; itsButton?: string };
+
 /**
  * A help line's words: each "{key:<binding>}" becomes that binding's key cap words now (`keyLabel` of the store's value). A binding the store does not
  * have gives the code after "|" ("{key:keys.emotes|KeyB}"), else "Its key". A pad binding, by its key's start "pad.", gives its button's words
- * (`padLabel`: "{key:pad.jump|South}" reads "A"), else "Its button". A line with no "{key:" comes back as it is.
+ * (`padLabel`: "{key:pad.jump|South}" reads "A"), else "Its button". A line with no "{key:" comes back as it is. `names` writes them in another
+ * language (since 0.40.0).
  */
-export function helpText(help: string, store: Pick<OptionsStore, "get">): string {
+export function helpText(help: string, store: Pick<OptionsStore, "get">, names: HelpNames = {}): string {
   return help.replace(HELP_KEY_RE, (_, k: string, code?: string) => {
     const pad = k.startsWith("pad.");
-    const words = pad ? padLabel : keyLabel;
+    const words = (pad ? (names.padName as ((v: string) => string) | undefined) : names.keyName) ?? (pad ? (padLabel as (v: string) => string) : keyLabel);
     let v: unknown;
     try {
       v = store.get(k);
     } catch {
       v = undefined;
     }
-    return typeof v === "string" && v ? words(v) : code ? words(code) : pad ? "Its button" : "Its key";
+    return typeof v === "string" && v ? words(v) : code ? words(code) : pad ? (names.itsButton ?? "Its button") : (names.itsKey ?? "Its key");
   });
 }
 

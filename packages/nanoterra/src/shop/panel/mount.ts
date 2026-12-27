@@ -29,7 +29,7 @@
 // The open sheet is a sheet for the pad (`sheetOpened`, ../../input/sheets.ts): a pad moves through it, and B and Start do what Escape does (Up close
 // first, then the sheet).
 
-import { ApiError, createApi } from "../../admin/panel/api.js";
+import { ApiError, createApi, faultText, saidByServer } from "../../admin/panel/api.js";
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { padHint } from "../../input/glyph.js";
@@ -93,6 +93,11 @@ export type ShopMountOptions = {
   title?: string;
   /** The game's words for the two sheets, over the defaults (SHOP_WORDS): `{ buyTitle: (look) => look, sendExactly: "Pay exactly" }`; the try-on stage's (TryOnWords) too. */
   words?: Partial<ShopWords & TryOnWords>;
+  /**
+   * The page's language ("pt-BR", "ja"): the kit's own translation of the two lines that a game cannot write, the trust line and "TEST MODE: DO NOT
+   * PAY" (./money.ts). Give it with your `words`. Left out: English.
+   */
+  lang?: string;
   /** Draw the Looks key. Default true; false: the game calls `open()` from its own key. */
   key?: boolean;
   /** "light", "dark", or "device" (the default): the page's `data-n133-theme` when it has one, else the device's setting. */
@@ -497,7 +502,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
       if (destroyed) return;
       showLookPay(order, all);
     } catch (e) {
-      const message = e instanceof ApiError ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(e.message, 0) : words.orderFailed;
+      const message = saidByServer(e) ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(faultText(e), 0) : words.orderFailed;
       const gone = e instanceof ApiError && e.status === 401;
       if (gone) options.onSessionEnd?.();
       const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buy(look, game, true, more) }, words.signIn) : null;
@@ -540,10 +545,11 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     const told = new Set<string>();
     showPay(order, words.buyTitle(name), () =>
       payPanel(order, {
+        lang: options.lang,
         lookName: name,
         ...(all.length > 1 ? { paidText: words.paidMany(all.length), wearingText: words.wearingMany } : {}),
         check: checkOrder,
-        errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
+        errorText: (e) => (saidByServer(e) ? words.refusal(e.message, e.status) : null),
         words,
         preview: previewOf(item),
         next: nextOf(item),
@@ -574,11 +580,12 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     const item: ShopItem = { kind: "play", play };
     showPay(order, words.playTitle(play.name), () =>
       payPanel(order, {
+        lang: options.lang,
         lookName: play.name,
         play: { use: play.use },
         refund: order.refund?.text,
         check: checkOrder,
-        errorText: (e) => (e instanceof ApiError ? words.refusal(e.message, e.status) : null),
+        errorText: (e) => (saidByServer(e) ? words.refusal(e.message, e.status) : null),
         words,
         preview: previewOf(item),
         next: nextOf(item),
@@ -649,7 +656,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
         await playsApi.post("/adult", { adult: true });
         void buyPlay(play);
       } catch (e) {
-        note.textContent = e instanceof ApiError ? words.refusal(e.message, e.status) : words.noConnection;
+        note.textContent = saidByServer(e) ? words.refusal(e.message, e.status) : words.noConnection;
         yes.disabled = no.disabled = false;
       }
     });
@@ -680,7 +687,7 @@ export function mountShop(root: HTMLElement, options: ShopMountOptions): Mounted
     } catch (e) {
       if (destroyed) return;
       if (e instanceof ApiError && e.status === 403 && e.body.needs === "age") return showAge(play, heading);
-      const message = e instanceof ApiError ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(e.message, 0) : words.orderFailed;
+      const message = saidByServer(e) ? words.refusal(e.message, e.status) : e instanceof Error && e.message ? words.refusal(faultText(e), 0) : words.orderFailed;
       const gone = e instanceof ApiError && e.status === 401;
       if (gone) options.onSessionEnd?.();
       const again = gone && options.signIn ? h("button", { class: "n133s-btn n133s-primary n133s-wide", type: "button", onclick: () => void buyPlay(play, true) }, words.signIn) : null;

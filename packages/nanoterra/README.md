@@ -1438,6 +1438,11 @@ The key is 44 px, with a badge (the requests, or else the friends online). The p
 over a scrim (since 0.15.0); Escape, its close key and a press on the scrim close it. Theme it with the `--n133-*` properties (see "The colour tokens of the panels"; since 0.21.0 the admin panel no longer reads them), and `--n133-friends-z` for its z-index (default 1000).
 `--n133-scrim` (a colour, since 0.15.1; default `rgb(16 24 40 / 0.4)`) is the dim over the game; the options panel reads it too, so one value sets both.
 
+**Its words** (since 0.40.0). `words` on `mountFriends` takes any key of `FriendsWords` over the defaults (`FRIENDS_WORDS`): the key and its name for a
+screen reader (`keyName(requests, online)`), the group heads, every key, the questions, the lines and `refusal(text, status)` for the server's words
+(they are English). A line with a value in it is a function, and each is a whole sentence. They cover the key, the sheet and the game's own list; the
+Nanoterra window has the words of the site. Do not rewrite the panel's text in the page: give `words`.
+
 ### The Nanoterra window (contract v1 with the site)
 
 In `"nanoterra"` mode the panel holds an `<iframe>` of `https://nanoterra.party/embed/friends?game=<gameId>&v=1`. The site lets
@@ -1642,6 +1647,11 @@ Space and open the panel again. The friends panel and the emote wheel do the sam
 key, to what had it before), for a page with no keys of its own. `onOpen` and `onClose` let a game pause under the panel; `onRangeDone(key, value)` hears a slider let go (play a sound at the new
 level). The panel holds the focus while it is open. Every key, switch, choice and slider is 48 px or more (the switch's whole row is its key), and a row's label is 16 px.
 
+**Its words** (since 0.40.0). `words` on `mountOptions` takes any key of `OptionsWords` over the defaults (`OPTIONS_WORDS`): the close key's name
+(`close(title)`), "More options", the reset question and its keys, the lines of a key that waits (`keyName(code)`, `keyCap(label, key)`,
+`padName(button)`, `padCap(label, button)`), the "Its key" of a help line and the pad's "Back". The rows' labels, help lines, choices and group names are the game's defs already: give a common setting
+its words as a copy, `{ ...common("masterVolume")[0], label: "Volume", group: "Sound" }`.
+
 **Light and dark.** The panel follows `data-n133-theme="light" | "dark"` on the page's `<html>` when the page sets it (the admin panel does), else the device's
 `prefers-color-scheme`. Every colour is a variable: `--n133-ink`, `--n133-ink-soft`, `--n133-paper`, `--n133-ground` (a choice's well and a key cap),
 `--n133-line`, `--n133-gem`, `--n133-gem-dark`, `--n133-on-gem` and `--n133-on-gem-dark` (since 0.17.1: the text on a chosen key) set the light theme, and each has a `--n133-dark-*` twin; `--n133-radius`, `--n133-font` and
@@ -1728,6 +1738,9 @@ screen's short side) and 92 px a tile.
   Nanoterra's eleven. `defaults`: your first wheel. `nanoterraEmotes: "off"` (the admin's switch) leaves Nanoterra's out and keeps yours; with nothing left
   there is no key. `keys: false` turns B and 1 to 8 off. `theme`: `"light"`, `"dark"` or `"device"` (the default: the page's `data-n133-theme`, which the admin
   panel sets too, else `prefers-color-scheme`). It returns `open()`, `close()`, `isOpen`, `slots` and `destroy()`.
+- **Its words** (since 0.40.0): `words` takes any key of `EmotesWords` over the defaults (`EMOTES_WORDS`), and `words.names` names Nanoterra's emotes
+  (`{ wave: "Winken" }`); your own emotes have your `label`. The wheel sizes its places from these words. A name longer than the largest place ends
+  in "…": pick a short word.
 - `layerIn: document.body` puts the open wheel and its dim page in that element, not beside the key. Use it when the key sits in a box of yours with its own
   `z-index` or `transform` (a HUD slot): inside such a box the wheel stays under whatever covers the box, a top bar for one. The key stays where it is; the wheel
   takes your `--n133-*` values from the key's holder each time it opens. Your own rules for the wheel must not need the holder around it then.
@@ -1952,7 +1965,14 @@ const player = await signin.open();              // the shop's "sign in first": 
 **Its words** (since 0.9.3). `words` on `mountPlayerSignin` and `signInView` changes any word of the sheet, for the game's own words or language: the keys
 of `PlayerSigninWords` (the defaults are `PLAYER_SIGNIN_WORDS`), any of them, over the defaults. A text with a value in it is a function of that value, and
 `faults` changes the words of any passkey fault (`faultWords(code, rpId, words)` gives them). The wallets' names stay. `refusal(text, status)` turns the
-server's refusals (in English) into the game's words.
+server's refusals (in English) into the game's words. A wallet request that does not start, because no answer came or only a proxy's error page, gives
+`refusal` the status 0 and the one sentence `NO_ANSWER` (since 0.40.0).
+
+**Another wallet** (since 0.40.0). The defaults build that step's sentences around "a wallet" or "your wallet", and many languages have no good form
+for it. `words.anyWallet` gives each sentence whole: `waiting`, `open`, `openLink`, `openOnPhone`, `qrLabel`, `scanWith`, `scanOther` and `comeBack`;
+a key left out keeps the built sentence. A game that sells no looks should replace `spareAlone` and `spareText`, which name looks.
+
+The sign-in message that the wallet app shows stays in English: the wallet signs those exact words and the server checks them.
 
 ```ts
 mountPlayerSignin(document.body, {
@@ -2280,6 +2300,15 @@ PAY"**, **"Powered by CoinGecko"** while CoinGecko is one of the price feeds (it
 out), and the trust line **"Paid straight to the creator. No network fee."** (`TRUST_LINE`, since 0.16.0). Keep the meaning of the safety lines in any language: live, send the
 **exact** amount, and the order ends at the timer; in test mode nothing can be paid and the wallet key is off; a late payment gives no look and
 the creator sends it back.
+
+**The two lines that a game cannot write, in the player's language** (since 0.40.0). `lang` on `mountShop` (and on `payPanel`) takes the page's
+language (`"pt-BR"`, `"ja"`): the stamp and the trust line are then the kit's own translation (Spanish, Portuguese, Simplified Chinese, Japanese,
+Russian). Any other language, Traditional Chinese included, keeps the English. `moneyLines(lang)` gives the two. Give `lang` with your `words`.
+
+**Errors and long words** (since 0.40.0). An order that does not start, because no answer came or only a proxy's error page, gives `refusal` the
+status 0 and the one sentence `NO_ANSWER`; a waiting payment that cannot be checked shows `noConnection`. A play's `use` is always `"round"`, `"level"`, `"life"` or `"continue"`: `playReady`, `playLine`, `playPaid`, `playLate` and `playSignIn`
+get it, so switch on it and write each as a whole sentence. The copy key has a line of its own, the tabs and a long look name wrap, and a full-width
+key wraps its words: a game needs no CSS of its own for a long language.
 
 ### The pay sheet (since 0.16.0)
 
@@ -2771,6 +2800,11 @@ It is Nanoterra's code exchange (its `docs/agents/launch.md`, "Signed-in Play" a
 
 The secret stays on the server: no page, cookie, log line or error holds it, or a code, a state or a cookie. A session it makes proves no key
 and no payment: name it `via: "nanoterra"` and never let it open the game's admin.
+
+**The player's language** (since 0.40.0). When Nanoterra's link has `?lang=` (two letters, with or without a region or script: `ja`, `pt-BR`,
+`zh-Hans`), the start route keeps it in a `__Host-nanoterra-lang` cookie for 15 minutes at most, and the way back to the game (`after`) carries
+`?lang=` again, after Continue, Cancel and a press. A value of another shape is dropped. No check reads it. The two screens between ("Sign in as
+<name>?") keep the words that the game gives `screens`. **Name this cookie on your Privacy page**: it holds the language, nothing else.
 
 ### On a Worker (the starter, Echo Island, Banano, Ananos, Sunk Cost)
 

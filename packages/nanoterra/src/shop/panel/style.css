@@ -286,6 +286,11 @@
 .n133-shop .n133s-wide {
   width: 100%;
   margin-top: 10px;
+  padding-block: 8px;
+  line-height: 1.2;
+  text-align: center;
+  /* a long word of another language wraps; it never widens the sheet */
+  white-space: normal;
 }
 
 .n133-shop .n133s-small {
@@ -296,11 +301,10 @@
 
 .n133-shop .n133s-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 4px -20px 6px;
   padding: 0 20px 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .n133-shop .n133s-tab {
@@ -330,6 +334,7 @@
 
 .n133-shop .n133s-look {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -343,15 +348,19 @@
 
 .n133-shop .n133s-look-text {
   display: flex;
-  flex: 1;
+  flex: 1 1 5em;
   flex-direction: column;
-  min-width: 0;
+  min-width: min-content;
 }
 
+/* a key that leaves no room for a word of the name goes below it, at the right */
+.n133-shop .n133s-look > .n133s-btn {
+  margin-left: auto;
+}
+
+/* a long name of another language takes a second line; it is never cut */
 .n133-shop .n133s-look-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .n133-shop .n133s-look-text small {
@@ -706,15 +715,22 @@
 
 .n133-shop .n133s-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 6px 0;
 }
 
+/* a label of any language stays in one piece, and the copy key has a line of its own: a long word on it never squeezes the address */
 .n133-shop .n133s-label {
-  width: 40px;
+  min-width: 40px;
   flex: none;
   color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.n133-shop .n133s-row .n133s-btn {
+  flex: 1 0 100%;
 }
 
 .n133-shop .n133s-row code {

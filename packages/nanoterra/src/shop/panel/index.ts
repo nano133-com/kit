@@ -21,5 +21,8 @@ export { qrModules, qrSvg, qrVersionFor } from "./qr.js";
 // The try-on's sheet part (./tryon.ts) is a chunk of its own, loaded with import() by mountShop only when the game gives `tryOn`: not exported here.
 export type { TryOnLoad } from "./tryon.js";
 export type { TryOnContext, TryOnShow, TryOnStage, TryOnViewer } from "../viewer/contract.js";
+export { moneyLines } from "./money.js";
+export type { MoneyLines } from "./money.js";
+export { NO_ANSWER } from "../../admin/panel/api.js";
 export { COINGECKO_CREDIT, SHOP_WORDS, TRUST_LINE, playPrice, priceLine, shopWords, useWord } from "./words.js";
 export type { ShopWords, TryOnWords } from "./words.js";

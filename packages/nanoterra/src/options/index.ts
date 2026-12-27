@@ -29,6 +29,7 @@ export {
   keyLabel,
   helpKeys,
   helpText,
+  type HelpNames,
   optionsKey,
   OPTIONS_PREFIX,
   optionSection,

@@ -359,6 +359,18 @@
 }
 
 /* "Last used": in the flow, so it never covers a word at 16 px: under the name in a tile, at the right end of the passkey's row. */
+.n133-signin .n133s-tile .n133s-last {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 20px;
+}
+
+/* a code that the player compares never breaks at its hyphen */
+.n133-signin .n133s-signcode {
+  white-space: nowrap;
+}
+
 .n133-signin .n133s-pk .n133s-last {
   margin-left: auto;
   background: rgb(255 255 255 / 0.22);

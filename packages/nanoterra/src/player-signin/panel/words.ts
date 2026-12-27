@@ -99,6 +99,7 @@ export type PlayerSigninWords = {
   /** The link's words: open a wallet (`aWallet`). */
   openLink: (wallet: string) => string;
   aWallet: string;
+  anyWallet?: AnyWalletWords;
   /** With no QR hook, on a screen with a mouse. */
   openOnPhone: (wallet: string) => string;
   qrLabel: (wallet: string) => string;
@@ -125,6 +126,21 @@ export type PlayerSigninWords = {
   usedElsewhere: string;
   usedAlready: string;
   tooManyChecks: string;
+};
+
+/**
+ * The sentences of the "Another wallet" step, which names no wallet: Berry Wallet's link opens any wallet app. Each is whole, for a language that cannot
+ * drop "a wallet" or "your wallet" into a sentence. A key left out keeps the sentence above with `aWallet` or `yourWallet` in it.
+ */
+export type AnyWalletWords = {
+  comeBack?: string;
+  open?: string;
+  openLink?: string;
+  openOnPhone?: string;
+  qrLabel?: string;
+  scanOther?: string;
+  scanWith?: string;
+  waiting?: string;
 };
 
 /** `words` as a game gives it: any of the keys, and any of the faults. */
@@ -198,6 +214,7 @@ export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   onComputer: "On this computer: ",
   openLink: (wallet) => `open ${wallet}`,
   aWallet: "a wallet",
+  anyWallet: {},
   openOnPhone: (wallet) => `Open this page on your phone to use ${wallet}.`,
   qrLabel: (wallet) => `QR code to sign in with ${wallet}`,
   onlyYours: (host) => `Only approve a sign-in you started yourself, on ${host}.`,

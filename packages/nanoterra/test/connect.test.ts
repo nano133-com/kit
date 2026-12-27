@@ -257,6 +257,19 @@ describe("connect: the setup and the switch", () => {
     for (const c of cases(undefined, "http://127.0.0.1:9")) await assert.rejects(c.run(), /another (?:place|address)/);
   });
 
+  it("the language of Nanoterra's link comes back on `after`, and a value of any other shape is dropped", async () => {
+    const { connect } = harness({ after: "/play?mode=a#top" }, tokenAnswer(connectTestAddress(), { arrival: "press" }));
+    const kept = pairOf(await get(connect, "/nanoterra/start?lang=es-419"), "__Host-nanoterra-lang");
+    assert.equal(kept, "__Host-nanoterra-lang=es-419");
+    const back = await arrive(connect, `; ${kept}`);
+    assert.equal(back.headers.get("Location"), "/play?mode=a&lang=es-419#top");
+    assert.match(back.headers.getSetCookie().join("\n"), /__Host-nanoterra-lang=; Path=\/; Max-Age=0/);
+    for (const bad of ["ES", "english", "es-419&next=//evil.test", "//evil.test", "es%0d%0aSet-Cookie:a=b", ""]) {
+      assert.equal(pairOf(await get(connect, `/nanoterra/start?lang=${encodeURIComponent(bad)}`), "__Host-nanoterra-lang"), null, bad);
+      assert.equal((await arrive(connect, `; __Host-nanoterra-lang=${bad}`)).headers.get("Location"), "/play?mode=a#top", bad);
+    }
+  });
+
   it("`after` is a path on this site, fixed in the code: another site, //host, a backslash, a space or a control character throws", () => {
     for (const ok of ["/", "/play", "/play?from=nanoterra", "/a/b#c"]) assert.equal(afterPath(ok), ok);
     for (const bad of ["", "play", "//evil.test", "/\\evil.test", "https://evil.test", "/ x", "/\u0000", "/‮", "\\\\evil", "/play\\x"]) assert.throws(() => afterPath(bad), TypeError, JSON.stringify(bad));

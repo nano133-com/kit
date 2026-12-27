@@ -231,7 +231,8 @@ npm install @nano133/nanoterra @nano133/signin
    shop's "sign in first" call `open()`. Its first screen is one key, "Sign in with Berry Wallet"; the passkey and the other wallets are under "Other
    ways" (since 0.34.0). Mount it when the page starts, not at the first press: it also finishes a wallet sign-in that a reload cut off. On `*.workers.dev` the sheet offers no passkey (it would be lost at the move to the game's own
    domain); give `mountAdmin` `playerPasskeys: true` so the admin says so. Do not write your own passkey or wallet code, and never store, log or send the seed.
-7. **The words.** For the game's own words or language, give the sheet `words` (keys of `PlayerSigninWords`, over `PLAYER_SIGNIN_WORDS`); never edit the kit's files.
+7. **The words.** For the game's own words or language, give the sheet `words` (keys of `PlayerSigninWords`, over `PLAYER_SIGNIN_WORDS`; `anyWallet`
+   gives the "Another wallet" step's sentences whole); never edit the kit's files.
 
 **Check:** on the game's real https address, with a phone (iOS 18 or a recent Android): Make a passkey, see "Keep a spare key", sign in, reload: still
 signed in; sign out, "Use my passkey": the same address. The passkey is under "Other ways"; a desktop browser with no PRF shows it last there, with its plain words. A wallet sign-in works only
@@ -280,6 +281,7 @@ import "@nano133/nanoterra/shop/style.css";
   is never worn, saved or sent; the tray's Buy is the sheet's own Buy. Keep the stage's keys and Escape order as they are (Escape closes Up close first).
 - The game's own words or language: `words` on `mountShop` (keys of `ShopWords`, over `SHOP_WORDS`). Keep each safety line's meaning; the stamp
   "TEST MODE: DO NOT PAY", "Powered by CoinGecko" and the trust line "Paid straight to the creator. No network fee." are not the game's to change.
+  In another language, give `mountShop` `lang` (the page's language) too: the kit translates the stamp and the trust line.
   Never write "no account": a player signs in before a purchase. A shop in a modal `<dialog>` of the game's own closes it in `signIn`
   before the sign-in sheet opens, or the sheet stays hidden behind it.
 - Merge `SHOP_CSP` into the game's Content Security Policy with `mergeCsp`; never replace the game's policy.
@@ -421,7 +423,8 @@ a token call, a compare or a confirm screen of your own, and never copy the star
    set the `--n133-*` tokens; the words through `screens.words`; a whole page through `screens.render`, keeping `screen.html.confirm` and
    `screen.html.cancel`.
 7. **The listing file** says `"signin": "exchange"`.
-8. **The game's play address is the root of its origin** (the four routes answer there only).
+8. **The game's play address is the root of its origin** (the four routes answer there only). When Nanoterra's link has `?lang=`, the game's `after`
+   gets it back (since 0.40.0); a `__Host-nanoterra-lang` cookie holds it for the sign-in, so name that cookie on the game's privacy page.
 9. **Nanoterra's site** is nanoterra.party: set no `site` and no `NANOTERRA_ORIGIN`. Any other site, `https://nano133.com` (the site before) too,
    is "not set up" (README, "The site").
 

@@ -16,12 +16,14 @@
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import type { PadButton } from "../../input/buttons.js";
-import { PAD_BACK_WORD, padHint } from "../../input/glyph.js";
+import { padHint } from "../../input/glyph.js";
 import { onTop, sheetOpened } from "../../input/sheets.js";
+import { wordsOver } from "../../words.js";
 import { EMOTE_ICONS_URL } from "../icons.js";
 import { EMOTES, emoteOf, isEmote, type EmoteId } from "../list.js";
 import { emoteKeyLabel, readEmoteOptions, type EmoteOptionsStore } from "../options.js";
-import { WHEEL_FULL, WHEEL_SLOTS, createWheel, type Slots } from "../wheel.js";
+import { WHEEL_SLOTS, createWheel, type Slots } from "../wheel.js";
+import { EMOTES_WORDS, type EmotesWords } from "./words.js";
 
 /** One of the game's own emotes: its id (what `onPlay` gets), the name on the wheel, and a picture's address (square; left out: the name alone). */
 export type OwnEmote = { id: string; label: string; icon?: string };
@@ -87,6 +89,8 @@ export type EmotesMountOptions = {
    * game's rules for its wheel name this class (".my-emotes .n133e-wheel"), so they keep working when `layerIn` moves the wheel out of `element`.
    */
   layerClass?: string;
+  /** The wheel's words and Nanoterra's emotes' names, in the game's own words or language (./words.ts). Left out: EMOTES_WORDS. */
+  words?: Partial<EmotesWords>;
 };
 
 export type MountedEmotes = {
@@ -140,10 +144,11 @@ let mounts = 0;
 
 export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): MountedEmotes {
   const nanoOn = options.nanoterraEmotes !== "off";
+  const w = wordsOver(EMOTES_WORDS, options.words);
   const list: { id: string; label: string; sheet: number; icon: string | null }[] = [];
   for (const e of options.emotes ?? EMOTES.map((x) => x.id)) {
     if (typeof e === "string") {
-      if (nanoOn && isEmote(e)) list.push({ id: e, label: emoteOf(e)!.label, sheet: EMOTES.findIndex((x) => x.id === e), icon: null });
+      if (nanoOn && isEmote(e)) list.push({ id: e, label: w.names[e] ?? emoteOf(e)!.label, sheet: EMOTES.findIndex((x) => x.id === e), icon: null });
     } else if (e && typeof e.id === "string" && typeof e.label === "string") list.push({ id: e.id, label: e.label, sheet: -1, icon: typeof e.icon === "string" ? e.icon : null });
   }
   // Each id once: the first wins.
@@ -209,9 +214,9 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     if (typeof b !== "string" || !b) padSlot.replaceChildren();
     else if (now?.dataset.pad !== b) padSlot.replaceChildren(padHint(b));
   };
-  const key = h("button", { class: "n133e-key", type: "button", "aria-expanded": "false", "aria-haspopup": "dialog", "aria-controls": `n133e-wheel-${n}` }, icon("smile", 20), h("span", {}, "Emotes"), cap, padSlot);
+  const key = h("button", { class: "n133e-key", type: "button", "aria-expanded": "false", "aria-haspopup": "dialog", "aria-controls": `n133e-wheel-${n}` }, icon("smile", 20), h("span", {}, w.title), cap, padSlot);
   const hubName = h("span", { class: "n133e-hub-name", "aria-live": "polite" });
-  const editKey = h("button", { class: "n133e-edit", type: "button", "aria-pressed": "false" }, "Edit");
+  const editKey = h("button", { class: "n133e-edit", type: "button", "aria-pressed": "false" }, w.edit);
   const slotKeys = AT.map((p, i) => {
     const b = h("button", { class: "n133e-slot", type: "button", "data-slot": i });
     b.style.setProperty("--x", String(p.x));
@@ -227,12 +232,12 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     b.addEventListener("click", () => pick(i));
     return b;
   });
-  const ring = h("div", { class: "n133e-wheel", id: `n133e-wheel-${n}`, role: "dialog", "aria-label": "Emotes" }, h("div", { class: "n133e-ring", "aria-hidden": "true" }), ...slotKeys, h("div", { class: "n133e-hub" }, hubName, editKey));
+  const ring = h("div", { class: "n133e-wheel", id: `n133e-wheel-${n}`, role: "dialog", "aria-label": w.title }, h("div", { class: "n133e-ring", "aria-hidden": "true" }), ...slotKeys, h("div", { class: "n133e-hub" }, hubName, editKey));
   const fullLine = h("p", { class: "n133e-list-line", "aria-live": "polite" });
   const grid = h("div", { class: "n133e-grid" });
-  const editList = h("div", { class: "n133e-list", role: "group", "aria-label": "All emotes" }, fullLine, grid);
+  const editList = h("div", { class: "n133e-list", role: "group", "aria-label": w.all }, fullLine, grid);
   // What B does here, under the wheel, only while the pad is the last input.
-  const padLine = padHint("East", PAD_BACK_WORD);
+  const padLine = padHint("East", w.back);
   padLine.classList.add("n133e-padline");
   const layer = h("div", { class: "n133e-layer", "data-open": "false" }, ring, editList, padLine);
   layer.hidden = true;
@@ -294,14 +299,14 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     const slots = wheel.slots;
     slotKeys.forEach((b, i) => b.classList.toggle("is-lit", lit === i && slots[i] !== null));
     const id = lit !== null ? slots[lit] : null;
-    hubName.textContent = id ? labelOf(id) : edit ? "Your wheel" : "Emotes";
+    hubName.textContent = id ? labelOf(id) : edit ? w.yourWheel : w.title;
   }
   function drawSlots() {
     const slots = wheel.slots;
     slotKeys.forEach((b, i) => {
       const id = slots[i];
       b.classList.toggle("is-empty", !id);
-      b.setAttribute("aria-label", id ? (edit ? `Take ${labelOf(id)} off the wheel` : labelOf(id)) : edit ? "Empty place" : "Empty place: edit the wheel");
+      b.setAttribute("aria-label", id ? (edit ? w.takeOff(labelOf(id)) : labelOf(id)) : edit ? w.emptyPlace : w.emptyPlaceEdit);
       if (id && !edit && keys) b.setAttribute("aria-keyshortcuts", String(i + 1));
       else b.removeAttribute("aria-keyshortcuts");
       b.replaceChildren(
@@ -311,10 +316,10 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
       );
     });
     layer.classList.toggle("is-edit", edit);
-    editKey.textContent = edit ? "Done" : "Edit";
+    editKey.textContent = edit ? w.done : w.edit;
     editKey.setAttribute("aria-pressed", String(edit));
     editList.hidden = !edit;
-    fullLine.textContent = full ? WHEEL_FULL : `Tap to put on the wheel or take off. Up to ${WHEEL_SLOTS}.`;
+    fullLine.textContent = full ? w.full : w.hint(WHEEL_SLOTS);
     fullLine.classList.toggle("is-full", full);
     if (edit) {
       grid.replaceChildren(
@@ -325,7 +330,7 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
             { class: `n133e-tile${at >= 0 ? " is-on" : ""}`, type: "button", "aria-pressed": String(at >= 0), "data-emote": it.id, onclick: () => tap(it.id) },
             picture(it.id, "n133e-tile-pic") ?? h("span", { class: "n133e-tile-pic is-blank", "aria-hidden": "true" }),
             h("span", { class: "n133e-tile-name" }, it.label),
-            at >= 0 ? h("span", { class: "n133e-badge", "aria-label": `place ${at + 1}` }, String(at + 1)) : null,
+            at >= 0 ? h("span", { class: "n133e-badge", "aria-label": w.place(at + 1) }, String(at + 1)) : null,
           );
         }),
       );

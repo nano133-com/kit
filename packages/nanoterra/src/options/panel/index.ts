@@ -10,3 +10,5 @@
 
 export { choiceDisplay, MORE_WORDS, mountOptions, PRESS_A_BUTTON, PRESS_A_KEY, rangeText, RESET_QUESTION, TAB_WORDS } from "./mount.js";
 export type { MountedOptions, OptionsMountOptions } from "./mount.js";
+export { OPTIONS_WORDS } from "./words.js";
+export type { OptionsWords } from "./words.js";

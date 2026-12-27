@@ -8,6 +8,7 @@ export { hostFits, passkeyName, signInView } from "./view.js";
 export { PASSKEY_PREVIEW_NOTE, previewHost } from "../host.js";
 export type { PlayerSigninView, PlayerSigninViewOptions, SignedIn } from "./view.js";
 export { PLAYER_SIGNIN_WORDS, faultWords, playerSigninWords } from "./words.js";
-export type { FaultText, FaultWords, PlayerSigninWords, PlayerSigninWordsOption } from "./words.js";
+export type { AnyWalletWords, FaultText, FaultWords, PlayerSigninWords, PlayerSigninWordsOption } from "./words.js";
+export { NO_ANSWER } from "../../admin/panel/api.js";
 export { readMemo } from "./memo.js";
 export type { SigninMemo } from "./memo.js";

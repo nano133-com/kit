@@ -20,13 +20,17 @@
 import { h, releaseFocus } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { padLabel, type PadButton } from "../../input/buttons.js";
-import { PAD_BACK_WORD, drawsPlace, padGlyph, padHint } from "../../input/glyph.js";
+import { drawsPlace, padGlyph, padHint } from "../../input/glyph.js";
 import { onTop, padHub, sheetOpened } from "../../input/sheets.js";
-import { helpKeys, helpText, keyLabel, type ChoiceDef, type KeyDef, type OptionDef, type OptionsStore, type OptionValue, type PadDef, type RangeDef, type Tab, type ToggleDef } from "../core.js";
+import { wordsOver } from "../../words.js";
+import { helpKeys, helpText, type ChoiceDef, type KeyDef, type OptionDef, type OptionsStore, type OptionValue, type PadDef, type RangeDef, type Tab, type ToggleDef } from "../core.js";
+import { OPTIONS_WORDS, type OptionsWords } from "./words.js";
 
 export type OptionsMountOptions = {
   /** The panel's heading and the key's word. Default "Options". */
   title?: string;
+  /** The panel's other words, in the game's own words or language (./words.ts). Left out: OPTIONS_WORDS. */
+  words?: Partial<OptionsWords>;
   /** Draw the Options key (a gear and the word). Default true; false for a game that calls `open()` from its own menu. */
   key?: boolean;
   /** Called when the panel opens and closes (a game may pause under it). */
@@ -60,12 +64,12 @@ export type MountedOptions = {
 export const TAB_WORDS: Record<Tab, string> = { basic: "Basic", advanced: "Advanced" };
 const TABS: readonly Tab[] = ["basic", "advanced"];
 /** The row that opens the Advanced rows when they are not one group. */
-export const MORE_WORDS = "More options";
-export const RESET_QUESTION = "Put every option back to its default?";
+export const MORE_WORDS = OPTIONS_WORDS.more;
+export const RESET_QUESTION = OPTIONS_WORDS.resetQuestion;
 /** On a key binding while it waits for its key. */
-export const PRESS_A_KEY = "Press a key";
+export const PRESS_A_KEY = OPTIONS_WORDS.pressKey;
 /** The words on a controller cap that waits for its button. */
-export const PRESS_A_BUTTON = "Press a button";
+export const PRESS_A_BUTTON = OPTIONS_WORDS.pressButton;
 
 /** "80%", "3 s", "50". */
 export const rangeText = (def: Pick<RangeDef, "unit">, v: number): string => `${v}${def.unit ?? ""}`;
@@ -79,6 +83,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   const n = ++mounts;
   const id = (part: string) => `n133o-${n}-${part}`;
   const title = options.title ?? "Options";
+  const w = wordsOver(OPTIONS_WORDS, options.words);
   let isOpen = false;
   let destroyed = false;
   /** The Advanced rows are open (the row under the Basic ones). */
@@ -92,22 +97,22 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     options.key === false
       ? null
       : h("button", { class: "n133o-key", type: "button", "aria-expanded": "false", "aria-controls": id("panel"), "aria-haspopup": "dialog" }, icon("gear", 20), h("span", { class: "n133o-key-word" }, title), options.padHint ? padHint(options.padHint) : null);
-  const closeKey = h("button", { class: "n133o-close", type: "button", "aria-label": `Close ${title.toLowerCase()}` }, icon("close", 20));
+  const closeKey = h("button", { class: "n133o-close", type: "button", "aria-label": w.close(title) }, icon("close", 20));
   const panes = Object.fromEntries(TABS.map((t) => [t, h("div", { class: "n133o-pane", id: id(`pane-${t}`), "data-tab": t })])) as Record<Tab, HTMLDivElement>;
   const moreWord = h("span", { class: "n133o-more-word" });
   const moreKey = h("button", { class: "n133o-more", type: "button", id: id("more"), "aria-expanded": "false", "aria-controls": id("pane-advanced") }, moreWord, h("span", { class: "n133o-chevron", "aria-hidden": "true" }));
 
   const question = h("p", { class: "n133o-ask-q", id: id("ask") });
   const yesKey = h("button", { class: "n133o-btn n133o-primary", type: "button" });
-  const noKey = h("button", { class: "n133o-btn", type: "button" }, "Cancel");
+  const noKey = h("button", { class: "n133o-btn", type: "button" }, w.cancel);
   const askBox = h("div", { class: "n133o-ask", role: "alertdialog", "aria-labelledby": id("ask") }, question, h("div", { class: "n133o-ask-keys" }, yesKey, noKey));
   askBox.hidden = true;
-  const resetKey = h("button", { class: "n133o-btn n133o-reset", type: "button" }, icon("refresh", 18), "Reset to defaults");
+  const resetKey = h("button", { class: "n133o-btn n133o-reset", type: "button" }, icon("refresh", 18), w.resetAll);
   const foot = h("footer", { class: "n133o-foot" }, askBox, resetKey);
   const body = h("div", { class: "n133o-body" }, panes.basic, moreKey, panes.advanced, foot);
 
   // What B does here, at the panel's bottom edge, only while the pad is the last input.
-  const padLine = padHint("East", PAD_BACK_WORD);
+  const padLine = padHint("East", w.back);
   padLine.classList.add("n133o-padline");
   const panel = h(
     "section",
@@ -129,10 +134,10 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
 
   const textOf = (def: OptionDef, labelTag: "span" | "label" = "span", forId?: string) => {
     const label = h(labelTag, { class: "n133o-label", id: id(`l-${def.key}`), for: forId }, def.label);
-    const help = def.help ? h("span", { class: "n133o-help", id: id(`h-${def.key}`) }, helpText(def.help, store)) : null;
+    const help = def.help ? h("span", { class: "n133o-help", id: id(`h-${def.key}`) }, helpText(def.help, store, w)) : null;
     if (help && def.help) {
       const words = def.help;
-      for (const k of helpKeys(words)) helps.set(k, [...(helps.get(k) ?? []), () => (help.textContent = helpText(words, store))]);
+      for (const k of helpKeys(words)) helps.set(k, [...(helps.get(k) ?? []), () => (help.textContent = helpText(words, store, w))]);
     }
     return { label, help, describedBy: help ? id(`h-${def.key}`) : undefined };
   };
@@ -219,8 +224,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     const cap = h("button", { class: "n133o-keycap", type: "button", "data-cap": "key", "aria-describedby": describedBy });
     const show = (v: OptionValue) => {
       if (waiting?.key === def.key) return;
-      cap.textContent = keyLabel(String(v));
-      cap.setAttribute("aria-label", `${def.label}: ${keyLabel(String(v))}. Press to change`);
+      cap.textContent = w.keyName(String(v));
+      cap.setAttribute("aria-label", w.keyCap(def.label, w.keyName(String(v))));
       cap.setAttribute("aria-pressed", "false");
     };
     cap.addEventListener("click", () => {
@@ -242,8 +247,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
       };
       waiting = { key: def.key, stop };
       window.addEventListener("keydown", onKey, true);
-      cap.textContent = PRESS_A_KEY;
-      cap.setAttribute("aria-label", `${def.label}: ${PRESS_A_KEY.toLowerCase()}. Escape keeps the old key`);
+      cap.textContent = w.pressKey;
+      cap.setAttribute("aria-label", w.keyCapWaiting(def.label));
       cap.setAttribute("aria-pressed", "true");
     });
     shows.set(def.key, show);
@@ -261,8 +266,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     const show = (v: OptionValue) => {
       if (waiting?.key === def.key) return;
       if (drawsPlace(v)) cap.replaceChildren(padGlyph(v, 22));
-      else cap.textContent = padLabel(String(v));
-      cap.setAttribute("aria-label", `${def.label} on a controller: ${padLabel(String(v))}. Press to change`);
+      else cap.textContent = w.padName(v as PadButton);
+      cap.setAttribute("aria-label", w.padCap(def.label, w.padName(v as PadButton)));
       cap.setAttribute("aria-pressed", "false");
     };
     cap.addEventListener("click", () => {
@@ -292,8 +297,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
       // gives none on iOS and iPadOS: there a stick move would not stop the wait, and the next press meant for another row would bind this action.
       if (document.activeElement !== cap) cap.focus({ preventScroll: true });
       cap.addEventListener("blur", stop);
-      cap.textContent = PRESS_A_BUTTON;
-      cap.setAttribute("aria-label", `${def.label}: ${PRESS_A_BUTTON.toLowerCase()}. Start keeps the old button`);
+      cap.textContent = w.pressButton;
+      cap.setAttribute("aria-label", w.padCapWaiting(def.label));
       cap.setAttribute("aria-pressed", "true");
     });
     shows.set(def.key, show);
@@ -375,8 +380,8 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
       }
       panes[t].replaceChildren(...parts);
     }
-    if (!has.basic && !has.advanced) panes.basic.replaceChildren(h("p", { class: "n133o-empty" }, "No options yet."));
-    moreWord.textContent = foldGroup ?? MORE_WORDS;
+    if (!has.basic && !has.advanced) panes.basic.replaceChildren(h("p", { class: "n133o-empty" }, w.empty));
+    moreWord.textContent = foldGroup ?? w.more;
     moreKey.hidden = !folds;
     showMore(folds ? more : true);
     body.scrollTop = scroll;
@@ -497,7 +502,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   cleanup.push(() => answer?.(false), stopWaiting);
 
   resetKey.addEventListener("click", () => {
-    void ask(RESET_QUESTION, "Reset").then((yes) => {
+    void ask(w.resetQuestion, w.reset).then((yes) => {
       if (yes && !destroyed) store.reset();
     });
   });

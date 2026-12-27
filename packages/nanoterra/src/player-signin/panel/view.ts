@@ -24,7 +24,7 @@
 // `words` changes any word of the sheet (./words.ts: PLAYER_SIGNIN_WORDS are the defaults), for a game's own words or language.
 
 import { firstUse, makePasskey, openPasskey, PasskeyError, passkeyFault, passkeySupport, type NewPasskey, type PasskeyScheme, type PasskeySetup } from "@nano133/signin/passkey";
-import { ApiError, createApi } from "../../admin/panel/api.js";
+import { ApiError, createApi, faultText, saidByServer } from "../../admin/panel/api.js";
 import { h, shortAddress } from "../../admin/panel/dom.js";
 import { icon } from "../../admin/panel/icons.js";
 import { berryGet } from "../../wallet-get.js";
@@ -32,7 +32,7 @@ import { checkScheme } from "../scheme-check.js";
 import { previewHost } from "../host.js";
 import { DEFAULT_WAYS, WAYS, type Way } from "../types.js";
 import { readMemo, rememberLast, rememberMade, rememberOpened, rememberPending } from "./memo.js";
-import { faultWords, playerSigninWords, type PlayerSigninWordsOption } from "./words.js";
+import { faultWords, playerSigninWords, type AnyWalletWords, type PlayerSigninWordsOption } from "./words.js";
 
 export type SignedIn = { address: string; via: "wallet" | "passkey" };
 
@@ -190,7 +190,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   const backKey = (to: () => void = showBack) => h("button", { class: "n133s-back", type: "button", onclick: () => to() }, icon("back", 18), h("span", {}, w.back));
   const title = (text: string) => h("h3", { class: "n133s-step", tabindex: "-1" }, text);
   const focusFirst = () => (area.querySelector<HTMLElement>("h3, button:not([disabled])") ?? area).focus?.({ preventScroll: true });
-  const refusalOf = (e: unknown) => (e instanceof ApiError ? w.refusal(e.message, e.status) : e instanceof Error && e.message ? w.refusal(e.message, 0) : w.startFailed);
+  const refusalOf = (e: unknown) => (saidByServer(e) ? w.refusal(e.message, e.status) : e instanceof Error && e.message ? w.refusal(faultText(e), 0) : w.startFailed);
   const setup = (): PasskeySetup => ({ rpId, rpName: options.name, scheme: scheme!, userName: passkeyName(options.name), exclude: readMemo(rpId).ids });
   /** Puts these in the area (a null is left out). */
   const fill = (...parts: (Node | null)[]) => area.replaceChildren(...parts.filter((p): p is Node => p !== null));
@@ -361,13 +361,13 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
 
   // The game's QR code of the link; the sheet's own words when there is no hook, or when the hook throws (a text longer than its code holds): never the
   // hook's message, and the other steps (the code to check, the link on this computer) stay.
-  function qrBox(text: string, name: string): HTMLElement {
-    const none = () => h("p", { class: "n133s-fine n133s-qr-none" }, w.openOnPhone(name));
+  function qrBox(text: string, name: string, whole?: AnyWalletWords): HTMLElement {
+    const none = () => h("p", { class: "n133s-fine n133s-qr-none" }, whole?.openOnPhone ?? w.openOnPhone(name));
     if (!options.qr) return none();
     let c: HTMLElement;
     try {
       c = options.qr(text);
-      c.setAttribute("aria-label", w.qrLabel(name));
+      c.setAttribute("aria-label", whole?.qrLabel ?? w.qrLabel(name));
     } catch {
       return none();
     }
@@ -601,7 +601,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
       rememberOpened(rpId, credentialId);
       if (!stopped) done({ address: r.address, via: "passkey" });
     } catch (e) {
-      if (!stopped) showPasskey(e instanceof ApiError ? w.refusal(e.message, e.status) : w.signInFailed);
+      if (!stopped) showPasskey(saidByServer(e) ? w.refusal(e.message, e.status) : w.signInFailed);
     }
   }
 
@@ -650,7 +650,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     const any = s.way === "berry";
     const name = any ? w.aWallet : WALLETS[s.way].name;
     area.replaceChildren(backKey(), title(any ? w.anotherWallet : name), ...walletSteps(s, name));
-    say(w.waitingFor(any ? w.yourWallet : name));
+    say((any ? w.anyWallet?.waiting : undefined) ?? w.waitingFor(any ? w.yourWallet : name));
     focusFirst();
   }
 
@@ -667,22 +667,26 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
    */
   function walletSteps(s: Start, name: string): Node[] {
     const open = (text: string, href: string, newTab = false) => h("a", { class: "n133s-btn n133s-primary", href, target: newTab ? "_blank" : undefined, rel: newTab ? "noopener" : undefined, onclick: walletOpened }, text);
-    const qr = (text: string) => qrBox(text, name);
+    // Berry Wallet's step names no wallet: a game may give each of its sentences whole.
+    const whole = s.way === "berry" ? w.anyWallet : undefined;
+    const qr = (text: string) => qrBox(text, name, whole);
     const only = h("p", { class: "n133s-fine" }, w.onlyYours(location.host));
-    const comeBack = h("p", { class: "n133s-fine" }, w.comeBack(s.way === "berry" ? w.yourWallet : name));
+    const comeBack = h("p", { class: "n133s-fine" }, whole?.comeBack ?? w.comeBack(s.way === "berry" ? w.yourWallet : name));
     const onTouch = touch();
     // The swap key: only on a touch screen (a screen with a mouse has its "On this computer" link), and only when the game draws a QR code.
     const swap = onTouch && options.qr ? [h("button", { class: "n133s-btn n133s-quiet n133s-swap", type: "button", onclick: () => swapSide(s) }, swapped ? w.openHere : w.showQr)] : [];
     const qrSide = !onTouch || (swapped && swap.length > 0);
     // Under the QR code. At a touch screen the wallet is on another device.
-    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch ? w.scanOther(name) : text);
+    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch ? whole?.scanOther ?? w.scanOther(name) : text);
+    const scanWith = () => whole?.scanWith ?? w.scanWith(name);
+    const openApp = () => whole?.open ?? w.openApp(name);
     if (s.way === "nautilus") {
       const code = h("p", { class: "n133s-text" }, w.checkCode, h("strong", { class: "n133s-signcode" }, s.code ?? ""));
-      return qrSide ? [qr(s.link), scanned(w.scanWith(name)), code, only, ...swap] : [code, open(w.openApp(name), s.link), comeBack, ...swap];
+      return qrSide ? [qr(s.link), scanned(scanWith()), code, only, ...swap] : [code, open(openApp(), s.link), comeBack, ...swap];
     }
     const link = s.walletLink ?? s.link;
-    const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: link, onclick: walletOpened }, w.openLink(w.aWallet)));
-    return qrSide ? [qr(link), scanned(w.scanWith(name)), only, ...(onTouch ? swap : [here])] : [open(w.openApp(name), link), comeBack, ...swap];
+    const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: link, onclick: walletOpened }, whole?.openLink ?? w.openLink(w.aWallet)));
+    return qrSide ? [qr(link), scanned(scanWith()), only, ...(onTouch ? swap : [here])] : [open(openApp(), link), comeBack, ...swap];
   }
 
   /** The request ended without a sign-in: say why, and offer a new one. */

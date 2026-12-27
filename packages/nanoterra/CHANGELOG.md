@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.40.0 (2026-12-27)
+
+**For a game maker: every panel that a player sees can now be in your game's language.** (The admin stays in English.) A game that gives no words sees
+the layout changes, the two bug fixes, the new words for a call with no answer and the `/connect` cookie below.
+
+- **Options, Friends and the emote wheel take `words`** (`/options/panel`, `/friends/panel`, `/emotes/panel`): `OPTIONS_WORDS`, `FRIENDS_WORDS` and
+  `EMOTES_WORDS` are the defaults. A game that swapped the panel's text in the page can stop: give `words`.
+- **The shop takes `lang`** (`/shop/panel`): "TEST MODE: DO NOT PAY" and the trust line in Spanish, Portuguese, Simplified Chinese, Japanese and
+  Russian. A game cannot change these lines; the kit translates them.
+- **The sign-in sheet takes `words.anyWallet`**: the "Another wallet" step's sentences, each whole.
+- **One sentence for no answer** (`NO_ANSWER`): an order or a wallet request that does not start gives it to `refusal` with status 0, also for a
+  proxy's error page. The browser's own words ("Failed to fetch") and "The server answered 502" no longer show in the player's panels: a waiting
+  payment, the passkey and the Friends list show their own no-answer lines for such a page.
+- **Long words fit.** The copy key has a line of its own under the address (also in English). Shop tabs, a long look name and full-width keys wrap.
+  A Buy key that leaves a name no room goes below it.
+  The "last used" mark stays in its tile, and Nautilus's code never breaks in two. Take your CSS workarounds out.
+- **The language of Nanoterra's link comes back** (`/connect`): `?lang=` on the start route is on `after` again. It waits in a new cookie,
+  `__Host-nanoterra-lang` (15 minutes at most). **Name it on your Privacy page.**
+- **Fixed:** a friend who was online with no place read "Online · Online". The Friends list keeps the focus on the same key after a refresh, also with
+  other words.
+- Builds grow a little: the emote wheel by about 0.2 kB and the shop panel by about 0.7 kB (gzip).
+
 ## 0.39.1 (2026-12-27)
 
 **For a game maker: nobody signs in with NanChat, also in a game that names it.** Update both packages: `@nano133/nanoterra` 0.39.1 and

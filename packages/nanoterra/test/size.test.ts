@@ -38,7 +38,8 @@ const PATHS: [string, string[], number, boolean][] = [
   // 0.30.0 (2026-12-18): 8,901 B here (+979 B): a pad's hints (input/glyph.js: the pictures of the 16 buttons by their place, `padHint`, and the
   // buttons' names and letters of input/buttons.js). The wheel shows "Back" in the corner and, with `padHint`, the button on its key. A game with
   // Options or the shop pays for it once.
-  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 9_050, false],
+  // 0.40.0: 9,173 B here (+175 B): the wheel's words and Nanoterra's emotes' names in a game's language (emotes/panel/words.ts).
+  ["@nano133/nanoterra/emotes/wheel", ["emotes/panel/index.js"], 9_350, false],
   ["@nano133/nanoterra/emotes/player", ["emotes/player.js"], 3_500, true],
   // Since 0.15.0 the shop sells plays too (checkPlays, the credits, the plays' routes; the Worker's D1 store with the plays' statements), with the creator's
   // Legal card (the age step, a life or a continue, the refund words, the owner's confirmation).
@@ -67,7 +68,9 @@ const PATHS: [string, string[], number, boolean][] = [
   // 0.31.0: 16,217 B here: `buyMany` and its three words.
   // 0.33.0: 16,497 B here (+280 B): the pay sheet's state for a look that the player owns already, and its words.
   // 0.36.0 (2026-12-25): 17,068 B here: the pay sheet comes back after a new page (shop/panel/pending.js and the restore).
-  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 17_500, false],
+  // 0.40.0: 18,140 B here (+727 B): the trust line and the test stamp in five more languages (shop/panel/money.ts) and the kit's sentence for a call with
+  // no answer.
+  ["@nano133/nanoterra/shop/panel", ["shop/panel/index.js"], 18_300, false],
   // 0.18.0: the try-on stage (Three.js, an optional peer): loaded by the game's `tryOn` when the sheet opens. The kit's character is a chunk of its own (below).
   // 7.0 kB here (6,977 B): the renderer, the pointer, the wheel, the keys and the framing (inspect.ts); since the fixes of 2026-11-16 (+0.57 kB) the keys'
   // fit in the stage, a look that does not dress, the game's faults said once in the console, and the stylesheet's check.

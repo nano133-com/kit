@@ -4,7 +4,8 @@
 //
 // Three things a game cannot change, because a player's money depends on them: the stamp "TEST MODE: DO NOT PAY" (it is not a key), the words
 // "Powered by CoinGecko" while CoinGecko is one of the price feeds (CoinGecko's API terms ask for them: `priceLine` adds them when `prices` leaves
-// them out), and the trust line `TRUST_LINE` (since 0.16.0: a claim about money, shown only while a live order can be paid; see ./pay.ts).
+// them out), and the trust line `TRUST_LINE` (since 0.16.0: a claim about money, shown only while a live order can be paid; see ./pay.ts). The kit has
+// the stamp and the trust line in its own translations too: a game names its language with `lang` (./money.ts).
 //
 // The defaults are short on purpose (Wes, 2026-11-01: fewer words): the pay sheet shows at most 30 words of its own beside the fixed lines (the trust
 // line and the price line), and no sentence has more than 10.
@@ -151,7 +152,10 @@ export type ShopWords = {
   // ---- a play (plays.json) ----
   /** The Play key while no credit is ready, with the price ("5¢"): a press buys one. */
   playFor: (price: string) => string;
-  /** The Play key while credits are ready (a press starts one): "1 round ready". `use` is the play's use word ("round", "level", "life", "continue"). */
+  /**
+   * The Play key while credits are ready (a press starts one): "1 round ready". `use` is the play's use word, always one of "round", "level", "life" and
+   * "continue": a game in another language switches on it and gives each sentence whole (`playReady`, `playLine`, `playPaid`, `playLate`, `playSignIn`).
+   */
   playReady: (use: string, n: number) => string;
   /** The title of a play's sheets: the play's name. */
   playTitle: (play: string) => string;
