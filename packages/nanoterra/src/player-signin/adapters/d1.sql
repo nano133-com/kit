@@ -6,11 +6,11 @@
 -- so every player who is signed in stays signed in. For the starter this file adds `signin_once` and three indexes, nothing else.
 -- Times are milliseconds since 1970 (Date.now()).
 
--- Wallet sign-in requests (Berry Wallet, Nautilus, NanChat). They live 5 minutes; the clean-up deletes them 2 hours after they end.
+-- Wallet sign-in requests (Berry Wallet, Nautilus). They live 5 minutes; the clean-up deletes them 2 hours after they end.
 CREATE TABLE IF NOT EXISTS signin_requests (
-  id TEXT PRIMARY KEY,                 -- the store key: the request's id (Berry Wallet, Nautilus) or the SHA-256 of its nonce (NanChat)
+  id TEXT PRIMARY KEY,                 -- the store key: the request's id
   rid TEXT,                            -- the browser's id for its checks
-  way TEXT NOT NULL DEFAULT 'berry',   -- berry | nautilus | nanchat
+  way TEXT NOT NULL DEFAULT 'berry',   -- berry | nautilus
   starter TEXT NOT NULL,               -- the SHA-256 of the starting browser's cookie
   status TEXT NOT NULL,                -- waiting | signedin
   expires_at INTEGER NOT NULL,

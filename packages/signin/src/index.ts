@@ -4,7 +4,7 @@
 //
 //   a passkey purse, or any key the browser holds   checkSignatureSignin   (./signature)
 //   Nautilus (its nanoauth request)                  start/answer/checkNautilus   (./nautilus)
-//   NanChat (its nanauth request; do not offer it)   start/answer/checkNanchat    (./nanchat)
+//   NanChat: refused since 0.5.4; the names stay so that a site still builds   (./nanchat)
 //   Berry Wallet, any "nano-signin-v1" wallet        start/read/answer/checkNanoSignin   (./nanosignin)
 
 export * from "./verify.js";

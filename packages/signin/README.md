@@ -18,9 +18,9 @@ app's source, and it has worked with the real app on nano133.com. Berry
 Wallet's `nano-signin-v1` has no guide either: it was read from the real app
 against a test site, and the package's tests check the exact text the app signs.
 
-**Do not offer NanChat** (since 0.5.3). If your site offers it, take the option
-off. `@nano133/signin/nanchat` stays in the package so that such a site still
-builds.
+**This package signs nobody in with NanChat** (since 0.5.4). If your site offers
+it, take the option off. `@nano133/signin/nanchat` keeps its names only so that
+such a site still builds: it starts nothing and reads no answer.
 
 ## A passkey purse (browser)
 

@@ -123,11 +123,12 @@ another domain is refused; one older than 5 minutes is refused.
 text's bytes, see the package's tests) signs in once; another label, another
 site address or an old time is refused.
 
-## 7. NanChat: do not offer it
+## 7. NanChat: refused
 
-Do not add a NanChat sign-in. When the site already has one, take the option
-and its routes off. `@nano133/signin/nanchat` stays in the package only so that
-such a site still builds.
+Do not add a NanChat sign-in: the package signs nobody in with it. When the site
+already has one, take the option and its routes off.
+`@nano133/signin/nanchat` keeps its names only so that such a site still builds:
+every start and every answer is refused.
 
 **Check:** the sign-in panel shows no NanChat choice.
 

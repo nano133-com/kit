@@ -47,18 +47,11 @@ export function playerSigninStoreConformance(make: () => Promise<PlayerSigninHar
     check(back !== null && back.id === r.id && back.starter === r.starter && back.status === "waiting" && back.expiresAt === r.expiresAt && back.label === r.label && back.nonce === r.nonce && back.issuedAt === r.issuedAt && back.account === undefined, `read back: ${JSON.stringify(back)}`);
     const found = await store.requests("nautilus").find(r.id);
     check(found?.key === key && found.request.id === r.id, `find: ${JSON.stringify(found)}`);
-    for (const other of ["berry", "nanchat"] as Way[]) {
+    for (const other of ["berry"] as Way[]) {
       check((await store.requests(other).get(key)) === null, `${other} does not see a nautilus request`);
       check((await store.requests(other).find(r.id)) === null, `${other} does not find a nautilus request`);
     }
     check((await store.requests("nautilus").get(hex(12345, 32))) === null, "an unknown key is null");
-  });
-
-  add("NanChat's request is kept under the hash of its nonce and found by the browser's id", async ({ store }, now) => {
-    const { r } = request(now);
-    const key = hex(424242);
-    await store.requests("nanchat").create(key, { ...r, id: "AbCdEfGhIjKlMnOpQrStUvWx" });
-    check((await store.requests("nanchat").find("AbCdEfGhIjKlMnOpQrStUvWx"))?.key === key, "found by the browser's id");
   });
 
   add("a second request with the same key is refused", async ({ store }, now) => {

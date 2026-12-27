@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.39.1 (2026-12-27)
+
+**For a game maker: nobody signs in with NanChat, also in a game that names it.** Update both packages: `@nano133/nanoterra` 0.39.1 and
+`@nano133/signin` 0.5.4.
+
+- **Player's sign-in** (`/player-signin`, server and panel): `"nanchat"` in `ways` is ignored. The sheet has no NanChat choice, there is no `/nanchat`
+  route, and a start or a check that names it is refused. A game that names it still builds: take it out of `ways`.
+- **If your game's list of wallet routes names `/api/signin/nanchat`** (the paths that skip the Origin check), take that path out. It is not a route now.
+- A player who signed in with NanChat keeps the account: the same Nano address signs in with a wallet app that holds its key. A session that was made
+  before lasts until it ends.
+- `WAYS` is Berry Wallet and Nautilus. The type `Way` still has `"nanchat"`, and the `nanchat` limits and `PlayerSigninWords.scanCamera` stay, unused,
+  so that a game's code still builds.
+- `playerSigninStoreConformance` no longer asks a store to keep a NanChat request.
+
 ## 0.39.0 (2026-12-27)
 
 **For a game maker: the sign-in no longer offers NanChat.** A game that names no wallet apps now offers Berry Wallet and Nautilus. If your game

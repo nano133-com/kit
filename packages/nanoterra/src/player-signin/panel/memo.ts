@@ -12,14 +12,14 @@ export type SigninMemo = { ids: string[]; unopened: string[]; last: Way | "passk
 
 const KEY = (rpId: string) => `n133.player-signin.v1:${rpId}`;
 const isId = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{8,700}$/.test(x);
-/** The links the four wallets' requests use. Nothing else goes back into a key's address. */
-const isLink = (x: unknown): x is string => typeof x === "string" && x.length <= 2000 && /^(berrypay:|nano:|nanoauth:|https:\/\/nanchat\.com\/)/.test(x);
-const LAST = new Set(["passkey", "berry", "nanchat", "nautilus"]);
+/** The links the wallets' requests use. Nothing else goes back into a key's address. */
+const isLink = (x: unknown): x is string => typeof x === "string" && x.length <= 2000 && /^(berrypay:|nano:|nanoauth:)/.test(x);
+const LAST = new Set(["passkey", "berry", "nautilus"]);
 
 function pendingOf(x: unknown): PendingSignin | undefined {
   const p = x as Partial<PendingSignin> | null | undefined;
   if (!p || typeof p.id !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(p.id)) return undefined;
-  if (p.way !== "berry" && p.way !== "nanchat" && p.way !== "nautilus") return undefined;
+  if (p.way !== "berry" && p.way !== "nautilus") return undefined;
   if (typeof p.until !== "number" || p.until <= Date.now() || !isLink(p.link)) return undefined;
   const code = typeof p.code === "string" && /^[A-Za-z0-9-]{1,20}$/.test(p.code) ? p.code : undefined;
   return { id: p.id, way: p.way, until: p.until, link: p.link, walletLink: isLink(p.walletLink) ? p.walletLink : undefined, code };

@@ -1233,7 +1233,7 @@ mountAdmin(el, { looks, signIn: adminSignIn({ personCheck }), signOut: adminSign
 minutes**, is delivered for **one more minute**, and works **once**; only the browser that started it gets the login.
 
 **NanChat never opens the admin** (since 0.39.0). A start with `way: "nanchat"` is refused, whatever `nanchat` says: the option stays so that a game's code
-still compiles, and does nothing.
+still compiles, and does nothing. A player cannot sign in with NanChat either (since 0.39.1): `"nanchat"` in `ways` is ignored.
 **Berry Wallet is first** in every list of wallets. A passkey opens /admin only when the owner linked it (`passkeys: true`, see "A passkey for the owner" below), and Nanoterra only for a game that turns it
 on (`nanoterra`, see "The owner's Nanoterra account" below).
 

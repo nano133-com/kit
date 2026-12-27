@@ -9,7 +9,7 @@
 //   sessions/{idHash}       { address, createdAt, expiresAt, via, scope: "play", deleteAt }
 //   signin_once/{key}       { address, until, deleteAt }
 // Times are ms numbers; `deleteAt` is a Date (a Timestamp in Firestore): set a TTL policy on `deleteAt` for each collection. `{key}` is the request's
-// id (Berry Wallet, Nautilus) or the SHA-256 of its nonce (NanChat); `{idHash}` the SHA-256 of the session's token. Every change that reads first is a
+// id; `{idHash}` the SHA-256 of the session's token. Every change that reads first is a
 // transaction. Indexes: Firestore's own single-field indexes are enough (`id`, `address`, `account`, `expiresAt`, `until`).
 
 import { WAYS, type PlayerSigninStore, type RequestStoreLike, type SessionRecord, type SigninRequest, type Way } from "../types.js";

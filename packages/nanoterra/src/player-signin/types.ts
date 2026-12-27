@@ -3,13 +3,15 @@
 // A player is a Nano address. Every way to sign in is a signature from a key the player holds, and the server holds no key:
 //   - a passkey purse: a Nano account made in the browser from the player's passkey (its PRF output), by the game's FROZEN scheme;
 //     the browser signs a short text that names the game, and the server checks the signature (no WebAuthn on the server);
-//   - Berry Wallet (nano-signin-v1), NanChat (nanauth) and Nautilus (nanoauth): the wallet app signs a request that the browser started.
+//   - Berry Wallet (nano-signin-v1) and Nautilus (nanoauth): the wallet app signs a request that the browser started.
+// Nobody signs in with NanChat (since 0.39.1): no way, no route, no sheet choice.
 // The checks are @nano133/signin's. This file names no package: the stores and their adapters work without it.
 
 /** The wallet apps a player can sign in with, in the order the sheet shows them. */
-export const WAYS = ["berry", "nanchat", "nautilus"] as const;
-export type Way = (typeof WAYS)[number];
-/** The wallet apps of a game that names none, in the handler and in the sheet (since 0.39.0; before that, all of `WAYS`). */
+/** "nanchat" stays in the type, unused, so that code which names it still builds: it is in no list below, and nobody signs in with it. */
+export type Way = "berry" | "nanchat" | "nautilus";
+export const WAYS: readonly Way[] = ["berry", "nautilus"];
+/** The wallet apps of a game that names none, in the handler and in the sheet. */
 export const DEFAULT_WAYS: readonly Way[] = ["berry", "nautilus"];
 
 /** How a session was made. "wallet": a wallet app's signature. "passkey": a signature by a key in the page (the passkey purse). "nanoterra": the game's own code exchange. */
@@ -36,7 +38,7 @@ export type SigninRequest = {
 
 /**
  * The requests of ONE wallet app. The same methods as @nano133/signin's `RequestStore`, so the package's functions take it as it is. `key` is the
- * request's id for Berry Wallet and Nautilus, and the SHA-256 of the nonce for NanChat (whose answer names only the nonce). `finish` is atomic:
+ * request's id. `finish` is atomic:
  * waiting → signed, once; false otherwise.
  */
 export interface RequestStoreLike {
@@ -85,7 +87,7 @@ export const PLAYER_SIGNIN_LIMITS = {
   poll: { limit: 90, windowMs: 60_000 },
   /** Berry Wallet's GET and POST and Nautilus's answer, per IP address (memory): the wallet's own phone sends them. */
   wallet: { limit: 30, windowMs: 60_000 },
-  /** NanChat's answers all come from its one relay server: the whole route (memory), the answers of the right shape (hook) and each nonce (hook). */
+  /** @deprecated Unused since 0.39.1: there is no NanChat route. They stay so that code which reads them still builds. */
   nanchatRoute: { limit: 120, windowMs: 60_000 },
   nanchatAll: { limit: 600, windowMs: 10 * 60_000 },
   nanchatNonce: { limit: 5, windowMs: 10 * 60_000 },

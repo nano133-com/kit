@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
-// A sign-in request that a wallet app answers (./nautilus, ./nanchat, ./nanosignin). The browser starts it, the app signs it and
+// A sign-in request that a wallet app answers (./nautilus, ./nanosignin). The browser starts it, the app signs it and
 // posts the signature to the site's server, and the browser that started it asks until it is signed. Each request
 // takes one signature, for a few minutes, and only the browser that started it may be signed in by it.
 
@@ -23,8 +23,7 @@ export type WalletRequest = {
 };
 
 /**
- * Where the requests live. `key` is the id for Nautilus and a hash of the nonce for NanChat (whose answer names
- * only the nonce). Every write that changes a request must be atomic: `finish` sets "signedin" only on a request
+ * Where the requests live. `key` is the request's id for Berry Wallet and Nautilus. Every write that changes a request must be atomic: `finish` sets "signedin" only on a request
  * that is still "waiting", and answers false otherwise. memoryRequests and firestoreRequests implement it.
  */
 export interface RequestStore {

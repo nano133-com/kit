@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.4 (2026-12-27)
+
+- **This package signs nobody in with NanChat.** `@nano133/signin/nanchat` keeps its names, so a site that imports them still builds, but nothing in it
+  works now: a start is refused, an answer is refused, a check says "expired" (also for a request that an older version started or signed), and it makes
+  no link and no text for NanChat. If your site offers NanChat, take the choice and its routes off and offer Berry Wallet and Nautilus. A player keeps
+  the account: the same Nano address signs in with a wallet app that holds its key. A session that your site already made lasts until it ends.
+
 ## 0.5.3 (2026-12-27)
 
 - **Do not offer NanChat.** The guide, the spec and the prompt no longer name it as a way to sign in. If your site offers it, take the option off.

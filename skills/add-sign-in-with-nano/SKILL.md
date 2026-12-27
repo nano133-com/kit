@@ -16,7 +16,7 @@ Follow the package's `ai/SPEC.md` step by step
    use, open; offer a spare key; post `signinBody` to the signature route.
 4. Signature route: the domain in the message, once-only keys, rate-limited.
 5. Berry Wallet and Nautilus: the starter cookie; start, answer and check routes;
-   their replies. Do not offer NanChat.
+   their replies. Do not offer NanChat: the package refuses it.
 6. Sessions: a new id, "Signed in as nano_…", an Origin check.
 7. Test with the memory stores, then one real sign-in with each way.
 

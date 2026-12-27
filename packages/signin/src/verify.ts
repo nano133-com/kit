@@ -8,7 +8,7 @@ import * as nanoNs from "nanocurrency-web";
 //
 //   verifyMessage(address, text, sig)  the text as the hex of its UTF-8 bytes, signed with the library's sign()
 //                                      (a browser purse made with nanocurrency-web, and checkSignatureSignin)
-//   verifyText(address, text, sig)     the text itself, signed with the library's sign() (NanChat)
+//   verifyText(address, text, sig)     the text itself, signed with the library's sign() (no sign-in here takes this form)
 //   verifyBytes(address, bytes, sig)   the bytes as given, signed as a block hash is signed (Nautilus)
 //
 // The library's own check also accepts two things a strict check must not:
@@ -75,8 +75,9 @@ export function verifyMessage(address: string, message: string, signature: strin
 
 /**
  * True when `address`'s key signed `text` the way the library signs a text: sign(key, text), which is
- * Ed25519-BLAKE2b over the BLAKE2b-256 hash of the text's UTF-8 bytes. NanChat signs this way. It is not
- * verifyMessage: that one checks a signature over the HEX of a message's bytes, so one never passes as the other.
+ * Ed25519-BLAKE2b over the BLAKE2b-256 hash of the text's UTF-8 bytes. It is not verifyMessage: that one checks a
+ * signature over the HEX of a message's bytes, so one never passes as the other.
+ * No sign-in of this kit takes this form, and a site must not sign anybody in with it.
  */
 export function verifyText(address: string, text: string, signature: string) {
   const publicKey = keyFor(address, signature);

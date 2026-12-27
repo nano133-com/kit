@@ -341,7 +341,7 @@ test("the built paths load, and the ones that must not load Three.js do not (a l
     ["options/index.js", "if (typeof m.createOptions !== 'function' || typeof m.mountOptions !== 'function' || typeof m.common !== 'function') throw new Error('missing'); const o = m.createOptions({ game: 'g', storage: null, defs: m.common('musicVolume') }); o.set('musicVolume', 42); if (o.get('musicVolume') !== 40) throw new Error('snap'); process.stdout.write('ok')"],
     ["emotes/index.js", "if (m.EMOTES.length !== 11 || typeof m.createWheel !== 'function' || m.EMOTE_OPTIONS.length !== 3) throw new Error('missing'); process.stdout.write('ok')"],
     ["emotes/panel/index.js", "if (typeof m.mountEmotes !== 'function' || !m.EMOTE_ICONS_URL.endsWith('/src/emotes/icons.webp')) throw new Error('missing'); process.stdout.write('ok')"],
-    ["player-signin/index.js", "if (typeof m.createPlayerSignin !== 'function' || typeof m.schemeVector !== 'function' || m.WAYS.length !== 3) throw new Error('missing'); process.stdout.write('ok')"],
+    ["player-signin/index.js", "if (typeof m.createPlayerSignin !== 'function' || typeof m.schemeVector !== 'function' || m.WAYS.join() !== 'berry,nautilus') throw new Error('missing'); process.stdout.write('ok')"],
     ["player-signin/conformance.js", "if (typeof m.playerSigninStoreConformance !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["player-signin/adapters/d1.js", "if (typeof m.createD1PlayerSignin !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["player-signin/adapters/firestore.js", "if (typeof m.createFirestorePlayerSignin !== 'function') throw new Error('missing'); process.stdout.write('ok')"],

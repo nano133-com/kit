@@ -1,8 +1,8 @@
 // The player sign-in's routes, on the memory store, with keys made in this test: the passkey purse's signature (a sample scheme with fixed
-// vectors), Berry Wallet, Nautilus and NanChat; the sessions, the sign-out and "Delete my data". No network, no money.
+// vectors), Berry Wallet and Nautilus; the sessions, the sign-out and "Delete my data". No network, no money.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nanoSigninMessage, nanchatMessage } from "@nano133/signin";
+import { nanoSigninMessage } from "@nano133/signin";
 import { signinBody } from "@nano133/signin/purse";
 import { checkScheme, createMemoryPlayerSignin, createPlayerSignin, schemeVector, type PasskeyScheme, type PlayerSigninOptions } from "../src/player-signin/index.js";
 import { account, sha256, signBytes, signText } from "./player-signin-keys.js";
@@ -152,8 +152,8 @@ test("Berry Wallet: a valid answer signs in the browser that started it, once; a
   assert.equal([...store.sessionRows.values()][0].via, "wallet");
 });
 
-test("Nautilus, and NanChat for a game that names it: a valid answer signs in the browser that started it", async () => {
-  const { call, wallet } = setup({ ways: ["berry", "nanchat", "nautilus"] });
+test("Nautilus: a valid answer signs in the browser that started it", async () => {
+  const { call, wallet } = setup();
   const player = account("nautilus player");
   const b = new Browser();
   const start = await call(b, "/api/signin/start", { way: "nautilus" });
@@ -165,23 +165,18 @@ test("Nautilus, and NanChat for a game that names it: a valid answer signs in th
   assert.equal(answer?.status, 200);
   assert.equal(answer?.body.status, 0, JSON.stringify(answer?.body));
   assert.deepEqual((await call(b, "/api/signin/check", { id: start.body.id, way: "nautilus" })).body, { status: "signedin", address: player.address });
-
-  const chat = account("nanchat player");
-  const c = new Browser();
-  const s2 = await call(c, "/api/signin/start", { way: "nanchat" });
-  const nonce = /nonce%3A%20([0-9a-f]{32})/.exec(s2.body.link)![1];
-  const text = nanchatMessage(HOST, nonce);
-  const a2 = await wallet("/api/signin/nanchat", { account: chat.address, signature: signText(chat.privateKey, `Signed Message: ${text}`), message: text });
-  assert.equal(a2?.body.ok, true, JSON.stringify(a2?.body));
-  assert.deepEqual((await call(c, "/api/signin/check", { id: s2.body.id, way: "nanchat" })).body, { status: "signedin", address: chat.address });
 });
 
-test("a game that names no wallet app offers Berry Wallet and Nautilus: NanChat is refused and its answer route is no route", async () => {
-  const { call, wallet } = setup();
-  for (const way of ["berry", "nautilus"]) assert.equal((await call(new Browser(), "/api/signin/start", { way })).status, 200, way);
-  assert.equal((await call(new Browser(), "/api/signin/start", { way: "nanchat" })).status, 400);
-  assert.equal((await call(new Browser(), "/api/signin/check", { id: "AbCdEfGhIjKlMnOpQrStUvWx", way: "nanchat" })).status, 400);
-  assert.equal(await wallet("/api/signin/nanchat", {}), null);
+test("NanChat signs nobody in, also in a game that names it: no start, no check, and its answer route is no route", async () => {
+  for (const options of [undefined, { ways: ["berry", "nanchat", "nautilus"] as const }]) {
+    const { call, wallet } = setup(options);
+    for (const way of ["berry", "nautilus"]) assert.equal((await call(new Browser(), "/api/signin/start", { way })).status, 200, way);
+    assert.equal((await call(new Browser(), "/api/signin/start", { way: "nanchat" })).status, 400);
+    assert.equal((await call(new Browser(), "/api/signin/check", { id: "AbCdEfGhIjKlMnOpQrStUvWx", way: "nanchat" })).status, 400);
+    const chat = account("nanchat player");
+    const text = `Login to ${HOST} nonce: ${"0123456789abcdef".repeat(2)}`;
+    assert.equal(await wallet("/api/signin/nanchat", { account: chat.address, signature: signText(chat.privateKey, `Signed Message: ${text}`), message: text }), null);
+  }
 });
 
 test("a way the game does not offer is refused; the passkey route can be off", async () => {

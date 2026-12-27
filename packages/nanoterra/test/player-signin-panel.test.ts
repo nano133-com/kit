@@ -358,14 +358,15 @@ test("the first screen with a mouse is the QR code of Berry's link; Nautilus und
 test("a wallet on a computer: Nautilus's sign-in link (about 480 bytes) is a QR code that jsQR reads back; a qr hook that throws gives the sheet's own words, never its message", async () => {
   const { qrModules, qrSvg } = await import("../src/shop/panel/qr.js");
   const { default: jsQR } = await import("jsqr");
-  // A game that names all three, on the server and on the panel: NanChat's link is read back too.
+  // A game that still names NanChat, on the server and on the panel: it gets the other two, and no NanChat choice.
   signin = createPlayerSignin({ store: createMemoryPlayerSignin(), limit: () => true, ways: ["berry", "nanchat", "nautilus"] });
-  for (const way of ["berry", "nanchat", "nautilus"] as const) {
+  for (const way of ["berry", "nautilus"] as const) {
     const links: string[] = [];
     const { v } = await shown({ ways: ["berry", "nanchat", "nautilus"], touch: false, qr: (text) => (links.push(text), qrSvg(text, "QR") as unknown as HTMLElement) });
     if (way !== "berry") {
       links.length = 0;
       other(v);
+      assert.equal(v.node.querySelector('[data-way="nanchat"]'), null, "no NanChat tile, also for a game that names it");
       click(v.node.querySelector(`[data-way="${way}"]`));
       await settle(30);
     }

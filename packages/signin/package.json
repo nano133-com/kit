@@ -1,6 +1,6 @@
 {
   "name": "@nano133/signin",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Sign in with Nano (XNO): a passkey purse, Berry Wallet, Nautilus, or any wallet that signs. No payment, no password, no email.",
   "type": "module",
   "main": "dist/index.js",

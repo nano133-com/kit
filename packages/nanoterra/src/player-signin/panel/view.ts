@@ -46,7 +46,7 @@ export type PlayerSigninViewOptions = {
   passkey?: boolean;
   /** The passkeys' relying party id: the game's domain. Default: the page's host name. The passkey is offered on this host and its subdomains only. */
   rpId?: string;
-  /** The wallet apps, in the sheet's order. Default: Berry Wallet, Nautilus. */
+  /** The wallet apps, in the sheet's order. Default: Berry Wallet, Nautilus. "nanchat" is ignored (since 0.39.1), as on the server. */
   ways?: readonly Way[];
   /** Where the handler's routes are. Default "/api/signin". */
   base?: string;
@@ -83,11 +83,11 @@ export type PlayerSigninView = {
 type Start = { way: Way; id: string; link: string; walletLink?: string; code?: string; expiresAt: number };
 
 /** The wallets, with letters, not logos: no wallet's licence clearly allows its logo. */
-const WALLETS: Record<Way, { name: string; mark: string }> = {
+// No entry for "nanchat": `ways`, the remembered choice and the server never give it.
+const WALLETS = {
   berry: { name: "Berry Wallet", mark: "B" },
-  nanchat: { name: "NanChat", mark: "NC" },
   nautilus: { name: "Nautilus", mark: "N" },
-};
+} as Record<Way, { name: string; mark: string }>;
 
 const NS = "http://www.w3.org/2000/svg";
 /** A wallet's request lives 5 minutes. The first screen opens one that is younger than this, else it makes a new one. */
@@ -674,15 +674,11 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     // The swap key: only on a touch screen (a screen with a mouse has its "On this computer" link), and only when the game draws a QR code.
     const swap = onTouch && options.qr ? [h("button", { class: "n133s-btn n133s-quiet n133s-swap", type: "button", onclick: () => swapSide(s) }, swapped ? w.openHere : w.showQr)] : [];
     const qrSide = !onTouch || (swapped && swap.length > 0);
-    // Under the QR code. At a touch screen the wallet is on another device; NanChat's link is for a camera on every screen.
-    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch && s.way !== "nanchat" ? w.scanOther(name) : text);
+    // Under the QR code. At a touch screen the wallet is on another device.
+    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch ? w.scanOther(name) : text);
     if (s.way === "nautilus") {
       const code = h("p", { class: "n133s-text" }, w.checkCode, h("strong", { class: "n133s-signcode" }, s.code ?? ""));
       return qrSide ? [qr(s.link), scanned(w.scanWith(name)), code, only, ...swap] : [code, open(w.openApp(name), s.link), comeBack, ...swap];
-    }
-    if (s.way === "nanchat") {
-      const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: s.link, target: "_blank", rel: "noopener" }, w.openLink(name)));
-      return qrSide ? [qr(s.link), scanned(w.scanCamera(name)), only, ...(onTouch ? swap : [here])] : [open(w.openApp(name), s.link, true), comeBack, only, ...swap];
     }
     const link = s.walletLink ?? s.link;
     const here = h("p", { class: "n133s-fine" }, w.onComputer, h("a", { href: link, onclick: walletOpened }, w.openLink(w.aWallet)));

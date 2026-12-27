@@ -1,6 +1,6 @@
 // Every word of the sign-in sheet, and its words for each passkey fault, in plain English. A game gives `words` to `mountPlayerSignin` (or to
 // `signInView`) with the keys it wants to change, in its own words or language; the rest stay these. A text with a value in it is a function of that
-// value. The wallets' names (Berry Wallet, NanChat, Nautilus) are names, not words: they stay.
+// value. The wallets' names (Berry Wallet, Nautilus) are names, not words: they stay.
 //
 // The fault codes are @nano133/signin's (PasskeyFault). A fault never names a seed or a key, and never tells the player to delete a passkey. No
 // sentence has more than 10 words.
@@ -96,7 +96,7 @@ export type PlayerSigninWords = {
   anotherWallet: string;
   /** Before a link that opens the wallet on this computer. */
   onComputer: string;
-  /** The link's words: open a wallet ("NanChat", or `aWallet`). */
+  /** The link's words: open a wallet (`aWallet`). */
   openLink: (wallet: string) => string;
   aWallet: string;
   /** With no QR hook, on a screen with a mouse. */
@@ -109,7 +109,7 @@ export type PlayerSigninWords = {
   yourWallet: string;
   /** Under a QR code: scan it with this wallet. */
   scanWith: (wallet: string) => string;
-  /** Under NanChat's QR code: the phone's camera opens it. */
+  /** @deprecated Unused since 0.39.1. It stays so that a game's own words still build. */
   scanCamera: (wallet: string) => string;
   /** Under a QR code on a touch screen (since 0.26.0): the wallet is on another device. */
   scanOther: (wallet: string) => string;

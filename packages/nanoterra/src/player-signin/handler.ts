@@ -5,7 +5,6 @@
 //   GET  {base}/nano/:id       Berry Wallet reads the request (no cookie, no Origin)
 //   POST {base}/nano/:id       Berry Wallet posts its signature: 204 with no body when accepted, 401 and the words when refused
 //   POST {base}/nautilus?id=   Nautilus posts its signature: always 200 (Nautilus shows only a 200's words)
-//   POST {base}/nanchat        NanChat's relay server posts the signature: always 200 (NanChat shows the words; a refusal starts "NOT signed in")
 //   POST {base}/check          the browser asks every 2 seconds: { id, way } → { status: "waiting" | "expired" | "elsewhere" | "used" | "signedin", address? }
 //   POST {base}/passkey        the passkey purse's signature: { address, at, signature, turnstile? } → { status: "signedin", address } and the session cookie
 //   POST {signOut}             ends this browser's session: { ok: true }
@@ -19,21 +18,16 @@
 // wallet's call for a request this store does not hold, then answer null, and the game's own admin code answers them.
 
 import {
-  answerNanchat,
   answerNanoSignin,
   answerNautilus,
-  checkNanchat,
   checkNanoSignin,
   checkNautilus,
   checkSignatureSignin,
-  nanchatNonce,
-  nanchatReply,
   NANO_SIGNIN_ACCEPTED,
   nanoSigninRefusal,
   nautilusReply,
   readNanoSignin,
   SigninError,
-  startNanchat,
   startNanoSignin,
   startNautilus,
   validAddress,
@@ -57,7 +51,8 @@ export type PlayerSigninOptions = {
   base?: string;
   /** The sign-out route. Default "/api/signout". */
   signOutPath?: string;
-  /** The wallet apps the game offers, in the sheet's order. Default ["berry", "nautilus"]. An empty list offers none. */
+  /** The wallet apps the game offers, in the sheet's order. Default ["berry", "nautilus"]. An empty list offers none.
+   * "nanchat" is ignored (since 0.39.1: nobody signs in with NanChat); the option takes it so that a game that names it still builds. */
   ways?: readonly Way[];
   /** The passkey route. Default true. */
   passkey?: boolean;
@@ -72,7 +67,7 @@ export type PlayerSigninOptions = {
   cookies?: { session?: string; starter?: string };
   /** How long a session lasts, in days. Default 30. */
   sessionDays?: number;
-  /** The shared limiter (sign-in starts, passkey sign-ins, NanChat's totals): false means "too many". Default: a fixed window in this copy's memory. */
+  /** The shared limiter (sign-in starts, passkey sign-ins): false means "too many". Default: a fixed window in this copy's memory. */
   limit?: (key: string, limit: number, windowMs: number, now: number) => boolean | Promise<boolean>;
   /** The visitor's key for the limits: a keyed hash of the IP address, never the address. Default: the CF-Connecting-IP header as it is. */
   visitor?: (request: Request) => Promise<string>;
@@ -147,7 +142,7 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
   const base = options.base ?? "/api/signin";
   const signOutPath = options.signOutPath ?? "/api/signout";
   for (const p of [base, signOutPath]) if (!p.startsWith("/") || p.length < 2 || p.endsWith("/")) throw new Error('a path must start with "/" and not end with "/", like "/api/signin"');
-  const ways: readonly Way[] = options.ways ?? DEFAULT_WAYS;
+  const ways: readonly Way[] = (options.ways ?? DEFAULT_WAYS).filter((w) => w !== "nanchat");
   for (const w of ways) if (!WAYS.includes(w)) throw new Error(`no such wallet app: ${String(w)} (the ways are ${WAYS.join(", ")})`);
   const passkeyOn = options.passkey !== false;
   const store = options.store;
@@ -180,10 +175,8 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
       host,
       berry: { domain: host, uri: `${origin}/`, store: store.requests("berry"), ...clock },
       nautilus: { site: host, siteAddress, store: store.requests("nautilus"), ...clock },
-      nanchat: { host, store: store.requests("nanchat"), ...clock },
       requestUrl: (id: string) => `${origin}${base}/nano/${id}`,
       nautilusUrl: (id: string) => `${origin}${base}/nautilus?id=${id}`,
-      nanchatUrl: `${origin}${base}/nanchat`,
     };
   }
 
@@ -219,9 +212,6 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
     if (way === "nautilus") {
       const s = await startNautilus(w.nautilus, { starter: hash, answerUrl: w.nautilusUrl });
       out = { way, id: s.id, link: s.link, code: s.code, expiresAt: s.expiresAt };
-    } else if (way === "nanchat") {
-      const s = await startNanchat(w.nanchat, { starter: hash, answerUrl: w.nanchatUrl });
-      out = { way, id: s.id, link: s.link, expiresAt: s.expiresAt };
     } else {
       const s = await startNanoSignin(w.berry, { starter: hash, requestUrl: w.requestUrl });
       out = { way, id: s.id, link: s.link, walletLink: s.walletLink, expiresAt: s.expiresAt };
@@ -236,7 +226,7 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
     const cookie = readCookie(req, starterName);
     const starter = cookie && TOKEN_PATTERN.test(cookie) ? await sha256Hex(cookie) : undefined;
     const o = { store: store.requests(way), now: () => at };
-    const r: RequestCheck = way === "nautilus" ? await checkNautilus(o, b.id, starter) : way === "nanchat" ? await checkNanchat(o, b.id, starter) : await checkNanoSignin(o, b.id, starter);
+    const r: RequestCheck = way === "nautilus" ? await checkNautilus(o, b.id, starter) : await checkNanoSignin(o, b.id, starter);
     if (r.status !== "signedin") return json({ status: r.status });
     if (!r.mine || !r.account) return json({ status: "elsewhere" });
     // Once: the delivery and the session are one step of the store; a second check of the same request makes no second session.
@@ -295,27 +285,6 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
     }
   }
 
-  /** NanChat's answer: its relay server posts every one, so the limits are totals and per nonce, never per visitor. */
-  async function nanchat(req: Request, at: number): Promise<Response> {
-    const w = walletsFor(req, at);
-    const refuse = (words: string) => json(nanchatReply(w.host, words));
-    if (!memory("nanchat", PLAYER_SIGNIN_LIMITS.nanchatRoute.limit, PLAYER_SIGNIN_LIMITS.nanchatRoute.windowMs, at)) return refuse("too many sign-ins at once. Wait a minute.");
-    const b = await body(req);
-    if (!b) return refuse("that answer could not be read.");
-    const nonce = nanchatNonce(w.host, b.message);
-    if (nonce && typeof b.account === "string" && typeof b.signature === "string" && /^[0-9A-Fa-f]{128}$/.test(b.signature)) {
-      if (!(await limit("nanchat|all", PLAYER_SIGNIN_LIMITS.nanchatAll.limit, PLAYER_SIGNIN_LIMITS.nanchatAll.windowMs, at))) return refuse("too many sign-ins at once. Wait a few minutes.");
-      if (!(await limit(`nanchat|${nonce}`, PLAYER_SIGNIN_LIMITS.nanchatNonce.limit, PLAYER_SIGNIN_LIMITS.nanchatNonce.windowMs, at))) return refuse(`too many tries for this sign-in. Start again on ${w.host}.`);
-    }
-    try {
-      await answerNanchat(w.nanchat, b);
-      return json(nanchatReply(w.host));
-    } catch (e) {
-      if (e instanceof WalletRefused) return refuse(e.message);
-      throw e;
-    }
-  }
-
   async function sessionOf(req: Request): Promise<PlayerSession | null> {
     const token = readCookie(req, sessionName);
     if (!token || !TOKEN_PATTERN.test(token)) return null;
@@ -334,7 +303,7 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
     const path = url.pathname;
     const berryPath = path.startsWith(`${base}/nano/`) ? /^[0-9a-f]{32}$/.exec(path.slice(base.length + 6))?.[0] : undefined;
     const browserRoutes = [`${base}/start`, `${base}/check`, `${base}/passkey`, signOutPath];
-    const mine = browserRoutes.includes(path) || berryPath !== undefined || path === `${base}/nautilus` || path === `${base}/nanchat`;
+    const mine = browserRoutes.includes(path) || berryPath !== undefined || path === `${base}/nautilus`;
     if (!mine) return null;
     if (path === `${base}/passkey` && !passkeyOn) return null;
     try {
@@ -342,7 +311,7 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
       const at = now();
       const ip = ipOf(req);
 
-      // The wallet apps' routes: no cookie and no Origin (an app, or NanChat's relay server, posts them: not a browser page).
+      // The wallet apps' routes: no cookie and no Origin (an app posts them: not a browser page).
       if (berryPath !== undefined) {
         if (req.method !== "GET" && req.method !== "POST") return fail(405, "Not allowed.", {}, { Allow: "GET, POST" });
         if (!ways.includes("berry")) return null;
@@ -354,10 +323,6 @@ export function createPlayerSignin(options: PlayerSigninOptions): PlayerSignin {
         // Nautilus shows the words of a refusal only with HTTP 200.
         if (!memory(`wallet|${ip}`, PLAYER_SIGNIN_LIMITS.wallet.limit, PLAYER_SIGNIN_LIMITS.wallet.windowMs, at)) return json(nautilusReply(walletsFor(req, at).host, "Too many requests. Wait a minute."));
         return await nautilus(req, at);
-      }
-      if (path === `${base}/nanchat`) {
-        if (req.method !== "POST" || !ways.includes("nanchat")) return null;
-        return await nanchat(req, at);
       }
 
       // The browser's own calls: a POST from the game's own page.

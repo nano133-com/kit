@@ -134,13 +134,8 @@ for (const kind of KINDS) {
     assert.equal(NANCHAT_REFUSAL, "NanChat cannot open the admin yet. Use Berry Wallet or Nautilus.");
     assert.equal(await g.admin.handle(new Request(`${ORIGIN}/api/admin-signin/nanchat`, { method: "POST", body: "{}" })), null);
     assert.deepEqual((await g.call(new Browser(), CHECK, { id: "AbCdEfGhIjKlMnOpQrStUvWx", way: "nanchat" })).body, { status: "expired" });
-    // The player's NanChat is not the admin's: a player's NanChat request asked at the admin's check gives nothing.
-    const p = new Browser();
-    const ps = await g.call(p, "/api/signin/start", { way: "nanchat" });
-    assert.ok(g.accepted("nanchat", await g.answer("nanchat", ps.body!)));
-    p.jar.set("starter-admin", p.jar.get("starter")!);
-    assert.deepEqual((await g.call(p, CHECK, { id: ps.body!.id, way: "nanchat" })).body, { status: "expired" });
-    assert.equal(p.jar.has("admin"), false);
+    // There is no player's NanChat request to bring over either: the game's own sign-in starts none.
+    assert.equal((await g.call(new Browser(), "/api/signin/start", { way: "nanchat" })).status, 400);
   });
   }
 

@@ -9,7 +9,7 @@ Instructions for AI coding agents (Codex, Gemini, Claude Code and others) that u
 ## Sign in with Nano (`@nano133/signin`)
 
 Use it when a site wants Nano (XNO) sign-in: a passkey purse, Nautilus,
-Berry Wallet or any key in the page. Follow `ai/SPEC.md` step by step. Do not offer NanChat.
+Berry Wallet or any key in the page. Follow `ai/SPEC.md` step by step. Do not offer NanChat: the package refuses it.
 
 - Every way is a signature: no payment, and the server holds no key.
 - Rate-limit every sign-in route (required).
