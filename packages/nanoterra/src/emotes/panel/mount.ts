@@ -232,7 +232,8 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     b.addEventListener("click", () => pick(i));
     return b;
   });
-  const ring = h("div", { class: "n133e-wheel", id: `n133e-wheel-${n}`, role: "dialog", "aria-label": w.title }, h("div", { class: "n133e-ring", "aria-hidden": "true" }), ...slotKeys, h("div", { class: "n133e-hub" }, hubName, editKey));
+  const hub = h("div", { class: "n133e-hub" }, hubName, editKey);
+  const ring = h("div", { class: "n133e-wheel", id: `n133e-wheel-${n}`, role: "dialog", "aria-label": w.title }, h("div", { class: "n133e-ring", "aria-hidden": "true" }), ...slotKeys, hub);
   const fullLine = h("p", { class: "n133e-list-line", "aria-live": "polite" });
   const grid = h("div", { class: "n133e-grid" });
   const editList = h("div", { class: "n133e-list", role: "group", "aria-label": w.all }, fullLine, grid);
@@ -335,7 +336,10 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
         }),
       );
       // A name has the tile's width less its padding and its edges (read from the tile: a game's 3 px edge too).
-      if (!layer.hidden) fit(grid.firstElementChild, "n133e-tile-name", "--n133e-tile-fit", (w, sides) => w + sides);
+      if (!layer.hidden) {
+        fit(grid.firstElementChild, "n133e-tile-name", "--n133e-tile-fit", (w, sides) => w + sides);
+        fitColumns();
+      }
     }
     drawLit();
   }
@@ -368,6 +372,49 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     }
     probe.remove();
     if (w > 0) layer.style.setProperty(prop, `${Math.ceil(size(w, sidesOf(host)))}px`);
+  }
+
+  /**
+   * The middle disc holds its words: the wider of Edit and Done at the key's foot, and the longest word of a name. The disc they need goes on the layer
+   * as --n133e-hub-fit, and the stylesheet grows the ring for it. Measured in the game's own font; with no layout nothing is set.
+   */
+  function fitHub() {
+    const measure = (cls: string, texts: readonly string[]) => {
+      const probe = h("span", { class: cls, "aria-hidden": "true" });
+      probe.style.cssText = "position:absolute;visibility:hidden;max-width:none;width:auto;white-space:nowrap;pointer-events:none";
+      hub.append(probe);
+      let wide = 0;
+      let high = 0;
+      for (const text of texts) {
+        probe.textContent = text;
+        wide = Math.max(wide, probe.offsetWidth);
+        high = Math.max(high, probe.offsetHeight);
+      }
+      probe.remove();
+      return { wide, high };
+    };
+    const edits = measure("n133e-edit", [w.edit, w.done]);
+    if (!edits.wide) return;
+    const names = measure("n133e-hub-name", [w.title, w.yourWheel, ...items.map((it) => it.label)].flatMap((text) => text.split(/\s+/)));
+    // The key's foot from the middle of the disc: the name's line, the gap and the key stand in the middle together.
+    const gap = typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(hub).rowGap) || 0 : 0;
+    const foot = (names.high + gap + edits.high) / 2;
+    const disc = Math.max(2 * Math.hypot(edits.wide / 2, foot) + 8, names.wide / 0.9 + 4);
+    layer.style.setProperty("--n133e-hub-fit", `${Math.ceil(disc)}px`);
+  }
+
+  /** Edit's list takes a column off while its tiles do not fit its width: long names make a tile wider, and a game can set its own gaps. */
+  function fitColumns() {
+    grid.style.gridTemplateColumns = "";
+    const tile = (grid.firstElementChild as HTMLElement | null)?.offsetWidth;
+    if (!tile || typeof getComputedStyle !== "function") return;
+    const cs = getComputedStyle(grid);
+    const px = (v: string) => parseFloat(v) || 0;
+    const room = grid.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    const set = cs.gridTemplateColumns.split(" ").length;
+    let columns = set;
+    while (columns > 2 && columns * tile + (columns - 1) * px(cs.columnGap) > room) columns--;
+    if (columns < set) grid.style.gridTemplateColumns = `repeat(${columns}, var(--tile))`;
   }
 
   function tap(id: string) {
@@ -409,6 +456,7 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
     layer.dataset.open = "true";
     // A place's name has 96% of the place inside its padding and edges (read from the place).
     fit(slotKeys[0], "n133e-name", "--n133e-fit", (w, sides) => w / 0.96 + sides);
+    fitHub();
     key.setAttribute("aria-expanded", "true");
     // On the list before the game's onOpen, as in every kit sheet: sheetsOpen() there counts the wheel. On top again after it: a Paused card that
     // the game shows in onOpen is under the wheel.
@@ -510,6 +558,12 @@ export function mountEmotes(root: HTMLElement, options: EmotesMountOptions): Mou
   };
   document.addEventListener("keydown", onKey);
   cleanup.push(() => document.removeEventListener("keydown", onKey));
+  // A phone turned while Edit is open: the list's columns are counted again.
+  const onResize = () => {
+    if (isOpen && edit) fitColumns();
+  };
+  globalThis.addEventListener?.("resize", onResize);
+  cleanup.push(() => globalThis.removeEventListener?.("resize", onResize));
 
   return {
     open: () => open(false),

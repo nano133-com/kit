@@ -670,8 +670,10 @@
   box-shadow: 0 6px 18px rgb(214 34 59 / 0.25);
 }
 
+/* `balance`: a line that does not fit breaks into two lines of near the same length (Japanese breaks after any character, and left one alone). */
 .n133-shop .n133s-stamp span {
   display: block;
+  text-wrap: balance;
 }
 
 .n133-shop .n133s-test-pay > .n133s-fine {

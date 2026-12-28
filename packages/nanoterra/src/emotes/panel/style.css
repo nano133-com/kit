@@ -125,7 +125,9 @@
 
 .n133-emotes .n133e-wheel {
   --slot: max(clamp(76px, 20vmin, 90px), min(96px, var(--n133e-fit, 0px), calc((100vmin - 20px) / 3.62)));
-  --r: max(clamp(96px, 29vmin, 140px), calc(var(--slot) * 1.31 + 4px));
+  /* The middle disc grows with a long word on Edit (mountEmotes measures it: --n133e-hub-fit is the disc it needs), as far as the screen lets it. */
+  --hub-r: min(calc(var(--slot) / 2 + var(--n133e-hub-fit, 0px) / 2 + 7px), calc((100vmin - 28px - var(--slot)) / 2));
+  --r: max(clamp(96px, 29vmin, 140px), calc(var(--slot) * 1.31 + 4px), var(--hub-r));
   position: relative;
   flex: none;
   width: calc(2 * var(--r) + var(--slot) + 8px);
@@ -136,7 +138,7 @@
 @media (max-height: 500px) {
   .n133-emotes .n133e-wheel {
     --slot: max(clamp(76px, 18vmin, 80px), min(96px, var(--n133e-fit, 0px), calc((100vmin - 20px) / 3.62)));
-    --r: max(clamp(84px, 26vmin, 120px), calc(var(--slot) * 1.31 + 4px));
+    --r: max(clamp(84px, 26vmin, 120px), calc(var(--slot) * 1.31 + 4px), var(--hub-r));
   }
 }
 
@@ -326,7 +328,7 @@
 /* Edit: every emote under the wheel (beside it on a low screen); a tap puts one on or takes it off. */
 .n133-emotes .n133e-layer.is-edit .n133e-wheel {
   --slot: max(clamp(76px, 17vmin, 78px), min(96px, var(--n133e-fit, 0px), calc((100vmin - 20px) / 3.62)));
-  --r: max(clamp(84px, 24vmin, 118px), calc(var(--slot) * 1.31 + 4px));
+  --r: max(clamp(84px, 24vmin, 118px), calc(var(--slot) * 1.31 + 4px), var(--hub-r));
 }
 
 .n133-emotes .n133e-list {
@@ -446,7 +448,8 @@
   }
 }
 
-/* A narrow phone held upright: three tiles a row, so Edit stays inside the screen (four need 372 px with the list's and the page's edges). */
+/* A narrow phone held upright: three tiles a row, so Edit stays inside the screen (four need 372 px with the list's and the page's edges). Wider
+   tiles (long names, a game's own gaps) can need more: mountEmotes then takes a column off (fitColumns). */
 @media (max-width: 379px) {
   .n133-emotes .n133e-grid {
     grid-template-columns: repeat(3, var(--tile));

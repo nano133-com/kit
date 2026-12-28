@@ -9,7 +9,7 @@ export type MoneyLines = { trust: string; stamp: readonly [string, string] };
 const LINES = {
   en: { trust: TRUST_LINE, stamp: ["TEST MODE:", "DO NOT PAY"] },
   es: { trust: "Se paga directo al creador. Sin comisión de red.", stamp: ["MODO DE PRUEBA:", "NO PAGUES"] },
-  pt: { trust: "Pago direto ao criador. Sem taxa de rede.", stamp: ["MODO DE TESTE:", "NÃO PAGUE"] },
+  pt: { trust: "Pago direto a quem criou o jogo. Sem taxa de rede.", stamp: ["MODO DE TESTE:", "NÃO PAGUE"] },
   zh: { trust: "直接付给创作者，没有网络手续费。", stamp: ["测试模式：", "请勿付款"] },
   ja: { trust: "クリエイターに直接支払われます。ネットワーク手数料はありません。", stamp: ["テストモード：", "支払わないでください"] },
   ru: { trust: "Оплата идет прямо автору. Без комиссии сети.", stamp: ["ТЕСТОВЫЙ РЕЖИМ:", "НЕ ПЛАТИТЕ"] },

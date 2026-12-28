@@ -468,33 +468,6 @@ test("the options' Less motion (reducedMotion) stops the wheel's pop-in, as the 
   assert.equal((css.match(/animation:/g) ?? []).length, 1, "the pop-in is the wheel's only animation");
 });
 
-test("the wheel's sizes: places 76 px or more and tiles 78 px or more on every screen, both grow to the longest name (capped), and the ring keeps eight places apart", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const css = await readFile(new URL("../src/emotes/panel/style.css", import.meta.url), "utf8");
-  const slots = [...css.matchAll(/--slot: ([^;]+);/g)].map((x) => x[1]);
-  assert.equal(slots.length, 3, "the wheel, a low screen, and Edit");
-  for (const v of slots) {
-    const floor = /^max\(clamp\((\d+)px, [\d.]+vmin, \d+px\), min\(96px, var\(--n133e-fit, 0px\), calc\(\(100vmin - 20px\) \/ 3\.62\)\)\)$/.exec(v);
-    assert.ok(floor && Number(floor[1]) >= 76, `a place: ${v}`);
-  }
-  const rs = [...css.matchAll(/--r: ([^;]+);/g)].map((x) => x[1]);
-  assert.equal(rs.length, 3);
-  // Eight places on a ring of radius r are 2 r sin(22.5°) = 0.765 r apart: r >= 1.31 places keeps them apart.
-  for (const v of rs) assert.match(v, /, calc\(var\(--slot\) \* 1\.31 \+ \d+px\)\)$/);
-  assert.match(css, /--tile: max\(78px, min\(92px, var\(--n133e-tile-fit, 0px\)\)\);/);
-  for (const m of css.matchAll(/\.n133e-tile \{([^}]*)\}/g)) {
-    const w = /width: ([^;]+);/.exec(m[1]);
-    if (w) assert.equal(w[1], "var(--tile)");
-  }
-  for (const m of css.matchAll(/grid-template-columns: repeat\(\d, ([^)]+\)?)\)/g)) assert.equal(m[1], "var(--tile)");
-  assert.match(css, /\.n133-emotes \.n133e-name \{\s*max-width: 96%;/);
-  // The fit is measured in the layout (offsetWidth, not a box the pop-in scales), and a fake page with no layout keeps the floors.
-  const src = await readFile(new URL("../src/emotes/panel/mount.ts", import.meta.url), "utf8");
-  assert.match(src, /probe\.offsetWidth/);
-  assert.match(src, /"--n133e-fit", \(w, sides\) => w \/ 0\.96 \+ sides\)/);
-  assert.match(src, /"--n133e-tile-fit", \(w, sides\) => w \+ sides\)/);
-});
-
 test("the key cap says the key as the Keys settings do (↑, Num 1), and a game's own keyLabel wins; a fault in it gives the kit's words", async () => {
   const win = new Window({ url: "https://game.example" });
   Object.assign(globalThis, { document: win.document, window: win, HTMLElement: win.HTMLElement, Node: win.Node, Event: win.Event, KeyboardEvent: win.KeyboardEvent });

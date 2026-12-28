@@ -341,11 +341,11 @@
   }
 }
 
-/* A choice: a row of keys in a well, or a drop-down. */
+/* A choice: a row of keys in a well, or a drop-down. The keys share the row equally; a longer word takes the room it needs, and a key whose word
+   leaves the row goes to the next line: a word never breaks in the middle (`flex-basis: 0` with the automatic minimum, the word's own width). */
 .n133-options .n133o-seg {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
+  display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   padding: 3px;
   border-radius: 12px;
@@ -353,9 +353,10 @@
 }
 
 .n133-options .n133o-seg-key {
-  min-width: 0;
+  flex: 1 1 0;
+  max-width: 100%;
   min-height: 48px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -363,7 +364,7 @@
   font: 600 16px/1.1 var(--font);
   cursor: pointer;
   touch-action: manipulation;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .n133-options .n133o-seg-key[aria-checked="true"] {

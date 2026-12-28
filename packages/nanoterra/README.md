@@ -1725,7 +1725,8 @@ pre-bundled: the same) and in plain ESM with an import map. A bundler that does 
 wheel in the middle of the screen over a dim page: eight round places (76 px or more), slot 1 at the top and on clockwise, each the emote's picture and name, and a
 middle disc with the name of the place under the finger and **Edit**. The places (and Edit's tiles, 78 px or more) grow to the longest name in your font, so a game
 that sets the names to 16 px still shows "Facepalm" whole: the wheel measures them when it opens, up to 96 px a place (and only as far as the wheel still fits the
-screen's short side) and 92 px a tile.
+screen's short side) and 92 px a tile. Since 0.40.1 the middle disc grows for a long word on **Edit**, and Edit's list takes a column off while its tiles
+do not fit, so a game writes no CSS for them.
 
 - A tap on the key opens it and a tap on a place plays it; or a **hold on the key and a slide** onto a place and a let-go plays that one (a slide under 14 px is a tap; a
   let-go in the middle leaves the wheel open). A press beside the wheel or Escape closes it.

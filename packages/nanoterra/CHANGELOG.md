@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.40.1 (2026-12-27)
+
+**For a game maker: a few long words no longer break or stick out. Your code does not change.**
+
+- **Options:** the keys of a choice share the row, a longer word takes the room it needs, and a key whose word does not fit goes to the next line.
+  A word such as "Medium" no longer breaks in two on a small phone.
+- **Emote wheel:** the middle disc grows for a long word on Edit. In Edit, the list takes a column off while its tiles do not fit (long names, or a
+  game's wider gaps). A game's own CSS for three columns, or for a larger place size, can go.
+- **Shop:** the two lines of the test stamp break evenly (Japanese left one character alone). The Portuguese trust line has no gendered word.
+
 ## 0.40.0 (2026-12-27)
 
 **For a game maker: every panel that a player sees can now be in your game's language.** (The admin stays in English.) A game that gives no words sees
