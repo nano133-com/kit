@@ -116,7 +116,7 @@ describe("Connect my game", { skip: noSqlite }, () => {
 
   it("a pair set by hand wins: no call, no write, and it is the pair that is read", async () => {
     const hand = connectTestSecret();
-    for (const set of [{ NANOTERRA_CLIENT_ID: OTHER_ID, NANOTERRA_SECRET: hand }, { NANOTERRA_CLIENT_ID: OTHER_ID }, { NANOTERRA_CLIENT_ID: "none", NANOTERRA_SECRET: hand }]) {
+    for (const set of [{ NANOTERRA_CLIENT_ID: OTHER_ID, NANOTERRA_SECRET: hand }, { NANOTERRA_CLIENT_ID: "none", NANOTERRA_SECRET: hand }]) {
       const g = game([taken()]);
       assert.equal((await g.press()).text, "ok");
       const stored = g.row();
@@ -126,6 +126,60 @@ describe("Connect my game", { skip: noSqlite }, () => {
       assert.deepEqual(g.row(), stored);
       assert.equal(await withNanoterraPair(env), env);
     }
+  });
+
+  it("a client id alone is not a hand setup: the stored pair stays, and a press still works", async () => {
+    const g = game([taken(), taken(OTHER_ID, 2000)]);
+    await g.press();
+    const env = { ...g.env, NANOTERRA_CLIENT_ID: "ng_00000000000000000009" };
+    const read = await withNanoterraPair(env);
+    assert.deepEqual([read.NANOTERRA_CLIENT_ID, read.NANOTERRA_SECRET], [CLIENT_ID, g.row()!.secret]);
+    assert.equal((await g.press({ env })).text, "ok");
+    assert.equal((await withNanoterraPair(env)).NANOTERRA_CLIENT_ID, OTHER_ID);
+  });
+
+  it("a save that did happen and still reports an error answers ok, so that Nanoterra keeps the new hash", async () => {
+    const g = game([taken()]);
+    const lost = {
+      prepare: (sql: string) => {
+        const statement = g.db.prepare(sql);
+        if (!sql.startsWith("INSERT INTO meta")) return statement;
+        return {
+          bind: (...values: unknown[]) => {
+            const bound = statement.bind(...values);
+            return {
+              first: async () => {
+                await bound.first();
+                throw new Error("the answer was lost");
+              },
+            };
+          },
+        };
+      },
+    } as unknown as typeof g.db;
+    assert.equal((await g.press({ env: { ...g.env, DB: lost } })).text, "ok");
+    assert.equal(sha(g.row()!.secret), (JSON.parse(g.sent[0]!.body) as { hash: string }).hash);
+  });
+
+  it("a save whose result cannot be read back answers with no word, so that Nanoterra drops neither hash", async () => {
+    const g = game([taken()]);
+    let down = false;
+    const gone = {
+      prepare: (sql: string) => {
+        if (down) throw new Error("D1 is down");
+        if (!sql.startsWith("INSERT INTO meta")) return g.db.prepare(sql);
+        return {
+          bind: () => ({
+            first: async () => {
+              down = true;
+              throw new Error("the answer was lost");
+            },
+          }),
+        };
+      },
+    } as unknown as typeof g.db;
+    const r = await g.press({ env: { ...g.env, DB: gone } });
+    assert.deepEqual([r.status, r.text], [500, ""]);
   });
 
   it("calls nobody without a good code, a pay address or the switch on, and a visitor is limited", async () => {
@@ -146,6 +200,7 @@ describe("Connect my game", { skip: noSqlite }, () => {
     const broken = { ...g.env, DB: { prepare: () => { throw new Error("D1 is down"); } } as unknown as typeof g.db };
     assert.equal(await withNanoterraPair(broken), broken);
     assert.equal((await g.press({ env: broken })).text, "store-failed");
+    assert.equal(g.sent.length, 0);
     assert.equal(g.row(), null);
     // A row that is not a whole pair is not a pair.
     g.raw.exec("INSERT INTO meta (key, value, at) VALUES ('nanoterra-pair', '{\"clientId\":\"ng_00000000000000000001\",\"secret\":\"short\",\"at\":1}', 1)");

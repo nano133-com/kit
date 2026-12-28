@@ -41,8 +41,11 @@ export function setting(v?: string): string | undefined {
 const fromDatabase = new Set<string>();
 const isStored = (env: ConnectEnv): boolean => fromDatabase.has(setting(env.NANOTERRA_SECRET) ?? "");
 
-/** True when the creator set NANOTERRA_CLIENT_ID or NANOTERRA_SECRET: that is then the pair, whole or not, and the stored one is not read. */
-const byHand = (env: ConnectEnv): boolean => !isStored(env) && !!(setting(env.NANOTERRA_CLIENT_ID) || setting(env.NANOTERRA_SECRET));
+/**
+ * True when the creator set NANOTERRA_SECRET: the hand settings are then the pair, and the stored one is not read. A client id alone signs nobody
+ * in, so it is not a hand setup: the stored pair stays.
+ */
+const byHand = (env: ConnectEnv): boolean => !isStored(env) && !!setting(env.NANOTERRA_SECRET);
 
 /**
  * The game's settings with its pair: the hand settings first, else the pair that "Connect my game" stored. Call it on each request that signs someone
@@ -66,6 +69,11 @@ export function createWorkerConnectGame(env: ConnectEnv, options: WorkerConnectG
     handle: (req) =>
       answerConnectGame(req, {
         ...options,
+        enabled: async () => {
+          // A database that cannot be read cannot keep a pair: then "store-failed", with no call to Nanoterra.
+          if (db) await readD1Pair(db);
+          return options.enabled ? options.enabled() : true;
+        },
         byHand: byHand(env),
         save: db ? (pair) => saveD1Pair(db, pair) : null,
         site: setting(env.NANOTERRA_ORIGIN),

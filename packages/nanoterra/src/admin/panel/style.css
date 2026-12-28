@@ -3375,6 +3375,17 @@ html[data-n133-theme="light"]:has(.n133-admin) {
     grid-row: auto;
     justify-content: flex-start;
   }
+  /* The save line has a line of its own, under the row: beside a long name it had room for two letters. Empty, it takes none. */
+  .n133-admin .adm-set > .adm-set-say {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    order: 1;
+    justify-self: start;
+    text-align: left;
+  }
+  .n133-admin .adm-set > .adm-set-say:empty {
+    position: absolute;
+  }
   /* The ten tiles in one row that scrolls under the thumb, edge to edge in the panel (the page never scrolls sideways). */
   .n133-admin .adm-themes {
     display: flex;

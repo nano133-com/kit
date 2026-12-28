@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.1 (2026-12-28)
+
+**For a game maker: three small faults of "Connect my game" are gone.** No code change in your game.
+
+- A `NANOTERRA_CLIENT_ID` set by hand with no `NANOTERRA_SECRET` no longer turns off the pair from the button. Only a secret set by hand does.
+- A save that the database did and still reported as an error now answers `ok`, so sign-in does not stop until a second press. When the database
+  does not say what it keeps, the route answers 500 with no word, and Nanoterra drops no secret.
+- `/admin` on a phone: the "Saved." note beside a long switch name stays on one line.
+
 ## 0.41.0 (2026-12-28)
 
 **For a game maker: your game can take "Connect my game" from nanoterra.party. One press gives it Sign in from Nanoterra, with nothing to copy.

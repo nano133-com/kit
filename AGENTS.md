@@ -169,7 +169,7 @@ with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`
   values only; never sign in to a live site to test it. Since 0.40.0 the `?lang=` of Nanoterra's link waits in a `__Host-nanoterra-lang` cookie
   (15 minutes at most) and comes back on `after`: name that cookie on the game's privacy page. **Connect my game** (since 0.41.0, a Worker):
   `env = await withNanoterraPair(env)` first, then `createWorkerConnectGame(env, { address }).handle(request)` under `/nanoterra/`, before the
-  connect. The game makes the secret and keeps it in `meta`; the hand settings win. It turns on the admin's sign-in from Nanoterra too: tell the
+  connect. The game makes the secret and keeps it in `meta`; a `NANOTERRA_SECRET` set by hand wins. It turns on the admin's sign-in from Nanoterra too: tell the
   owner. Never log `env` after it, show the `nanoterra-pair` row or send it anywhere.
 
 - **Maintenance** (`/maintenance`; since 0.19.0): the owner's Maintenance switch in /admin (Settings). Give the admin handler `maintenance: { tell:

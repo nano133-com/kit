@@ -28,11 +28,14 @@ export type Pair = { clientId: string; secret: string; at: number };
 export type PairAnswer = "ok" | "set-by-hand" | "set-up-wrong" | "sign-in-off" | "refused" | "store-failed";
 
 export type ConnectGameOptions = {
-  /** True when NANOTERRA_CLIENT_ID or NANOTERRA_SECRET is set by hand: the route answers "set-by-hand" and calls nobody. */
+  /** True when NANOTERRA_SECRET is set by hand: the route answers "set-by-hand" and calls nobody. */
   byHand: boolean;
   /** The pay address that the game's nano-game.json names, in the lowercase "nano_" form; null when the game has none. */
   address: string | null;
-  /** Keeps the pair in the one place that the game reads on each request. Null: the game has nowhere to keep it. It throws when it could not. */
+  /**
+   * Keeps the pair in the one place that the game reads on each request. Null: the game has nowhere to keep it. It throws when it could not. An
+   * error named "PairUnknown" says that it cannot tell what it keeps: the route then answers 500 with no word, and Nanoterra drops no secret.
+   */
   save: ((pair: Pair) => Promise<void>) | null;
   /** The game's switch "Players can sign in with Nanoterra", when the game reads it. */
   enabled?: () => boolean | Promise<boolean>;
@@ -105,9 +108,9 @@ export async function answerConnectGame(req: Request, o: ConnectGameOptions): Pr
     if (typeof got === "string") return word(got);
     await o.save({ clientId: got.clientId, secret, at: got.at });
     return word("ok");
-  } catch {
+  } catch (e) {
     // The database: at the limit, the switch or the save. Its message may name a value, so it is not logged.
     log("Connect my game could not be kept");
-    return word("store-failed");
+    return e instanceof Error && e.name === "PairUnknown" ? no(500) : word("store-failed");
   }
 }

@@ -41,11 +41,21 @@ export async function readD1Pair(db: D1CounterLike, tables: { meta?: string } = 
   }
 }
 
-/** Writes the pair over the one before. It throws when the database does not keep it. */
+/**
+ * Writes the pair over the one before. It throws when the database does not keep it. D1 can apply a write and still report an error, so after an
+ * error the row says what happened; when the row cannot be read either, the error is named "PairUnknown".
+ */
 export async function saveD1Pair(db: D1CounterLike, pair: Pair, tables: { meta?: string } = {}): Promise<void> {
-  const row = await db
-    .prepare(`INSERT INTO ${tableName(tables.meta, "meta")} (key, value, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at RETURNING key`)
-    .bind(PAIR_KEY, JSON.stringify(pair), pair.at)
-    .first();
-  if (!row) throw new Error("the pair was not kept");
+  try {
+    const row = await db
+      .prepare(`INSERT INTO ${tableName(tables.meta, "meta")} (key, value, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at RETURNING key`)
+      .bind(PAIR_KEY, JSON.stringify(pair), pair.at)
+      .first();
+    if (!row) throw new Error("the pair was not kept");
+  } catch (e) {
+    const kept = await readD1Pair(db, tables).catch(() => {
+      throw Object.assign(new Error("the database did not say what it keeps"), { name: "PairUnknown" });
+    });
+    if (kept?.secret !== pair.secret) throw e;
+  }
 }

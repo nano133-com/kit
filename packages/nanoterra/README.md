@@ -2816,7 +2816,7 @@ turns it on. A game on a Worker adds two things:
 ```ts
 import { createWorkerConnectGame, withNanoterraPair } from "@nano133/nanoterra/connect/worker";
 
-// In fetch(), for /nanoterra/, /api/admin* and /api/config: FIRST. The hand settings win; else the stored pair.
+// In fetch(), for /nanoterra/, /api/admin* and /api/config: FIRST. A secret set by hand wins; else the stored pair.
 env = await withNanoterraPair(env);
 
 // Under /nanoterra/, before the player's connect.
@@ -2834,11 +2834,12 @@ hand does** (a game that does not give `nanoterra` to `createAdminSignin` has no
 | `GET /nanoterra/connect?code=nc_…` answers | When |
 |---|---|
 | `ok` | The game kept the new pair. The old secret stops. |
-| `set-by-hand` | `NANOTERRA_CLIENT_ID` or `NANOTERRA_SECRET` is set by hand. Nothing changes. |
+| `set-by-hand` | `NANOTERRA_SECRET` is set by hand. Nothing changes. (A client id alone is not a hand setup: the stored pair stays.) |
 | `set-up-wrong` | The game has no pay address or no database. |
 | `sign-in-off` | The admin switch "Players can sign in with Nanoterra" is Off. |
 | `refused` | Nanoterra did not take the code, the address or the pay address. |
 | `store-failed` | The game kept nothing: its database failed, or Nanoterra did not answer. The old pair stays. |
+| 500, no word | The database failed during the save and would not say what it keeps. Nanoterra drops no secret and says to press again. |
 
 - **Only Nanoterra can use the route.** It calls it from its server with a one-use code. Any other call makes at most one call out, which Nanoterra
   refuses, and changes nothing. The route takes 10 calls a minute from a visitor.
