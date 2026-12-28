@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.4 (2026-12-28)
+
+**For a game maker: a long sign-in title keeps your game's name together.** No code change.
+
+- The sheet's title balances its lines: "Sign in to / Rumble Raft", not "Sign in to Rumble / Raft".
+
 ## 0.41.3 (2026-12-28)
 
 **For a game maker: the player's sign-in card names your game, and is shorter.** No code change, if your game gives no `title` of its own and styles nothing on the first screen's line.

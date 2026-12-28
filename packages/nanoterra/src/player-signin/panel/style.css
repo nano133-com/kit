@@ -137,6 +137,8 @@
   margin: 0;
   /* One line is as high as the close key, at any size of type. A long game's name takes two lines and keeps the same room over them. */
   padding: max(0px, (48px - 1lh) / 2) 0;
+  /* Two lines of about one length, so that a game's name of two words stays together. */
+  text-wrap: balance;
   font: 750 20px/1.2 var(--font);
 }
 
