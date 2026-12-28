@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.41.0 (2026-12-28)
+
+**For a game maker: your game can take "Connect my game" from nanoterra.party. One press gives it Sign in from Nanoterra, with nothing to copy.
+It is off until your code turns it on** (README, "Connect my game"). It also turns on the admin's sign-in from Nanoterra, as a secret set by hand
+does.
+
+- **New** (`/connect/worker`): `withNanoterraPair(env)` (the hand settings first, then the stored pair) and `createWorkerConnectGame(env, …)` (the
+  route `GET /nanoterra/connect`). The game makes its secret, keeps it in one row of `meta` (no migration) and sends Nanoterra only its hash.
+  `/connect` has `answerConnectGame` for another host, and `/connect/d1` has `createD1Made`, `readD1Pair` and `saveD1Pair`.
+- **Sign in from Nanoterra with a stored pair:** the game writes down each pending sign-in, and Continue takes only one of those, so that a copy of
+  the database signs nobody in. A Worker does this by itself (the `hits` table). A secret set by hand works as before.
+
 ## 0.40.1 (2026-12-27)
 
 **For a game maker: a few long words no longer break or stick out. Your code does not change.**

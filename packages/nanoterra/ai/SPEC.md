@@ -406,9 +406,14 @@ the same ref twice answers `again: true` and a new ref answers 402. A paid round
 A player signed in at nanoterra.party presses Play and arrives at the game signed in. Use the package's part; never write a state, a state cookie,
 a token call, a compare or a confirm screen of your own, and never copy the starter's old `src/worker/nanoterra.ts`.
 
-1. **Ask the owner** for the client id (a setting) and the secret, which Nanoterra shows once after Send. The secret goes in the game's secret
-   store (`npx wrangler secret put NANOTERRA_SECRET`, or the host's secret manager). Never print, log, commit or send it. The part refuses a
-   secret that is not of Nanoterra's shape (`ns_` and 43 characters): never put a placeholder there. Tests use `connectTestSecret()`.
+1. **The pair.** A Worker takes **Connect my game** (since 0.41.0; README, "Connect my game"): the owner presses one button on nanoterra.party
+   and copies nothing. Call `env = await withNanoterraPair(env)` first for `/nanoterra/`, `/api/admin*` and `/api/config`, and add
+   `createWorkerConnectGame(env, { address }).handle(request)` under `/nanoterra/`, before the connect (`address`: the one that the listing file
+   names). It also turns on the admin's sign-in from Nanoterra, where the game gives `createAdminSignin` its `nanoterra`: tell the owner. Another
+   host, or an owner who wants it by hand: **ask the owner** for the client id (a setting) and the secret, which Nanoterra shows once after Send.
+   The secret goes in the game's secret store (`npx wrangler secret put NANOTERRA_SECRET`, or the host's secret manager). Never print, log, commit
+   or send it. The part refuses a secret that is not of Nanoterra's shape (`ns_` and 43 characters): never put a placeholder there. Tests use
+   `connectTestSecret()`.
 2. **The routes.** A Worker: `createWorkerConnect(env, { signIn, session, keep, enabled })` from `@nano133/nanoterra/connect/worker` ("works once" is
    D1's `hits`: a new game adds `/shop/d1.sql`). Node: `createNodeConnect({ clientId, secret, origins, once, limit, signIn, session })` from
    `@nano133/nanoterra/connect/node`, with `createFirestoreOnce` or its own `once`. Answer `connect.handle(request)` for every path under

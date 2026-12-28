@@ -2807,6 +2807,48 @@ and no payment: name it `via: "nanoterra"` and never let it open the game's admi
 `?lang=` again, after Continue, Cancel and a press. A value of another shape is dropped. No check reads it. The two screens between ("Sign in as
 <name>?") keep the words that the game gives `screens`. **Name this cookie on your Privacy page**: it holds the language, nothing else.
 
+### Connect my game (since 0.41.0)
+
+One press on nanoterra.party ("Connect my game") gives the game its client id and secret. The creator copies nothing and needs no terminal. **The
+game makes the secret, keeps it in its own database (one row of `meta`: no migration) and sends Nanoterra only its hash.** It is off until your code
+turns it on. A game on a Worker adds two things:
+
+```ts
+import { createWorkerConnectGame, withNanoterraPair } from "@nano133/nanoterra/connect/worker";
+
+// In fetch(), for /nanoterra/, /api/admin* and /api/config: FIRST. The hand settings win; else the stored pair.
+env = await withNanoterraPair(env);
+
+// Under /nanoterra/, before the player's connect.
+const pressed = createWorkerConnectGame(env, {
+  address: receiveAddress(env),                                        // the address that nano-game.json names (creator.nano), or null
+  enabled: async () => signinOn((await settingsOf(env)).signin),       // only when the game reads the admin's switch
+});
+const answer = (await adminSignin(env).handle(req)) ?? (await pressed.handle(req)) ?? (await connect(env).handle(req));
+```
+
+Everything that reads `env.NANOTERRA_CLIENT_ID` and `env.NANOTERRA_SECRET` then works with either pair: the player's connect, the admin's sign-in
+("Continue with Nanoterra"), the page's flags and `nanoterraTeller`. **A connection turns on the admin's sign-in from Nanoterra, as a secret set by
+hand does** (a game that does not give `nanoterra` to `createAdminSignin` has none).
+
+| `GET /nanoterra/connect?code=nc_…` answers | When |
+|---|---|
+| `ok` | The game kept the new pair. The old secret stops. |
+| `set-by-hand` | `NANOTERRA_CLIENT_ID` or `NANOTERRA_SECRET` is set by hand. Nothing changes. |
+| `set-up-wrong` | The game has no pay address or no database. |
+| `sign-in-off` | The admin switch "Players can sign in with Nanoterra" is Off. |
+| `refused` | Nanoterra did not take the code, the address or the pay address. |
+| `store-failed` | The game kept nothing: its database failed, or Nanoterra did not answer. The old pair stays. |
+
+- **Only Nanoterra can use the route.** It calls it from its server with a one-use code. Any other call makes at most one call out, which Nanoterra
+  refuses, and changes nothing. The route takes 10 calls a minute from a visitor.
+- **A copy of the database signs nobody in.** The secret is also the key of the pending sign-in cookie, so the game writes each pending sign-in in
+  `hits` and Continue takes no other. The admin's sign-in needs a code that only Nanoterra can make. A copy can still send Nanoterra a maintenance
+  notice as your game: press Connect my game again to stop the old secret.
+- Never log `env` after `withNanoterraPair`: it holds the secret.
+- A host that is not a Worker calls `answerConnectGame(request, { byHand, address, save, origin, … })` from `@nano133/nanoterra/connect`, keeps the
+  pair where `save` says and reads it on each request, sets `origin` behind a proxy, and gives the connect a `made` store.
+
 ### On a Worker (the starter, Echo Island, Banano, Ananos, Sunk Cost)
 
 ```ts
@@ -2892,6 +2934,7 @@ screen), its "works once" store (D1 and Firestore are in the package), and, if i
 |---|---|---|
 | `clientId`, `secret` | (none: "not set up", 503) | `ng_` and 20 hex digits; the secret as Nanoterra makes it (see "The secret and the key" below). The Worker reads `NANOTERRA_CLIENT_ID` and `NANOTERRA_SECRET` ("none", "skip", "off", "-" are not set) |
 | `once(id, until, use)` | D1 `hits` on a Worker | true the first time only. `createD1Once`, `createFirestoreOnce`, `createMemoryOnce` (tests) |
+| `made` | D1 `hits` on a Worker with a stored pair; else none | since 0.41.0: the pending sign-ins that the game wrote down (`{ add(id, until), has(id, until) }`, `createD1Made`). Continue then takes only one of those. Give it when the secret is kept in a database, or when `hits` has another name (`createD1Made(db, { hits })`) |
 | `signIn(req, player, how)` | (required) | the game's session: one or more Set-Cookie values, or a `Response` that is sent instead (this flow's cookies are dropped on it). `how.via` is `"press"` or `"confirm"`, `how.id` a new 24-hex id. `player.items` (the owned cosmetics) is there on a press only; after a screen it is `undefined` (the pending cookie does not hold them): keep what you need of them in `keep` |
 | `session(req)` | none: a press never skips the screen | `{ address, name? }` of the session here, or null; a throw shows the old screen |
 | `same(here, player)` | the same address | whether the session here is the account Nanoterra named |
@@ -2919,8 +2962,8 @@ answers Nanoterra's addresses, and since 0.38.0 a game that names it is "not set
 ### The secret and the key
 
 The pending cookie is signed with the client secret itself (with a fixed label in front of what is signed), or with the game's `signingKey`. Anyone
-who knows or guesses that key can sign a pending cookie for ANY address and sign in as that player. So the part refuses a weak one, and fails
-closed:
+who knows or guesses that key can sign a pending cookie for ANY address and, in a game with no `made` store, sign in as that player. So the part
+refuses a weak one, and fails closed:
 
 - **The secret** must have the shape Nanoterra makes: `ns_` and 32 random bytes in base64url (43 letters, digits, `-` or `_`; at most 100
   characters in all), with 16 or more different characters after `ns_`. Every secret Nanoterra made passes (43 random characters have fewer than

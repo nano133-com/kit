@@ -15,8 +15,10 @@ const ready = !!esbuild && existsSync(join(dist, "index.js"));
 // The connect's ceilings (0.17.0): measured 10,959 B, 10,953 B and 11,402 B here (10,113, 10,158 and 10,492 before the security review's fixes: the
 // secret's floor, the setup page, the Node body's time bound). Server code: a game's page loads none of it. The core holds the record's closed lists
 // (about 4.4 kB) and the address check; the Worker's adapter adds the D1 counter (shop/adapters/d1-limit.ts) and nothing of the shop.
-const CONNECT_CEILING = 11_400;
-const CONNECT_WORKER_CEILING = 11_400;
+// 0.41.0: "Connect my game" (connect/game.ts: the route, and on a Worker the pair's row and the pending sign-ins written down) brought them to 11,986 B
+// and 12,478 B here.
+const CONNECT_CEILING = 12_300;
+const CONNECT_WORKER_CEILING = 12_800;
 const CONNECT_NODE_CEILING = 11_900;
 
 /** The path, the files it bundles, the ceiling in bytes (gzip) and whether it may import Three.js. */

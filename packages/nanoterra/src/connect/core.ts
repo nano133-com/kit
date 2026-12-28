@@ -300,6 +300,12 @@ export function afterPath(after = "/"): string {
 export type ConnectSession = { address: string; name?: string };
 /** The game's "works once" store: true the first time an id is used, false every other time. `until` is the pending cookie's deadline (ms). */
 export type ConnectOnce = (id: string, until: number, use: "confirm" | "cancel") => Promise<boolean>;
+/**
+ * The pending sign-ins that this game wrote down (since 0.41.0). The pending cookie is signed with the client secret, so whoever reads the secret could
+ * sign one. With this, confirm takes only a cookie that the game itself made: a copy of the secret signs nobody in. A secret that is kept in a database
+ * ("Connect my game", ./game.ts) needs it. The Worker's adapter always gives it, on D1. `id` is a hash of the cookie; `until` is its deadline (ms).
+ */
+export type ConnectMade = { add: (id: string, until: number) => Promise<void>; has: (id: string, until: number) => Promise<boolean> };
 /** How the player is being signed in: a press with no screen, or a press of Continue or Switch; `id` names this sign-in (24 hex digits). */
 export type ConnectHow = { via: "press" | "confirm"; id: string };
 export type ConnectScope = "start" | "callback" | "confirm";
@@ -316,6 +322,8 @@ export type ConnectOptions = {
   site?: string;
   /** The game's "works once" store (`createD1Once`, `createFirestoreOnce`, `createMemoryOnce`). */
   once: ConnectOnce;
+  /** The pending sign-ins that the game wrote down (`ConnectMade`; `createD1Made`). Give it when the client secret is kept in a database. */
+  made?: ConnectMade;
   /**
    * Makes the game's OWN session for the address that Nanoterra proved, and gives its Set-Cookie value(s); or gives a page instead (a rule of the game
    * said no: the page is sent with this flow's cookies dropped). The session must say it came from Nanoterra (`via: "nanoterra"`): it proves no key, so
@@ -440,7 +448,9 @@ export function createConnect(o: ConnectOptions): Connect {
 
   /** A screen that waits for a press: the pending cookie is set and the state cookie dropped. */
   const pendingPage = async (req: Request, player: Player, clear: string[], current?: string): Promise<Response> => {
-    const token = await pendingToken(keyNow(), player, now());
+    const at = now();
+    const token = await pendingToken(keyNow(), player, at);
+    if (o.made) await o.made.add(await sha256Hex(token), at + PENDING_SECONDS * 1000);
     const bind = await bindOf(token);
     const html = current === undefined ? signInHtml(s, player.username, player.address, bind, after) : switchHtml(s, player.username, current, bind, after);
     // "same-origin", not "no-referrer": with no-referrer a browser sends `Origin: null` on the form's POST, and confirm() would refuse
@@ -557,6 +567,8 @@ export function createConnect(o: ConnectOptions): Connect {
     const clear = [cookieOut(req, PENDING_COOKIE, "", 0)];
     const pending = await readPending(keyNow(), req, now(), origins);
     if (!pending) return page(400, "ranOut", clear);
+    // A good signature is not enough: this game must have made the cookie (`ConnectMade`).
+    if (o.made && !(await o.made.has(await sha256Hex(pending.token), pending.exp))) return page(400, "ranOut", clear);
     // The press must be from the screen that this cookie made: a second callback in this browser has replaced the cookie since the screen was drawn.
     if (!(await sameText(await bindField(req), await bindOf(pending.token)))) return page(400, "changed", clear);
     if (!(await o.once(pending.id, pending.exp, "confirm"))) return page(400, "used", clear);

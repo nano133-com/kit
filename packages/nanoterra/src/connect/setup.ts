@@ -9,8 +9,11 @@ export const AUTHORIZE_PATH = "/api/nanoterra/authorize";
 export const TOKEN_PATH = "/api/nanoterra/token";
 /** The game's four routes. nanoterra.party builds the first two next to the play address (for the usual play address, the root of the game's origin). */
 export const CONNECT_PATHS = { start: "/nanoterra/start", callback: "/nanoterra/callback", confirm: "/nanoterra/confirm", cancel: "/nanoterra/cancel" } as const;
+/** "Connect my game" (./game.ts, since 0.41.0): the game's route that Nanoterra calls, and Nanoterra's route that the game then calls. */
+export const PAIR_PATH = "/nanoterra/connect";
+export const REDEEM_PATH = "/api/nanoterra/connect";
 /** nanoterra.party's client id (`ng_` and 20 hex digits) and its secret (at most 100 characters): Arcade's. Anything else is "not set up". */
-const CLIENT_ID = /^ng_[0-9a-f]{20}$/;
+export const CLIENT_ID = /^ng_[0-9a-f]{20}$/;
 const SECRET_MAX = 100;
 /**
  * The client secret as nanoterra.party makes it (its app/nanoterra/signin/secret.server.ts, `newSecret`: "ns_" and 32 random bytes in base64url, 43

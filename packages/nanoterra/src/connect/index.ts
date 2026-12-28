@@ -46,8 +46,11 @@ export {
   strongSigningKey,
   visitorIp,
 } from "./core.js";
-export type { Connect, ConnectHow, ConnectLog, ConnectOnce, ConnectOptions, ConnectScope, ConnectSession, ConnectSetup, Exchanged, Look, PackedRecord, Pending, Player, SignInPlayer } from "./core.js";
+export type { Connect, ConnectHow, ConnectLog, ConnectMade, ConnectOnce, ConnectOptions, ConnectScope, ConnectSession, ConnectSetup, Exchanged, Look, PackedRecord, Pending, Player, SignInPlayer } from "./core.js";
 export { CONNECT_CSP, CONNECT_ERRORS, CONNECT_WORDS, escapeHtml, shortAddress } from "./screens.js";
 export type { ConnectErrorKey, ConnectErrorWords, ConnectScreen, ConnectScreens, ConnectWords } from "./screens.js";
+export { PAIR_LIMIT, answerConnectGame } from "./game.js";
+export type { ConnectGameOptions, Pair, PairAnswer } from "./game.js";
+export { PAIR_PATH, REDEEM_PATH } from "./setup.js";
 export { createMemoryOnce } from "./memory.js";
 export type { MemoryOnce } from "./memory.js";
