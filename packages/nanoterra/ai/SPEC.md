@@ -232,7 +232,8 @@ npm install @nano133/nanoterra @nano133/signin
    ways" (since 0.34.0). Mount it when the page starts, not at the first press: it also finishes a wallet sign-in that a reload cut off. On `*.workers.dev` the sheet offers no passkey (it would be lost at the move to the game's own
    domain); give `mountAdmin` `playerPasskeys: true` so the admin says so. Do not write your own passkey or wallet code, and never store, log or send the seed.
 7. **The words.** For the game's own words or language, give the sheet `words` (keys of `PlayerSigninWords`, over `PLAYER_SIGNIN_WORDS`; `anyWallet`
-   gives the "Another wallet" step's sentences whole); never edit the kit's files.
+   gives the "Another wallet" step's sentences whole); never edit the kit's files. The title is "Sign in to <name>" (since 0.41.3): another language
+   gives `titleFor` with `title`, else the sheet keeps the plain `title`. Give no `title` option and no line of your own over the key.
 
 **Check:** on the game's real https address, with a phone (iOS 18 or a recent Android): Make a passkey, see "Keep a spare key", sign in, reload: still
 signed in; sign out, "Use my passkey": the same address. The passkey is under "Other ways"; a desktop browser with no PRF shows it last there, with its plain words. A wallet sign-in works only

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.41.3 (2026-12-28)
+
+**For a game maker: the player's sign-in card names your game, and is shorter.** No code change, if your game gives no `title` of its own and styles nothing on the first screen's line.
+
+- The sheet's title is "Sign in to <name>", from the mount's `name`.
+- The line "Free. No password." over "Sign in with Berry Wallet" is gone, also with your own `lead`. "Approve it, then come back." still shows while
+  the page waits. `lead` now stands only where the wallets are tiles (`ways` with no Berry Wallet).
+- **A style on that line:** it is hidden until a press. A game that draws a picture or a border on `.n133s-lead` must hang it on another element.
+- Less room under "Get Berry Wallet"; a card in the middle of a wide screen keeps no room for a home bar.
+- **Own words:** a game with its own `title` word keeps it. Add `titleFor: (name) => …` to name the game there too. A game that gives the `title`
+  option keeps that title.
+
 ## 0.41.2 (2026-12-28)
 
 **For a game maker: a fix for a controller that does nothing after another tab, in Chrome on an iPad.** No code change in a game that calls

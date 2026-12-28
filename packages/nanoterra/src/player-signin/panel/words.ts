@@ -14,11 +14,13 @@ export type FaultWords = { title: string; text: string; next: "stay" | "wallets"
 export type FaultText = { title: string; text: string | ((rpId: string) => string) };
 
 export type PlayerSigninWords = {
-  /** The sheet's title. The option `title` wins over it. */
+  /** The sheet's title in a game's own words with no `titleFor`. The option `title` wins over both. */
   title: string;
+  /** The sheet's title with the game's name (since 0.41.3). A game that changes `title` alone keeps its `title`. */
+  titleFor?: (name: string) => string;
   /** The close key's name for a screen reader. */
   close: string;
-  /** The first line of the first screen. */
+  /** The first line where the wallets are tiles (`ways` with no Berry Wallet). The screen with one key has no line since 0.41.3. */
   lead: string;
   /** The first screen's one key ("Berry Wallet"). */
   signInWith: (wallet: string) => string;
@@ -28,7 +30,7 @@ export type PlayerSigninWords = {
   otherWays: string;
   /** The link to get the wallet. */
   getWallet: (wallet: string) => string;
-  /** In place of `lead` while the page waits for the wallet. */
+  /** Over the first screen's key while the page waits for the wallet. */
   approveBack: string;
   /** Under the first screen's QR code. */
   scanShort: (wallet: string) => string;
@@ -148,6 +150,7 @@ export type PlayerSigninWordsOption = Partial<Omit<PlayerSigninWords, "faults">>
 
 export const PLAYER_SIGNIN_WORDS: PlayerSigninWords = {
   title: "Sign in",
+  titleFor: (name) => `Sign in to ${name}`,
   close: "Close",
   lead: "Free. No password.",
   signInWith: (wallet) => `Sign in with ${wallet}`,

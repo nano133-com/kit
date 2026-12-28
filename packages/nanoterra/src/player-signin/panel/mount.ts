@@ -10,10 +10,10 @@ import { icon } from "../../admin/panel/icons.js";
 import { padHint } from "../../input/glyph.js";
 import { sheetOpened } from "../../input/sheets.js";
 import { signInView, type PlayerSigninViewOptions, type SignedIn } from "./view.js";
-import { playerSigninWords } from "./words.js";
+import { PLAYER_SIGNIN_WORDS, playerSigninWords } from "./words.js";
 
 export type PlayerSigninMountOptions = PlayerSigninViewOptions & {
-  /** The sheet's title. Default: `words.title` ("Sign in"). */
+  /** The sheet's title. Default: `words.titleFor(name)` ("Sign in to Coin Bees"); a game's own `words.title` with no `titleFor` wins over it. */
   title?: string;
   /** How long "Signed in as …" shows before the sheet closes, in ms. Default 900. */
   closeAfterMs?: number;
@@ -62,7 +62,10 @@ export function mountPlayerSignin(root: HTMLElement, options: PlayerSigninMountO
     },
   });
 
-  const titleEl = h("h2", { class: "n133s-title", id: `n133s-title-${n}` }, options.title ?? words.title);
+  // The title names the game. A game that changed `title` and not `titleFor` keeps its `title`: no English in a translated sheet.
+  const ownTitle = words.title !== PLAYER_SIGNIN_WORDS.title && words.titleFor === PLAYER_SIGNIN_WORDS.titleFor;
+  const named = ownTitle ? undefined : words.titleFor?.(options.name);
+  const titleEl = h("h2", { class: "n133s-title", id: `n133s-title-${n}` }, options.title ?? named ?? words.title);
   const closeKey = h("button", { class: "n133s-close", type: "button", "aria-label": words.close }, icon("close", 20));
   const scrim = h("div", { class: "n133s-scrim" });
   // What B does, for a pad: it shows only while the pad is the last input (style.css).

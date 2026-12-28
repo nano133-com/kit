@@ -1919,6 +1919,8 @@ const signin = mountPlayerSignin(document.body, {
 const player = await signin.open();              // the shop's "sign in first": the player, or null when the sheet closed
 ```
 
+- **The title names the game** (since 0.41.3): "Sign in to My Game", from `name`. The first screen draws no line over the key: one stands there only while the page waits for the wallet. A game with its own `title` word keeps
+  it until it gives `titleFor` too: `words: { title: "Entrar", titleFor: (name) => `Entrar en ${name}` }`. The option `title` still wins over both.
 - **One key first** (since 0.34.0): "Sign in with Berry Wallet", then "QR code", "Other ways" and "Get Berry Wallet". The wallet's request is made when
   the sheet shows, so the key is the wallet's `berrypay:` link and one press opens the app; the page asks the server only after that press, or while the
   QR code shows. With a mouse (and a `qr` hook) the first screen is the QR code; since 0.35.0 a Mac has "Open on this Mac" under it too. The key's request is kept for 4 minutes over a close and an open, then
@@ -1984,7 +1986,7 @@ The sign-in message that the wallet app shows stays in English: the wallet signs
 mountPlayerSignin(document.body, {
   name: "My Game",
   scheme: SCHEME,
-  words: { lead: "No password.", waitingFor: (wallet) => `Waiting for ${wallet}…`, faults: { cancelled: { title: "Stopped", text: "No passkey was used." } } },
+  words: { otherWays: "More ways", waitingFor: (wallet) => `Waiting for ${wallet}…`, faults: { cancelled: { title: "Stopped", text: "No passkey was used." } } },
 });
 ```
 

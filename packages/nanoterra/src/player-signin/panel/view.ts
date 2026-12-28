@@ -400,7 +400,9 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
       return;
     }
     const waiting = !!s && opened;
-    const lead = h("p", { class: "n133s-lead" }, waiting ? w.approveBack : w.lead);
+    // A line stands over the key only while the page waits for the wallet. It is always there, hidden, so that the press changes it in place.
+    const lead = h("p", { class: "n133s-lead" }, waiting ? w.approveBack : "");
+    lead.hidden = !waiting;
     const mark = () => (waiting ? h("span", { class: "n133s-spin", "aria-hidden": "true" }) : h("span", { class: "n133s-mark", "aria-hidden": "true" }, WALLETS[way].mark));
     const label = h("span", {}, waiting ? w.waitingFor(name) : w.signInWith(name));
     const look = `n133s-btn n133s-main ${waiting ? "is-waiting" : "n133s-primary"}`;
@@ -415,6 +417,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
             first.className = "n133s-btn n133s-main is-waiting";
             first.replaceChildren(h("span", { class: "n133s-spin", "aria-hidden": "true" }), h("span", {}, w.waitingFor(name)));
             lead.textContent = w.approveBack;
+            lead.hidden = false;
             say(w.waitingFor(name), true);
           },
         }, mark(), label)

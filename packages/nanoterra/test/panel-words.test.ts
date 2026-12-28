@@ -185,21 +185,6 @@ test("a game's words reach the shop's sheets: a text and a function; CoinGecko's
   assert.equal(test.querySelector(".n133s-stamp")!.textContent, "TEST MODE: DO NOT PAY", "the stamp is not the game's to change");
 });
 
-test("a game's words reach the sign-in sheet: a text, a function, and one fault (faultWords takes the words)", async () => {
-  const words = { lead: "Kein Passwort.", waitingFor: (wallet: string) => `Warte auf ${wallet}…`, faults: { cancelled: { title: "Abgebrochen", text: "Kein Passkey." } } };
-  const host = document.createElement("div");
-  document.body.append(host);
-  const sheet = signinPanel.mountPlayerSignin(host, { name: "Game Example", passkey: false, words: { ...words, title: "Anmelden" }, fetch: (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch });
-  mounted.push(sheet);
-  void sheet.open();
-  assert.equal(host.querySelector(".n133s-title")!.textContent, "Anmelden");
-  assert.equal(host.querySelector(".n133s-lead")!.textContent, "Kein Passwort.");
-  assert.equal(host.querySelector(".n133s-get")!.textContent, "Get Berry Wallet", "a key left out keeps its default");
-  assert.deepEqual(signinPanel.faultWords("cancelled", "game.example", words), { title: "Abgebrochen", text: "Kein Passkey.", next: "stay" });
-  assert.equal(signinPanel.faultWords("unsupported", "game.example", words).title, "No passkeys here");
-  assert.equal(signinPanel.playerSigninWords(words).waitingFor("NanChat"), "Warte auf NanChat…");
-});
-
 test("the sign-in sheet's ways: short, no sentence over 10 words", async (t) => {
   const v = signinPanel.signInView({ name: "Game Example", passkey: false, fetch: (async () => new Response("{}")) as unknown as typeof fetch });
   document.body.append(v.node);

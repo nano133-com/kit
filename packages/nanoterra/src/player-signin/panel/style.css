@@ -120,6 +120,8 @@
     max-height: calc(100dvh - 24px);
     border-radius: var(--radius);
     box-shadow: 0 16px 48px rgb(var(--shade) / 0.28);
+    /* A card in the middle has no home bar under it. */
+    padding-bottom: 0;
   }
 }
 
@@ -133,6 +135,8 @@
 
 .n133-signin .n133s-title {
   margin: 0;
+  /* One line is as high as the close key, at any size of type. A long game's name takes two lines and keeps the same room over them. */
+  padding: max(0px, (48px - 1lh) / 2) 0;
   font: 750 20px/1.2 var(--font);
 }
 
@@ -629,6 +633,20 @@
   justify-content: center;
   align-self: center;
   color: var(--ink-soft);
+}
+
+/* The screen that ends with that link: its 48 px box already holds most of the room under it, so the foot is about as high as the room over the
+   title. The status line takes no room while it has no words. */
+.n133-signin .n133s-body:has(.n133s-get) {
+  padding-bottom: 8px;
+}
+
+.n133-signin.n133s-view:has(.n133s-get) .n133s-status:empty {
+  min-height: 0;
+}
+
+.n133-signin.n133s-view:has(.n133s-get) .n133s-status:not(:empty) {
+  margin-bottom: 12px;
 }
 
 .n133-signin .n133s-scan {
