@@ -534,6 +534,8 @@ import { padBinding } from "@nano133/nanoterra/options";
 - A page that frames a game (a play view): give the frame the focus while the game plays (`frame.focus()`). The play view is not a sheet: never call
   `sheetOpened` with a root that holds a game's own frame (the page's sheet would take the pad from the game, and one B would act in both).
 - Add `pad.release()` to the game's own `release` (the one that `releaseWhenLost` calls). The pad lets go by itself when the player leaves.
+- Write no focus fix of your own: since 0.41.2 `listenPad` gets the controller back after another tab in Chrome on an iPad (it changes the address's
+  `#` for half a second, with no reload). Take such a fix of the game's own out when the game takes this version.
 - A button that the player can change: `padBinding("jump", "Jump", "South")` beside `keyBinding("jump", "Jump", "Space")`; read `options.get("pad.jump")`.
   Start is never a binding: it opens your menu, and in a sheet it goes back. Put it in the game's own defs, not in an `optionSection`: there it gets no
   place on the key's row, and `{key:...}` gives no button words.

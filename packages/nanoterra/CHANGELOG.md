@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.41.2 (2026-12-28)
+
+**For a game maker: a fix for a controller that does nothing after another tab, in Chrome on an iPad.** No code change in a game that calls
+`listenPad`.
+
+- Chrome on an iPad or iPhone can show a page again without the focus, and then the controller does nothing until a touch. `listenPad` now asks for
+  the focus again: the address gets a `#_pad…` part for half a second, then the old address comes back. No reload, no new history entry, and your
+  `popstate` and `hashchange` listeners do not hear it.
+- Only that browser, only a page that has seen a controller, and never while the player types in a field. Safari is not changed.
+- A game that reads the controller with its own code and never calls `listenPad` does not get this.
+
 ## 0.41.1 (2026-12-28)
 
 **For a game maker: three small faults of "Connect my game" are gone.** No code change in your game.

@@ -12,6 +12,7 @@
 // page reads nothing: the pad goes where the keys go.
 
 import { PAD_BUTTONS, type PadButton } from "./buttons.js";
+import { chromeFocus } from "./chromeFocus.js";
 import { BUTTONS, drive, LEFT_STICK, lowest, MARK, newDriver, RIGHT_STICK, type Driver } from "./drive.js";
 import { padHub, shows, tell, topSheet } from "./sheets.js";
 
@@ -279,9 +280,12 @@ function open(win: PadWindow, doc: PadDocument): Poll {
     if (e.isTrusted && doc.documentElement?.hasAttribute(MARK)) doc.documentElement.removeAttribute(MARK);
   }
   for (const [t, type, f, o] of events) t.addEventListener(type, f, o);
+  // Chrome on an iPad gives a tab that is shown again no focus, and with no focus no controller: ./chromeFocus.ts gets it back.
+  const unfocus = chromeFocus(win as unknown as Window, doc as unknown as Document);
   hub.heard.add(heard);
   p.close = () => {
     for (const [t, type, f, o] of events) t.removeEventListener(type, f, o);
+    unfocus();
     hub.heard.delete(heard);
     stop(p);
     if (hub.driver === p) hub.driver = null;

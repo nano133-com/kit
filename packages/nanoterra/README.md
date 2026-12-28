@@ -425,6 +425,11 @@ const done = sheetOpened({ root: pausedCard, back: resume });
   hint only on a key that a button presses directly, never on every key of a sheet.
 - **Sound in Safari:** a pad starts a sound only inside the browser's `gamepadconnected` event. Resume your audio in
   `listenPad(onPress, { onConnect: (on) => on && void ctx.resume() })`.
+- **Back from another tab in Chrome on an iPad or iPhone** (since 0.41.2): Chrome there can show the page again without the focus, and then the
+  controller does nothing until a touch. `listenPad` asks for the focus again by itself: the address gets a `#_pad…` part for half a second, then
+  the old address comes back, with no reload and no new history entry. Your `popstate` and `hashchange` listeners do not hear it (one that you added
+  with `capture: true` can). Only that browser, only a page that has seen a controller, never while the player types in a field. A Chrome update can
+  end what this rests on; then it does nothing. A page that reads the controller with its own code and never calls `listenPad` does not get it.
 - **Out of reach:** the passkey prompt, a wallet app, Turnstile, the Nanoterra friends window, a text field with no on-screen keyboard, and the connect
   and "Back soon" pages. In Safari a pad press may not copy or open a wallet link: a Copy that fails says "Copy failed", a wallet link that does not
   open says nothing, and a tap works for both.
