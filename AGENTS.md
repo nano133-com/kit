@@ -66,8 +66,8 @@ Use it when a game wants the player's Nanoterra identity: a sign-in ticket (a ga
 that sells looks, a friends list, an options menu, emotes, the player's sign-in, or a shop for its looks. One package; the main paths: `/ticket`, `/character` (and `/character/record`
 with no Three.js), `/looks`, `/friends`, `/options`, `/emotes`, `/player-signin`, `/admin-signin`, `/shop`, `/connect`, `/maintenance`, `/clock` and `/engine` (with `/engine/body`). Follow `packages/nanoterra/ai/SPEC.md` step by step.
 
-- **Another language** (since 0.40.0): the Options, Friends, emote wheel, shop and sign-in panels take `words`; give the shop `lang` too, and the kit
-  translates the stamp and the trust line. Never rewrite a kit panel's text in the page, and never add CSS for a long word: report it instead.
+- **Another language** (since 0.40.0): the Options, Friends, emote wheel, shop and sign-in panels take `words`; give the shop and Friends `lang` too (Friends `lang` since 0.42.0), and the kit
+  translates the shop stamp and trust line and passes `lang` to the Nanoterra Friends frame. Never rewrite a kit panel's text in the page, and never add CSS for a long word: report it instead.
 
 - **The ticket** (`/ticket`): a game with a server uses the code exchange, not this. A ticket
   proves nothing to a server: never give a sale, a prize or a score on it. Ask "Sign in as

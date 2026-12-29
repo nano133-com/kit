@@ -18,8 +18,10 @@ export type FromWindow = Head &
   ({ type: "ready" } | { type: "size"; height: number } | { type: "badge"; online: number; requests: number } | { type: "join"; url: string } | { type: "signin" });
 
 /** The window's address for a game. */
-export function windowUrl(origin: string, game: string): string {
-  return `${origin}/embed/friends?game=${encodeURIComponent(game)}&v=${WINDOW_V}`;
+export function windowUrl(origin: string, game: string, lang?: string): string {
+  const base = `${origin}/embed/friends?game=${encodeURIComponent(game)}&v=${WINDOW_V}`;
+  const tag = lang?.trim();
+  return tag ? `${base}&lang=${encodeURIComponent(tag)}` : base;
 }
 
 /** A message to the window. */

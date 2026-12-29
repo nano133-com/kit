@@ -57,6 +57,8 @@ export type FriendsMountOptions = {
   focusAfterClose?: "game" | "key";
   /** The panel's words, in the game's own words or language (./words.ts). Left out: FRIENDS_WORDS. */
   words?: Partial<FriendsWords>;
+  /** The game's language for the Nanoterra friends window (for example "ja", "pt-BR", "zh-Hans"). Left out: Nanoterra picks from the browser. */
+  lang?: string;
 };
 
 export type MountedFriends = {
@@ -185,7 +187,7 @@ export function mountFriends(root: HTMLElement, options: FriendsMountOptions): M
     // The window, made at once (no lazy loading) and kept while the panel is closed.
     const frame = h("iframe", {
       class: "n133f-window",
-      src: windowUrl(origin, options.game),
+      src: windowUrl(origin, options.game, options.lang),
       title: w.title,
       referrerpolicy: "origin",
       allow: "storage-access",

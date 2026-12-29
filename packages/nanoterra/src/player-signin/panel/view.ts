@@ -82,6 +82,19 @@ export type PlayerSigninView = {
 
 type Start = { way: Way; id: string; link: string; walletLink?: string; code?: string; expiresAt: number };
 
+/** Keeps a multi-word wallet name ("Berry Wallet") on one line without changing textContent. */
+function keepName(text: string, name: string): (string | Node)[] {
+  if (!name.includes(" ")) return [text];
+  const parts = text.split(name);
+  if (parts.length < 2) return [text];
+  const out: (string | Node)[] = [];
+  parts.forEach((p, i) => {
+    if (i) out.push(h("span", { class: "n133s-nowrap" }, name));
+    if (p) out.push(p);
+  });
+  return out;
+}
+
 /** The wallets, with letters, not logos: no wallet's licence clearly allows its logo. */
 // No entry for "nanchat": `ways`, the remembered choice and the server never give it.
 const WALLETS = {
@@ -362,7 +375,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
   // The game's QR code of the link; the sheet's own words when there is no hook, or when the hook throws (a text longer than its code holds): never the
   // hook's message, and the other steps (the code to check, the link on this computer) stay.
   function qrBox(text: string, name: string, whole?: AnyWalletWords): HTMLElement {
-    const none = () => h("p", { class: "n133s-fine n133s-qr-none" }, whole?.openOnPhone ?? w.openOnPhone(name));
+    const none = () => h("p", { class: "n133s-fine n133s-qr-none" }, ...keepName(whole?.openOnPhone ?? w.openOnPhone(name), name));
     if (!options.qr) return none();
     let c: HTMLElement;
     try {
@@ -378,7 +391,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     const way = main!;
     const name = WALLETS[way].name;
     const other = h("button", { class: "n133s-btn n133s-plain n133s-other", type: "button", onclick: () => showOther() }, w.otherWays);
-    const get = h("a", { class: "n133s-get", href: berryGet(), target: "_blank", rel: "noopener" }, w.getWallet(name));
+    const get = h("a", { class: "n133s-get", href: berryGet(), target: "_blank", rel: "noopener" }, h("span", {}, ...keepName(w.getWallet(name), name)));
     /** A press: the player wants this wallet now, so another one that waits is left. */
     const make = () => {
       opened = false;
@@ -392,7 +405,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
       fill(
         swapped ? backKey(showFirst) : null,
         s ? qrBox(s.link, name) : none(),
-        h("p", { class: "n133s-scan" }, w.scanShort(name)),
+        h("p", { class: "n133s-scan" }, ...keepName(w.scanShort(name), name)),
         h("p", { class: "n133s-fine n133s-mid" }, w.scanOnlyYours),
         h("div", { class: "n133s-row" }, here, other),
         get,
@@ -404,7 +417,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     const lead = h("p", { class: "n133s-lead" }, waiting ? w.approveBack : "");
     lead.hidden = !waiting;
     const mark = () => (waiting ? h("span", { class: "n133s-spin", "aria-hidden": "true" }) : h("span", { class: "n133s-mark", "aria-hidden": "true" }, WALLETS[way].mark));
-    const label = h("span", {}, waiting ? w.waitingFor(name) : w.signInWith(name));
+    const label = h("span", {}, ...keepName(waiting ? w.waitingFor(name) : w.signInWith(name), name));
     const look = `n133s-btn n133s-main ${waiting ? "is-waiting" : "n133s-primary"}`;
     const first: HTMLElement = s
       ? h("a", {
@@ -415,7 +428,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
           onclick: () => {
             walletOpened();
             first.className = "n133s-btn n133s-main is-waiting";
-            first.replaceChildren(h("span", { class: "n133s-spin", "aria-hidden": "true" }), h("span", {}, w.waitingFor(name)));
+            first.replaceChildren(h("span", { class: "n133s-spin", "aria-hidden": "true" }), h("span", {}, ...keepName(w.waitingFor(name), name)));
             lead.textContent = w.approveBack;
             lead.hidden = false;
             say(w.waitingFor(name), true);
@@ -425,7 +438,7 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
     const code = options.qr
       ? h("button", { class: "n133s-btn n133s-plain n133s-qrkey", type: "button", onclick: () => ((swapped = true), showMain()) }, qrIcon(), h("span", {}, w.qrKey))
       : null;
-    fill(lead, first, !touch() && !options.qr ? h("p", { class: "n133s-fine n133s-qr-none" }, w.openOnPhone(name)) : null, h("div", { class: "n133s-row" }, code, other), get);
+    fill(lead, first, !touch() && !options.qr ? h("p", { class: "n133s-fine n133s-qr-none" }, ...keepName(w.openOnPhone(name), name)) : null, h("div", { class: "n133s-row" }, code, other), get);
   }
 
   // ---- the other ways ----
@@ -669,18 +682,18 @@ export function signInView(options: PlayerSigninViewOptions): PlayerSigninView {
    * hook, a small key swaps the key for the QR code and back (the wallet is on another device); the same request goes on.
    */
   function walletSteps(s: Start, name: string): Node[] {
-    const open = (text: string, href: string, newTab = false) => h("a", { class: "n133s-btn n133s-primary", href, target: newTab ? "_blank" : undefined, rel: newTab ? "noopener" : undefined, onclick: walletOpened }, text);
+    const open = (text: string, href: string, newTab = false) => h("a", { class: "n133s-btn n133s-primary", href, target: newTab ? "_blank" : undefined, rel: newTab ? "noopener" : undefined, onclick: walletOpened }, h("span", {}, ...keepName(text, name)));
     // Berry Wallet's step names no wallet: a game may give each of its sentences whole.
     const whole = s.way === "berry" ? w.anyWallet : undefined;
     const qr = (text: string) => qrBox(text, name, whole);
     const only = h("p", { class: "n133s-fine" }, w.onlyYours(location.host));
-    const comeBack = h("p", { class: "n133s-fine" }, whole?.comeBack ?? w.comeBack(s.way === "berry" ? w.yourWallet : name));
+    const comeBack = h("p", { class: "n133s-fine" }, ...keepName(whole?.comeBack ?? w.comeBack(s.way === "berry" ? w.yourWallet : name), name));
     const onTouch = touch();
     // The swap key: only on a touch screen (a screen with a mouse has its "On this computer" link), and only when the game draws a QR code.
     const swap = onTouch && options.qr ? [h("button", { class: "n133s-btn n133s-quiet n133s-swap", type: "button", onclick: () => swapSide(s) }, swapped ? w.openHere : w.showQr)] : [];
     const qrSide = !onTouch || (swapped && swap.length > 0);
     // Under the QR code. At a touch screen the wallet is on another device.
-    const scanned = (text: string) => h("p", { class: "n133s-text" }, onTouch ? whole?.scanOther ?? w.scanOther(name) : text);
+    const scanned = (text: string) => h("p", { class: "n133s-text" }, ...keepName(onTouch ? whole?.scanOther ?? w.scanOther(name) : text, name));
     const scanWith = () => whole?.scanWith ?? w.scanWith(name);
     const openApp = () => whole?.open ?? w.openApp(name);
     if (s.way === "nautilus") {

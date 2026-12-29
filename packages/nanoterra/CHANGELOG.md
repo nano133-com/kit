@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.42.0 (2026-12-29)
+
+**For a game maker: Friends frame language option, landscape QR sign-in layout, and cleaner line breaks.** No code change needed unless your game passes `lang` to `mountFriends`.
+
+- **Friends panel `lang`:** `mountFriends` and `windowUrl` accept an optional `lang` (for example `"ja"`, `"pt-BR"`, `"zh-Hans"`) and append `&lang=...` to Nanoterra's `/embed/friends` URL. Omitting `lang` keeps the existing URL unchanged.
+- **Sign-in QR code on a sideways phone:** in landscape (`max-height: 520px`), the QR screen widens and places the QR code beside the text, capped to the sheet's height in whole pixels per module so both Berry Wallet and Nautilus codes fit whole without scrolling.
+- **Line breaks:** Options row help lines use `word-break: auto-phrase` and `text-wrap: pretty` to avoid lone trailing characters in Japanese and Chinese. Multi-word wallet names ("Berry Wallet") stay together on one line in the sign-in sheet.
+
 ## 0.41.5 (2026-12-28)
 
 **For a game maker: three controller fixes in sheets and Options.** No code change.

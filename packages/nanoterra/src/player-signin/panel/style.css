@@ -372,8 +372,9 @@
   line-height: 20px;
 }
 
-/* a code that the player compares never breaks at its hyphen */
-.n133-signin .n133s-signcode {
+/* a code that the player compares never breaks at its hyphen, and a multi-word wallet name ("Berry Wallet") stays on one line */
+.n133-signin .n133s-signcode,
+.n133-signin .n133s-nowrap {
   white-space: nowrap;
 }
 
@@ -389,7 +390,8 @@
   gap: 10px;
 }
 
-/* A phone held sideways has little height. The passkey's step is wider there and its two keys share a row, so both show with no scroll. */
+/* A phone held sideways has little height. The passkey's step is wider there and its two keys share a row, so both show with no scroll.
+   A QR screen widens too and puts the code beside the words, sized to the sheet's height (whole pixels a module), so the whole code shows with no scroll. */
 @media (orientation: landscape) and (max-height: 520px) {
   .n133-signin .n133s-panel:has(.n133s-pair) {
     width: min(580px, 100%);
@@ -399,6 +401,65 @@
   }
   .n133-signin .n133s-pair {
     flex-direction: row;
+  }
+  .n133-signin .n133s-panel:has(.n133s-qr) {
+    width: min(680px, 100%);
+    --n133-qr-max-h: calc(100vh - 124px);
+    --n133-qr-max-h: calc(100dvh - 124px);
+  }
+  :root[data-n133-input="pad"] .n133-signin .n133s-panel:has(.n133s-qr) {
+    --n133-qr-max-h: calc(100vh - 156px);
+    --n133-qr-max-h: calc(100dvh - 156px);
+  }
+  .n133-signin .n133s-body:has(.n133s-qr) {
+    padding-bottom: 14px;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto) 1fr;
+    column-gap: 18px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) > * {
+    grid-column: 2;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) > .n133s-qr {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding: 8px;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) :is(.n133s-scan, .n133s-mid) {
+    text-align: left;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) a.n133s-get {
+    justify-content: flex-start;
+    align-self: start;
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) :where(.n133s-qr svg, .n133s-qr canvas, .n133s-qr img) {
+    width: var(--n133-qr-size, min(336px, 46vw, var(--n133-qr-max-h)));
+  }
+  .n133-signin .n133s-area:has(.n133s-qr) .n133s-qr-wait {
+    width: min(calc(var(--n133-qr-size, 336px) + 16px), calc(var(--n133-qr-max-h) + 16px), 46vw);
+  }
+}
+
+@supports (width: round(down, 10px, 1px)) {
+  @media (orientation: landscape) and (max-height: 520px) {
+    .n133-signin .n133s-area:has(.n133s-qr) :where(.n133s-qr svg.n133s-qr-code) {
+      width: calc(
+        var(--n133-qr-modules) *
+          min(
+            round(nearest, var(--n133-qr-size, 336px) / var(--n133-qr-modules), 1px),
+            max(1px, round(down, 46vw / var(--n133-qr-modules), 1px)),
+            max(1px, round(down, var(--n133-qr-max-h) / var(--n133-qr-modules), 1px))
+          )
+      );
+    }
   }
 }
 

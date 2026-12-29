@@ -299,6 +299,8 @@
   color: var(--ink-soft);
   font: 15px/1.35 var(--font);
   overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  text-wrap: pretty;
 }
 
 /* A toggle: the whole row is the switch. */

@@ -1433,6 +1433,7 @@ const friends = mountFriends(document.getElementById("friends")!, {
   mode: settings.friends,          // "nanoterra" | "own" | "off"
   game: "my-game",                 // your game's id on Nanoterra (its listing's id: Echo Island's is "gem-island")
   where: "Lobby",                  // where the player is, in your words: friends see it
+  lang: "ja",                      // optional (since 0.42.0): language for the Nanoterra window; leave out to use the browser's
   onJoin: (target) => go(target),  // optional: "nanoterra" gives a friend's https address, "own" an invite's place (and the friend's name)
 });
 friends.setWhere("Level 2");       // when the player moves; null for no place
@@ -1445,12 +1446,14 @@ over a scrim (since 0.15.0); Escape, its close key and a press on the scrim clos
 
 **Its words** (since 0.40.0). `words` on `mountFriends` takes any key of `FriendsWords` over the defaults (`FRIENDS_WORDS`): the key and its name for a
 screen reader (`keyName(requests, online)`), the group heads, every key, the questions, the lines and `refusal(text, status)` for the server's words
-(they are English). A line with a value in it is a function, and each is a whole sentence. They cover the key, the sheet and the game's own list; the
-Nanoterra window has the words of the site. Do not rewrite the panel's text in the page: give `words`.
+(they are English). A line with a value in it is a function, and each is a whole sentence. They cover the key, the sheet and the game's own list; pass
+`lang` (since 0.42.0, for example `"ja"`, `"pt-BR"`, `"zh-Hans"`) to tell the Nanoterra window which language to show (otherwise it follows the
+browser). Do not rewrite the panel's text in the page: give `words`.
 
 ### The Nanoterra window (contract v1 with the site)
 
-In `"nanoterra"` mode the panel holds an `<iframe>` of `https://nanoterra.party/embed/friends?game=<gameId>&v=1`. The site lets
+In `"nanoterra"` mode the panel holds an `<iframe>` of `https://nanoterra.party/embed/friends?game=<gameId>&v=1` (with `&lang=<lang>` when `lang` is
+passed, since 0.42.0). The site lets
 only a **listed** game's own address frame it. This is the contract between the kit and the site, version 1 (accepted by the site on 2026-10-30):
 
 - **Loaded at once, kept while closed.** The window is made when `mountFriends` runs (no lazy loading) and stays while the panel is closed: it holds the player's
