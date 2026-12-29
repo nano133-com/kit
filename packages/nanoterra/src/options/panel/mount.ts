@@ -331,6 +331,25 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
   let held = false;
   let drawLater = false;
 
+  /** Enabled, visible focusable controls inside `el`, in document order. */
+  const focusable = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLElement>("button, select, input, [tabindex]")).filter(
+      (k) => k.tabIndex >= 0 && !(k as HTMLButtonElement).disabled && k.closest("[hidden]") === null,
+    );
+  /** Keeps focus inside the open panel when Reset is answered or becomes disabled. */
+  const focusResetOrLast = () => {
+    if (!isOpen || destroyed) return;
+    const list = focusable(body);
+    const to = !resetKey.disabled && !resetKey.hidden ? resetKey : (list[list.length - 1] ?? closeKey);
+    to.focus({ preventScroll: true });
+    to.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  };
+  const syncReset = () => {
+    const had = document.activeElement === resetKey;
+    resetKey.disabled = store.isDefault();
+    if (had && resetKey.disabled) focusResetOrLast();
+  };
+
   /** Draws the page from the store's defs (the ones for this device), in their groups. Keeps the open fold and, when it can, the focus. */
   function draw() {
     if (held) {
@@ -386,7 +405,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     showMore(folds ? more : true);
     body.scrollTop = scroll;
     for (const [k, show] of shows) show(store.get(k));
-    resetKey.disabled = store.isDefault();
+    syncReset();
     // A key is letters, digits, "_", "-" and dots (core.ts checks it), so it goes into the selector as it is. A cap gets the focus back on the same cap
     // (the key's or the pad's), else the row's first one.
     const row = focusKey ? panel.querySelector<HTMLElement>(`[data-key="${focusKey}"]`) : null;
@@ -409,7 +428,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     store.subscribe((k, v) => {
       shows.get(k)?.(v);
       for (const f of helps.get(k) ?? []) f();
-      resetKey.disabled = store.isDefault();
+      syncReset();
     }),
   );
   cleanup.push(store.subscribeDefs(draw));
@@ -476,7 +495,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
         askBox.hidden = true;
         resetKey.hidden = false;
         resolve(yes);
-        if (isOpen && !destroyed) resetKey.focus();
+        focusResetOrLast();
       };
       open();
       yesKey.focus();
@@ -503,7 +522,9 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
 
   resetKey.addEventListener("click", () => {
     void ask(w.resetQuestion, w.reset).then((yes) => {
-      if (yes && !destroyed) store.reset();
+      if (!yes || destroyed) return;
+      store.reset();
+      if (isOpen && (!panel.contains(document.activeElement) || (document.activeElement === resetKey && resetKey.disabled))) focusResetOrLast();
     });
   });
 
@@ -517,7 +538,7 @@ export function mountOptions(root: HTMLElement, store: OptionsStore, options: Op
     }
     if (e.key === "Tab") {
       // The panel holds the focus while it is open (it covers the game).
-      const all = Array.from(panel.querySelectorAll<HTMLElement>("button, select, input, [tabindex]")).filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.closest("[hidden]") === null);
+      const all = focusable(panel);
       if (!all.length) return;
       const first = all[0];
       const last = all[all.length - 1];

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.41.5 (2026-12-28)
+
+**For a game maker: three controller fixes in sheets and Options.** No code change.
+
+- **Options — Reset to defaults:** confirming Reset disables the button and now keeps the focus on the last enabled control in the panel (or Close)
+  instead of dropping it to the page.
+- **Scrolled sheets:** Up and Down unfold vertical scroll containers inside a sheet, so rows scrolled behind a fixed header stay in on-screen order
+  and never jump between Close and the rows out of order. Scrolling up to a slider, choice or list row in Options also brings its label into view.
+- **Left and Right in a sheet:** pressing Left or Right moves only to a key beside the focused key on screen (and never to one clipped behind a
+  scroll container), so the end of a row never jumps to a key far above or below.
+
 ## 0.41.4 (2026-12-28)
 
 **For a game maker: a long sign-in title keeps your game's name together.** No code change.

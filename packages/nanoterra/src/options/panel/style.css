@@ -208,6 +208,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 8px;
   padding: 4px 16px calc(12px + env(safe-area-inset-bottom));
 }
 
@@ -549,6 +550,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+/* Bring a row's label into view when scrolling up to its control inside a row (slider, choices, list). */
+.n133-options :is(.n133o-range-input, .n133o-seg-key, .n133o-select) {
+  scroll-margin-top: 68px;
 }
 
 /* The focus ring. While the pad is the last input (data-n133-input="pad" on <html>), the focus shows it too: a browser may show no :focus-visible after a

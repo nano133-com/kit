@@ -153,42 +153,116 @@ type Way = { el: HTMLElement; beam: boolean; near: number; far: number; score: n
  */
 const SIDE = 6;
 
+type Scroller = { el: HTMLElement; rect: Box; bottom: number; top: number; extraY: number };
+
+/** A sticky ancestor of `el` inside `sc` stays pinned to its top or bottom edge instead of moving with `scrollTop`. */
+function stickyEdge(el: Element, sc: HTMLElement, win: Window): "top" | "bottom" | null {
+  for (let a: Element | null = el; a && a !== sc; a = a.parentElement) {
+    const st = win.getComputedStyle(a);
+    if (st.position !== "sticky") continue;
+    if (st.top !== "auto") return "top";
+    if (st.bottom !== "auto") return "bottom";
+  }
+  return null;
+}
+
+/**
+ * Unfolds every vertical scroll container in `scrollers` (outermost first) to its full height so up and down follow the layout order on screen even
+ * when a list is scrolled: rows scrolled behind a fixed header stay below that header instead of jumping above it, and a fixed footer stays below the
+ * list.
+ */
+function unfoldY(el: Element | null | undefined, r: Box, scrollers: Scroller[], win: Window | null): Box {
+  if (!scrollers.length) return r;
+  let dy = 0;
+  for (const sc of scrollers) {
+    if (el && sc.el.contains(el)) {
+      const edge = win ? stickyEdge(el, sc.el, win) : null;
+      dy += edge === "top" ? 0 : edge === "bottom" ? sc.extraY : sc.top;
+    } else if (r.top + dy >= sc.bottom - SIDE && r.left < sc.rect.right && r.right > sc.rect.left) {
+      dy += sc.extraY;
+    }
+  }
+  return dy ? { left: r.left, right: r.right, top: r.top + dy, bottom: r.bottom + dy } : r;
+}
+
+/** Vertical scroll containers strictly inside `root` that hold at least one target, outermost first. */
+function scrollersIn(root: HTMLElement, list: HTMLElement[]): Scroller[] {
+  const win = root.ownerDocument?.defaultView;
+  if (!win?.getComputedStyle) return [];
+  const seen = new Set<HTMLElement>();
+  const raw: Omit<Scroller, "bottom">[] = [];
+  for (const t of list) {
+    for (let p = t.parentElement; p && p !== root; p = p.parentElement) {
+      if (seen.has(p)) break;
+      seen.add(p);
+      const extraY = p.scrollHeight - p.clientHeight;
+      if (extraY <= 1) continue;
+      if (!/(auto|scroll)/.test(win.getComputedStyle(p).overflowY)) continue;
+      raw.push({ el: p, rect: p.getBoundingClientRect(), top: p.scrollTop, extraY });
+    }
+  }
+  raw.sort((a, b) => (a.el.contains(b.el) ? -1 : b.el.contains(a.el) ? 1 : 0));
+  const out: Scroller[] = [];
+  for (const sc of raw) {
+    const bottom = unfoldY(sc.el, sc.rect, out, win).bottom;
+    out.push({ ...sc, bottom });
+  }
+  return out;
+}
+
+/** True when `r` is scrolled completely outside `sc`'s visible vertical area. */
+const clippedY = (r: Box, sc: Scroller) => r.bottom <= sc.rect.top + SIDE || r.top >= sc.rect.bottom - SIDE;
+
 /**
  * The target nearest to `from` in a direction. Only a target whose centre is at least 1 px ahead counts.
  *
  * From `key` (`move`: the focused key, which never counts), a target is in the beam when its box overlaps the key's across the move by more than
- * SIDE px. Up and down take the next row first, as a TV or a console moves (the beam rule of Android's FocusFinder), in four steps:
- * 1. A target of the same row (out of the beam, and not wholly ahead) counts only when no target in the beam lies ahead.
- * 2. A target drops out when another lies wholly between it and the key.
- *    In both, two boxes may overlap along the move by SIDE px, at either edge.
- * 3. A target in the beam beats one outside it.
- * 4. The lower 13 x gap² + offset² wins: the gap from the key's edge to the target's near edge (at least 0), and the offset between the centres
- *    across the move.
- * Each step looks at the whole list, so the order of the targets in the page changes the answer only in a tie (the first wins). The old score let
- * a key far down the same column win over the next row's key at the side: on a phone, Down from Quality in Options went to Reset to defaults, past
- * the Keys rows at the right edge.
- *
- * Else the old score: the distance along, plus twice the distance across (0 in the beam). Left and right keep it: in the kit's sheets it takes a
- * key of the row while one is ahead, and Android's weights there took a key three rows up over the next row's key. `land` keeps it in every
- * direction, with any overlap as the beam: from the middle of the top edge, the gap² put a small Close in the corner before the first key under
- * the title, and the first A closed the sheet.
+ * SIDE px.
+ * - Up and down unfold vertical scroll containers (`unfoldY`), so a row scrolled behind a fixed header stays below the header, then take the next row
+ *   first as a TV or a console moves (the beam rule of Android's FocusFinder), in four steps:
+ *   1. A target of the same row (out of the beam, and not wholly ahead) counts only when no target in the beam lies ahead.
+ *   2. A target drops out when another lies wholly between it and the key.
+ *      In both, two boxes may overlap along the move by SIDE px, at either edge.
+ *   3. A target in the beam beats one outside it.
+ *   4. The lower 13 x gap² + offset² wins: the gap from the key's edge to the target's near edge (at least 0), and the offset between the centres
+ *      across the move.
+ *   Each step looks at the whole list, so the order of the targets in the page changes the answer only in a tie (the first wins).
+ * - Left and right take only a target in the horizontal beam (beside the key on screen, and not clipped out of sight behind another scroll container),
+ *   by the distance along: pressing left or right at the end of a row never jumps to a key far above or below.
+ * - `land` (no `key`) keeps the old score (`along + 2 * across`, with any overlap as the beam) in every direction: from the middle of the top edge,
+ *   the gap² put a small Close in the corner before the first key under the title, and the first A closed the sheet.
  */
-function nearest(list: HTMLElement[], from: Box, dir: Dir, key?: HTMLElement): HTMLElement | null {
+function nearest(root: HTMLElement, list: HTMLElement[], from: Box, dir: Dir, key?: HTMLElement, at?: Element | null): HTMLElement | null {
   const across = dir >= 2;
   const ahead = dir === 1 || dir === 3 ? 1 : -1;
   const row = !!key && !across;
   const side = key ? SIDE : 0;
+  const scrollers = scrollersIn(root, list);
+  const win = scrollers.length ? (root.ownerDocument?.defaultView ?? null) : null;
+  const src = across ? from : unfoldY(key ?? at, from, scrollers, win);
   let ways: Way[] = [];
   for (const el of list) {
     if (el === key) continue;
-    const r = el.getBoundingClientRect();
-    const dx = (r.left + r.right - from.left - from.right) / 2;
-    const dy = (r.top + r.bottom - from.top - from.bottom) / 2;
+    const raw = el.getBoundingClientRect();
+    if (
+      key &&
+      across &&
+      scrollers.some((sc) => {
+        const inEl = sc.el.contains(el);
+        const inKey = sc.el.contains(key);
+        return inEl !== inKey && (inEl ? clippedY(raw, sc) : clippedY(from, sc));
+      })
+    )
+      continue;
+    const r = across ? raw : unfoldY(el, raw, scrollers, win);
+    const dx = (r.left + r.right - src.left - src.right) / 2;
+    const dy = (r.top + r.bottom - src.top - src.bottom) / 2;
     const along = ahead * (across ? dx : dy);
     if (along < 1) continue;
-    const beam = across ? r.top < from.bottom - side && r.bottom > from.top + side : r.left < from.right - side && r.right > from.left + side;
-    const near = ahead > 0 ? r.top - from.bottom : from.top - r.bottom;
-    const far = ahead > 0 ? r.bottom - from.bottom : from.top - r.top;
+    const beam = across ? r.top < src.bottom - side && r.bottom > src.top + side : r.left < src.right - side && r.right > src.left + side;
+    if (key && across && !beam) continue;
+    const near = ahead > 0 ? r.top - src.bottom : src.top - r.bottom;
+    const far = ahead > 0 ? r.bottom - src.bottom : src.top - r.top;
     const gap = Math.max(0, near);
     ways.push({ el, beam, near, far, score: row ? 13 * gap * gap + dx * dx : along + 2 * (beam ? 0 : Math.abs(across ? dy : dx)) });
   }
@@ -212,15 +286,16 @@ function nearest(list: HTMLElement[], from: Box, dir: Dir, key?: HTMLElement): H
  */
 function land(root: HTMLElement, at: Element | null, list: HTMLElement[], dir?: Dir): void {
   if (!list.length) return;
+  const inside = !!(at && at !== root && root.contains(at));
   let from: Box;
-  if (at && at !== root && root.contains(at)) from = at.getBoundingClientRect();
+  if (inside) from = at.getBoundingClientRect();
   else {
     const r = root.getBoundingClientRect();
     const x = (r.left + r.right) / 2;
     from = { left: x, right: x, top: r.top, bottom: r.top };
   }
   for (const d of [dir ?? 1, 1, 0, 3, 2] as Dir[]) {
-    const el = nearest(list, from, d);
+    const el = nearest(root, list, from, d, undefined, inside ? at : null);
     if (el) return show(el);
   }
   const gap = (el: HTMLElement) => {
@@ -266,7 +341,7 @@ function move(root: HTMLElement, at: Element | null, dir: Dir): void {
   const across = dir >= 2;
   const ahead = dir === 1 || dir === 3 ? 1 : -1;
   if (across && widget(from, ahead)) return;
-  const best = nearest(list, from.getBoundingClientRect(), dir, from);
+  const best = nearest(root, list, from.getBoundingClientRect(), dir, from);
   if (best) return show(best);
   // None ahead: up and down go to the next or the previous element in document order, with a wrap (the Arcade Menu's rule). Left and right do nothing:
   // a press to the right at the end of a row must not jump to the next row.
