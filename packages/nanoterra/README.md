@@ -3017,7 +3017,7 @@ against a stranger's link), `form > button.primary` (Continue, Switch), `form > 
 - **The whole page**: `screens.render(screen)` returns the game's own HTML (or null for the kit's). `screen.html` holds every part ESCAPED (the title,
   the name, the lead, the guard, the two forms, the guest link) and `screen.page` the kit's own page. Keep `screen.html.confirm` and
   `screen.html.cancel` as they are. A page with an inline style also sets `screens.csp`.
-- **The policy** of every page: `CONNECT_CSP` (no script, this site's own styles, pictures and fonts, forms to this site, no frame around it), and
+- **The policy** of every page: `CONNECT_CSP` (only the kit's fixed controller script `CONNECT_PAD_SCRIPT` by its SHA-256 hash — no other script, no `'unsafe-inline'`, no `'self'` — this site's own styles, pictures and fonts, forms to this site, no frame around it), and
   `X-Frame-Options: DENY`, `no-store`, no Referer (`same-origin` on the two screens, so the press carries the Origin).
 
 ### The rules, and the suite that holds them

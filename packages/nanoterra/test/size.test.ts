@@ -17,9 +17,11 @@ const ready = !!esbuild && existsSync(join(dist, "index.js"));
 // (about 4.4 kB) and the address check; the Worker's adapter adds the D1 counter (shop/adapters/d1-limit.ts) and nothing of the shop.
 // 0.41.0: "Connect my game" (connect/game.ts: the route, and on a Worker the pair's row and the pending sign-ins written down) brought them to 11,986 B
 // and 12,478 B here.
-const CONNECT_CEILING = 12_300;
-const CONNECT_WORKER_CEILING = 12_800;
-const CONNECT_NODE_CEILING = 11_900;
+// 0.43.0: controller auto-focus, navigation and iPad Chrome focus recovery on the connect screens (connect/pad.ts, hash-pinned in CONNECT_CSP)
+// brought them to 13,647 B, 14,185 B and 13,438 B here.
+const CONNECT_CEILING = 13_900;
+const CONNECT_WORKER_CEILING = 14_450;
+const CONNECT_NODE_CEILING = 13_700;
 
 /** The path, the files it bundles, the ceiling in bytes (gzip) and whether it may import Three.js. */
 const PATHS: [string, string[], number, boolean][] = [

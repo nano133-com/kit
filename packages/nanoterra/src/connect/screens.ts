@@ -8,6 +8,8 @@
 // `logoLabel`), or the whole page (`render`), which gets the escaped parts and the kit's own page. Every name in a screen comes from another site:
 // it is escaped here, and `render` gets it escaped. Never change the forms' fields, actions or methods: they belong to the sign-in's safety.
 
+import { CONNECT_PAD_HASH, CONNECT_PAD_SCRIPT } from "./pad.js";
+
 /** Every character that could start markup is written as a numeric entity (the starter's). */
 export const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** An address as the player can compare it: the start and the end. */
@@ -95,14 +97,15 @@ export type ConnectScreens = {
   /** The game's own page for a screen, or null for the kit's. */
   render?: (screen: ConnectScreen) => string | null | undefined;
   /**
-   * The pages' Content Security Policy. The default allows this site's own stylesheets, pictures and fonts, no script at all, forms to this site only
-   * and no frame around the page. A game whose own page needs more (an inline style) sets its own here.
+   * The pages' Content Security Policy. The default allows this site's own stylesheets, pictures and fonts, only the kit's fixed controller
+   * script by its SHA-256 hash (no other script, no `'unsafe-inline'`, no `'self'`), forms to this site only and no frame around the page.
+   * A game whose own page needs more (an inline style) sets its own here.
    */
   csp?: string;
 };
 
-/** The pages' default policy: no script, no frame around them (a frame could hide a press of Continue), forms to this site only. */
-export const CONNECT_CSP = "default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+/** The pages' default policy: only the kit's fixed controller script by its SHA-256 hash, no frame around them (a frame could hide a press of Continue), forms to this site only. */
+export const CONNECT_CSP = `default-src 'none'; script-src ${CONNECT_PAD_HASH}; style-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 /** The game's words (plain text) as html: escaped, `**x**` as strong, and the placeholders filled with values that are already escaped html. */
 function fill(word: string, values: Record<string, string>): string {
@@ -119,7 +122,7 @@ function fill(word: string, values: Record<string, string>): string {
 function frame(s: ConnectScreens, title: string, card: string): string {
   const links = (s.stylesheets ?? ["/nanoterra.css"]).map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join("");
   const logo = s.logoLabel ? `role="img" aria-label="${escapeHtml(s.logoLabel)}"` : 'aria-hidden="true"';
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${s.head ?? ""}${links}<title>${title}</title><main class="nt"><div class="nt-logo" ${logo}></div><div class="nt-card">${card}</div></main>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${s.head ?? ""}${links}<title>${title}</title><main class="nt"><div class="nt-logo" ${logo}></div><div class="nt-card">${card}</div></main><script>${CONNECT_PAD_SCRIPT}</script>`;
 }
 
 const ACTIONS = { confirm: "/nanoterra/confirm", cancel: "/nanoterra/cancel" };

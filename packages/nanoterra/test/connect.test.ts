@@ -3,6 +3,7 @@
 // cookies, the "works once" stores, the deadline of a pending cookie, the hooks, the screens and their words, and the rules on `after` and the site.
 // Nanoterra is a stand-in everywhere (a fake fetch): no request leaves the computer. The client id and the secret are test values.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
@@ -10,7 +11,7 @@ import { CONNECT_RULES, connectConformance, connectTestAddress, connectTestSecre
 import { ConnectSetupError, createConnect, PENDING_LABEL, PENDING_MAX, strongSecret, strongSigningKey, type ConnectOptions, type ConnectSession, type SignInPlayer } from "../src/connect/core.js";
 import { createD1Once } from "../src/connect/adapters/d1.js";
 import { createFirestoreOnce } from "../src/connect/adapters/firestore.js";
-import { CONNECT_CSP, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX, NANOTERRA_SITE } from "../src/connect/index.js";
+import { CONNECT_CSP, CONNECT_PAD_SCRIPT, CONNECT_WORDS, createMemoryOnce, readPlayer, pendingToken, bindOf, afterPath, siteOf, setupOf, ANSWER_MAX, NANOTERRA_SITE } from "../src/connect/index.js";
 import { connectMiddleware, createNodeConnect, webRequest } from "../src/connect/node.js";
 import { createWorkerConnect, setting } from "../src/connect/worker.js";
 import { d1Over, noSqlite, sqlite } from "./shop-helpers.js";
@@ -533,19 +534,28 @@ describe("connect: the game's hooks", () => {
 });
 
 describe("connect: the screens", () => {
-  it("the starter's markup and words, a policy with no script and no frame, and the stylesheet /nanoterra.css", async () => {
+  it("the starter's markup and words, a policy allowing only the fixed controller script by its SHA-256 hash and no frame, and the stylesheet /nanoterra.css", async () => {
     const address = connectTestAddress();
     const { connect } = harness({}, tokenAnswer(address));
     const res = await arrive(connect);
     const html = await res.text();
+    const expectedHash = `'sha256-${createHash("sha256").update(CONNECT_PAD_SCRIPT, "utf8").digest("base64")}'`;
     assert.equal(res.headers.get("Content-Security-Policy"), CONNECT_CSP);
-    assert.doesNotMatch(CONNECT_CSP, /script-src|unsafe/);
+    assert.doesNotMatch(CONNECT_CSP, /unsafe/i);
+    const scriptDirective = CONNECT_CSP.split(";").map((d) => d.trim()).filter((d) => d.startsWith("script-src "));
+    assert.deepEqual(scriptDirective, [`script-src ${expectedHash}`]);
+    assert.doesNotMatch(CONNECT_PAD_SCRIPT, /<\/script|<!--/i);
     assert.equal(res.headers.get("X-Frame-Options"), "DENY");
     assert.ok(html.includes('<link rel="stylesheet" href="/nanoterra.css"><title>Sign in as Ann?</title><main class="nt"><div class="nt-logo" aria-hidden="true"></div><div class="nt-card">'));
     assert.ok(html.includes(`<h1>Sign in as Ann?</h1><p>Nanoterra says you are <strong>Ann</strong>, with the address <code>${address.slice(0, 11)}…${address.slice(-6)}</code>.</p><p class="nt-guard">Press <strong>Continue</strong> only if you just pressed Play in Nanoterra yourself. If someone sent you this link, press <strong>Not me</strong>.</p><form method="post" action="/nanoterra/confirm"><input type="hidden" name="bind" value="`));
     assert.ok(html.includes('<button type="submit" class="primary">Continue as Ann</button></form><form method="post" action="/nanoterra/cancel"><button type="submit">Not me</button></form>'));
+    const scriptTag = `<script>${CONNECT_PAD_SCRIPT}</script>`;
+    assert.equal(html.split(scriptTag).length - 1, 1);
+    assert.ok(html.endsWith(scriptTag));
     const err = await get(connect, "/nanoterra/callback?code=x");
-    assert.ok((await err.text()).includes('<h1>That sign-in did not work</h1><p>The sign-in code is missing or not valid. Press Play in Nanoterra again.</p><p class="nt-go"><a href="/">Play as a guest</a></p>'));
+    const errHtml = await err.text();
+    assert.ok(errHtml.includes('<h1>That sign-in did not work</h1><p>The sign-in code is missing or not valid. Press Play in Nanoterra again.</p><p class="nt-go"><a href="/">Play as a guest</a></p>'));
+    assert.ok(errHtml.endsWith(scriptTag));
   });
 
   it("a game's words, stylesheets, head and logo label; every value escaped; ** is strong text", async () => {
@@ -568,7 +578,9 @@ describe("connect: the screens", () => {
     assert.ok(html.includes("<h1>Play as &#60;i&#62;Kai&#60;/i&#62;?</h1><p>From <strong>Nanoterra</strong> · <code>"));
     assert.ok(html.includes(">Yes, I am &#60;i&#62;Kai&#60;/i&#62;</button>"));
     assert.ok(html.includes("<button type=\"submit\">&#60;b&#62;No&#60;/b&#62;</button>"));
-    assert.doesNotMatch(html, /<i>|<b>|<script>/);
+    const scriptTag = `<script>${CONNECT_PAD_SCRIPT}</script>`;
+    assert.equal(html.split(scriptTag).length - 1, 1);
+    assert.doesNotMatch(html.replace(scriptTag, ""), /<i>|<b>|<script/i);
     const err = await (await get(connect, "/nanoterra/callback?code=x")).text();
     assert.ok(err.includes('<h1>Oops</h1><p>Try again &#38; again</p><p class="nt-go"><a href="/play">Play as a guest</a></p>'));
   });

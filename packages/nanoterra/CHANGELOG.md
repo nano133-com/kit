@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.43.0 (2026-12-29)
+
+**For a game maker: game controller auto-focus and navigation on the Sign in from Nanoterra screens (`"Switch to <name>?"`, `"Sign in as <name>?"`, and error pages).** No code change needed; games using `CONNECT_CSP` and `@nano133/nanoterra/connect/style.css` get this on update.
+
+- **Auto-focus and navigation (`/connect`):** When a standard controller is connected on a `/connect` screen, the page automatically focuses and highlights the primary button (`button.primary`, `[autofocus]`, or the guest link) with `data-n133-input="pad"`. D-pad and left stick move between buttons, and **A** activates the focused button only after a fresh release-and-press (never on a held button carried over from Nanoterra or a Safari/WebKit waking press). Any form submission locks out further controller clicks so a slow response cannot double-submit a one-time bind token.
+- **iPad Chrome (`CriOS/`) focus recovery:** If Chrome on iPad opens or returns to a `/connect` screen without WebView focus, the page runs the same 500 ms `#_pad…` same-document fragment nudge as `listenPad` (zero reload of `/nanoterra/callback`, original URL restored cleanly) so the controller works without tapping the screen first.
+- **Strict hash-pinned CSP (`CONNECT_CSP`, `CONNECT_PAD_SCRIPT`):** `CONNECT_CSP` allows only this fixed inline controller script by its exact SHA-256 hash (no `'unsafe-inline'`, no `'self'`, no request data). `/connect` exports `CONNECT_PAD_SCRIPT` for games that build custom HTML via `screens.render`.
+- **Stylesheet (`/connect/style.css`):** Shows the 3 px focus ring on `:root[data-n133-input="pad"] button:focus` and `.nt-go a:focus` so WebKit/iPad Chrome displays the focus ring reliably.
+
 ## 0.42.0 (2026-12-29)
 
 **For a game maker: Friends frame language option, landscape QR sign-in layout, and cleaner line breaks.** No code change needed unless your game passes `lang` to `mountFriends`.

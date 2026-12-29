@@ -70,9 +70,20 @@ test("every source file imports only Three.js, @nano133/signin (the player sign-
 });
 
 test("the character's code and the admin's, the friends', the player sign-in's, the shop's, the connect's, the maintenance's and the clock's server code run in Node and in Workers: no window, no document, no storage, no clock of the page", () => {
-  for (const file of sources.filter((f) => f.includes("/src/connect/") || f.includes("/src/maintenance/") || f.includes("/src/clock/") || f.includes("/src/character/") || (f.includes("/src/admin/") && !f.includes("/src/admin/panel/")) || (f.includes("/src/friends/") && !f.includes("/src/friends/panel/")) || (f.includes("/src/player-signin/") && !f.includes("/src/player-signin/panel/")) || (f.includes("/src/admin-signin/") && !f.includes("/src/admin-signin/panel/")) || (f.includes("/src/shop/") && !f.includes("/src/shop/panel/") && !f.includes("/src/shop/viewer/")))) {
+  for (const file of sources.filter((f) => (f.includes("/src/connect/") && !f.endsWith("/src/connect/pad.ts")) || f.includes("/src/maintenance/") || f.includes("/src/clock/") || f.includes("/src/character/") || (f.includes("/src/admin/") && !f.includes("/src/admin/panel/")) || (f.includes("/src/friends/") && !f.includes("/src/friends/panel/")) || (f.includes("/src/player-signin/") && !f.includes("/src/player-signin/panel/")) || (f.includes("/src/admin-signin/") && !f.includes("/src/admin-signin/panel/")) || (f.includes("/src/shop/") && !f.includes("/src/shop/panel/") && !f.includes("/src/shop/viewer/")))) {
     const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
     assert.doesNotMatch(code, /\b(?:window|document|localStorage|performance)\b/, `${relative(root, file)} reads a browser global`);
+  }
+  // src/connect/pad.ts holds only string constants for the browser page: every code line outside comments must be an export header or string literal.
+  const padLines = read("src/connect/pad.ts").replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
+  for (const line of padLines) {
+    assert.ok(
+      line === "export const CONNECT_PAD_SCRIPT = [" ||
+      line === '].join("\\n");' ||
+      /^export const CONNECT_PAD_HASH = "'sha256-[A-Za-z0-9+/]+=*'";$/.test(line) ||
+      /^(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'),$/.test(line),
+      `src/connect/pad.ts has non-constant code: ${line}`,
+    );
   }
 });
 
@@ -352,7 +363,7 @@ test("the built paths load, and the ones that must not load Three.js do not (a l
     ["shop/adapters/firestore.js", "if (typeof m.createFirestoreShop !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["shop/worker.js", "if (typeof m.createShop !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     // The panel loads in Node with no DOM (it builds its elements only when mounted); the QR code's matrix needs none.
-    ["connect/index.js", "if (typeof m.createConnect !== 'function' || typeof m.createMemoryOnce !== 'function' || m.CONNECT_PATHS.callback !== '/nanoterra/callback' || m.NANOTERRA_SITE !== 'https://nanoterra.party') throw new Error('missing'); process.stdout.write('ok')"],
+    ["connect/index.js", "if (typeof m.createConnect !== 'function' || typeof m.createMemoryOnce !== 'function' || typeof m.CONNECT_PAD_SCRIPT !== 'string' || m.CONNECT_PATHS.callback !== '/nanoterra/callback' || m.NANOTERRA_SITE !== 'https://nanoterra.party') throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/worker.js", "if (typeof m.createWorkerConnect !== 'function' || m.setting('none') !== undefined) throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/node.js", "if (typeof m.createNodeConnect !== 'function' || typeof m.connectMiddleware !== 'function' || typeof m.webRequest !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
     ["connect/adapters/d1.js", "if (typeof m.createD1Once !== 'function') throw new Error('missing'); process.stdout.write('ok')"],
